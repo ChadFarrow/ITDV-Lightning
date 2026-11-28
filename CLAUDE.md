@@ -446,6 +446,13 @@ dependency lists correct; keep it that way or they will capture stale values.
 warnings. Keep it that way, and fix the cause rather than adding a blanket disable — several of the
 eight warnings cleared in August 2026 were reporting genuine stale-closure bugs, not style issues.
 
+That zero covers only what `next lint` reads: `app`, `pages`, `components`, `lib` and `src`. It never
+read `contexts/`, `hooks/` or `utils/`. Linted on 2026-11-28 (`next lint --dir contexts --dir hooks --dir
+utils`), they held 5 warnings: `AudioContext.tsx` 436 and 507 (`getProxiedAudioUrl`),
+`BitcoinConnectContext.tsx` 354 (`checkConnection`), `useNWC.ts` 52 (`connect`) and `useSwipeGestures.ts`
+101 (`handleTouchEnd`). None is fixed yet; each needs the same reading as the August ones (the first three
+are money paths). `checks.sh` lints those folders with `--max-warnings 5` as a ratchet: lower it as they go.
+
 **A callback that outlives the render that created it must read state through a ref.**
 `app/boosts/page.tsx` reads `boosts` inside the Nostr subscription's `onBoost`. That effect has no
 dependencies deliberately — listing `boosts` would tear down and rebuild the subscription on every
@@ -543,7 +550,8 @@ syntax such as lookbehind cannot be down-levelled at all.
 
 **`checks.sh` gates every agent merge** (vibe-kit skill `review-gate`; the gate runs the copy on `main`):
 Node 24, node_modules against the lockfile, `tsc --noEmit` (tsbuildinfo in a temp folder), `next lint
---max-warnings 0 --no-cache`, the eight offline check scripts of the list above (boost-messages,
+--max-warnings 0 --no-cache`, the same for `contexts/`, `hooks/` and `utils/` with a ratchet of 5 (see "Hook
+dependency arrays"), the eight offline check scripts of the list above (boost-messages,
 boostr-notes, streams, hls-rewrite, user-agent, feed-fetch, media-proxy with its ~30 s timeout cases,
 relay-publish), `backfill-album-dates.ts` on copies in a temp folder (its extractor assertions, then the
 three cache files must equal the tracked ones), `bash -n`, and a check that no step wrote into the worktree
@@ -556,7 +564,11 @@ got out. So **the Mac gate does not test the video proxy route** (HLS chain, Spl
 only CI does, on Linux with DNS open. A new check that needs DNS or the internet must say so with a
 `SKIP   <reason>` line, and that reason goes into checks.sh's list in its own PR. It leaves out `next
 build`, `security-smoke.sh` and the `e2e-*.mjs` browser tests (they stay the builder's rule 10 test), and
-never runs `check-streams-store.ts` or `check-webhook.ts` (they delete rows). `.github/workflows/checks.yml`
+never runs `check-streams-store.ts` or `check-webhook.ts` (they delete rows); its summary names them as
+not run. An admin feed add (committed to `main` by `lib/github.ts`, with no PR) whose description yields a
+date that `EXPECTED_YEARS` in `backfill-album-dates.ts` does not list fails the `dates` step ("unexpected
+matches") on every PR and on `main`'s CI, until a PR verifies the year and adds it there, or sets
+`originalReleaseYear` in `data/feeds.json`. `.github/workflows/checks.yml`
 runs the same file on every PR (no branch filter, so PRs to `ui-batch` too) and on `main`. A new worktree
 needs `npm ci`.
 
@@ -628,7 +640,8 @@ pair is in git history only (vibe-kit `global.md`).
 - A URL from a caller or a feed that the server fetches or serves: `..%2F` file read and proxy XSS
   (d575454), the open feed fetch (#22), the proxies (#23), HLS links that broke every Cloudflare video (#24).
   Pins: `check-feed-fetch.ts`, `check-media-proxy.ts`, `check-hls-rewrite.ts`, `security-smoke.sh` (rule 10).
-- A stale closure behind an `exhaustive-deps` warning (296a3f0). Pin: lint with `--max-warnings 0`.
+- A stale closure behind an `exhaustive-deps` warning (296a3f0). Pins: lint with `--max-warnings 0`, and the
+  ratchet of 5 for `contexts/`, `hooks/` and `utils/`, which `next lint` never read before.
 - The three cache files drift apart (the duplicate-album incidents). Pin: the `dates` step of checks.sh.
 
 ## Testing Guidelines

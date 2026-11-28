@@ -26,7 +26,13 @@
 #                  the repo keeps zero warnings (CLAUDE.md, exhaustive-deps).
 #                  next lint writes next-env.d.ts; this step removes it again when
 #                  it was not there before.
-#   4-11.          The repo's check scripts, its stand-in for unit tests
+#      lint-ratchet next lint reads only app, pages, components, lib and src, so
+#                  contexts/, hooks/ and utils/ were never linted. They held 5
+#                  exhaustive-deps warnings on 2026-11-28 (AudioContext x2,
+#                  BitcoinConnectContext, useNWC, useSwipeGestures). This step
+#                  lints those three folders with --max-warnings 5: a RATCHET, not
+#                  a target. Any added warning fails; lower the number as they go.
+#   4-11.         The repo's check scripts, its stand-in for unit tests
 #                  (CLAUDE.md "Local development & verification"):
 #                  boost-messages (keysend records, LNURL comment, note text, the
 #                  publish route with fake relays and a throwaway key),
@@ -42,6 +48,11 @@
 #                  files must equal the tracked ones (album-index.json without
 #                  indexedAt). A difference means the committed cache is not what
 #                  the extractor and the overrides in data/feeds.json give.
+#                  An admin feed add (lib/github.ts commits it to main, with no
+#                  PR) whose description yields a date that EXPECTED_YEARS does
+#                  not list fails this step ("unexpected matches") on every PR
+#                  and on main's CI, until a PR verifies the year and adds it
+#                  there (or sets originalReleaseYear in data/feeds.json).
 #  13. shell       bash -n on this branch's checks.sh and scripts/security-smoke.sh.
 #  14. clean       the worktree's git status (ignored files too, not node_modules)
 #                  is the same after the steps as before: no check may write here.
@@ -150,6 +161,9 @@ summary() {
     esac
   done
   echo "=== checks.sh summary (network: $net)"
+  echo "not run: next build (Vercel builds each PR); security-smoke.sh and e2e-*.mjs (need a running app,"
+  echo "  Chrome or the internet: the builder's rule 10 test); check-streams-store.ts and check-webhook.ts"
+  echo "  (need the local Postgres, and they delete rows)"
   for i in "${!names[@]}"; do
     printf '%-15s %-14s %4ss\n' "${names[$i]}" "${results[$i]}" "${secs[$i]}"
   done
@@ -261,6 +275,15 @@ if [ $had -eq 0 ] && [ -e next-env.d.ts ]; then rm -f next-env.d.ts; echo "(remo
 exit $rc
 SH
 
+# next lint for the folders it does not read by default, with the ratchet.
+cat >"$tmp/lint-ratchet.sh" <<'SH'
+had=0; [ -e next-env.d.ts ] && had=1
+./node_modules/.bin/next lint --max-warnings 5 --no-cache --dir contexts --dir hooks --dir utils
+rc=$?
+if [ $had -eq 0 ] && [ -e next-env.d.ts ]; then rm -f next-env.d.ts; echo "(removed the next-env.d.ts that next lint wrote)"; fi
+exit $rc
+SH
+
 # The date extractor and the cache set, on copies: backfill-album-dates.ts
 # writes the two album files, and build-album-index.js writes next to itself.
 cat >"$tmp/dates.sh" <<'SH'
@@ -296,6 +319,7 @@ fi
 TSX=./node_modules/.bin/tsx
 step typecheck ./node_modules/.bin/tsc --noEmit --tsBuildInfoFile "$tmp/tsbuildinfo"
 step lint bash "$tmp/lint.sh"
+step lint-ratchet bash "$tmp/lint-ratchet.sh"
 for c in boost-messages boostr-notes streams hls-rewrite user-agent feed-fetch media-proxy; do
   step "$c" bash "$tmp/check.sh" "$c" "$blocked" "$tmp/report.js" "$tmp/$c.out" "$TSX" "scripts/check-$c.ts"
 done
