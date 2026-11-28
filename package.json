@@ -77,7 +77,8 @@
     "eslint": "^8",
     "eslint-config-next": "^14.0.4",
     "sharp": "^0.34.3",
-    "task-master-ai": "^0.22.0"
+    "task-master-ai": "^0.22.0",
+    "tsx": "4.23.15"
   },
   "overrides": {
     "next": {

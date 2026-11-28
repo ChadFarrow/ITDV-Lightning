@@ -1,0 +1,45 @@
+name: checks
+
+# Runs checks.sh, the review gate's checks (vibe-kit skill review-gate): deps,
+# typecheck, lint with zero warnings, the repo's check scripts, the date
+# extractor against the cache files, and a clean-worktree check. checks.sh is
+# the one list of what CI checks, so a change to a check is a change to that
+# file.
+#
+# `pull_request` has no branch filter on purpose: it covers PRs to main, to
+# ui-batch (the gate merges a UI PR there, and the push guard keeps the box for
+# an agent's own merge when main has checks and the PR has none) and to a
+# stacked branch.
+#
+# No secrets: the job reads none, and its token can only read the repo. `npm ci`
+# downloads the packages; checks.sh itself calls no service. On Linux nothing
+# blocks the network, so here (and not on the Mac gate) DNS answers, and the
+# check scripts run their DNS cases: the 127.0.0.1.nip.io cases and every video
+# proxy case (HLS chain, SplitKit, video limits). Their upstream is still a local
+# server. check-user-agent sends one GET to https://itdv.podtards.com to check
+# the link. Vercel builds main after each merge and builds each PR as a preview.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      # No install scripts: checks.sh needs none (esbuild finds its platform
+      # package without its postinstall), and they are code from the registry.
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: checks.sh
+        run: bash checks.sh
