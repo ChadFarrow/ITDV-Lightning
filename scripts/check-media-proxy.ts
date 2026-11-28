@@ -596,8 +596,15 @@ async function main() {
     const seen = (re: RegExp) => agents.some(([req]) => re.test(req));
     check(agents.length > 0 && wrong.length === 0,
       `every upstream request sends User-Agent ${USER_AGENT} (${agents.length} requests, wrong: ${wrong.slice(0, 3).map(([r, ua]) => `${r} ${ua}`).join('; ') || 'none'})`);
-    check(seen(/^GET \/redirect$/) && seen(/^GET \/img\.png$/) && seen(/^GET \/live\/splitkit$/) && seen(/^HEAD \/live\/probe-page\//),
-      'the User-Agent check covers a redirect hop, an image, a SplitKit page and a HEAD probe');
+    // The SplitKit page and its HEAD probes are video cases: without DNS for the
+    // allowed hosts they were skipped above, so they cannot be in the list.
+    if (dnsVideo) {
+      check(seen(/^GET \/redirect$/) && seen(/^GET \/img\.png$/) && seen(/^GET \/live\/splitkit$/) && seen(/^HEAD \/live\/probe-page\//),
+        'the User-Agent check covers a redirect hop, an image, a SplitKit page and a HEAD probe');
+    } else {
+      check(seen(/^GET \/redirect$/) && seen(/^GET \/img\.png$/),
+        'the User-Agent check covers a redirect hop and an image (no DNS: the SplitKit cases were skipped)');
+    }
   }
 
   server.closeAllConnections();

@@ -446,6 +446,13 @@ dependency lists correct; keep it that way or they will capture stale values.
 warnings. Keep it that way, and fix the cause rather than adding a blanket disable — several of the
 eight warnings cleared in August 2026 were reporting genuine stale-closure bugs, not style issues.
 
+That zero covers only what `next lint` reads: `app`, `pages`, `components`, `lib` and `src`. It never
+read `contexts/`, `hooks/` or `utils/`. Linted on 2026-11-28 (`next lint --dir contexts --dir hooks --dir
+utils`), they held 5 warnings: `AudioContext.tsx` 436 and 507 (`getProxiedAudioUrl`),
+`BitcoinConnectContext.tsx` 354 (`checkConnection`), `useNWC.ts` 52 (`connect`) and `useSwipeGestures.ts`
+101 (`handleTouchEnd`). None is fixed yet; each needs the same reading as the August ones (the first three
+are money paths). `checks.sh` lints those folders with `--max-warnings 5` as a ratchet: lower it as they go.
+
 **A callback that outlives the render that created it must read state through a ref.**
 `app/boosts/page.tsx` reads `boosts` inside the Nostr subscription's `onBoost`. That effect has no
 dependencies deliberately — listing `boosts` would tear down and rebuild the subscription on every
@@ -488,10 +495,13 @@ a refetch loop. It carries an explicit comment saying so; anything similar shoul
 
 There is no test framework in this repo. Verification is: typecheck, build, the security smoke
 script, and driving the running app. Assertions baked into the maintenance scripts stand in for unit
-tests (`scripts/backfill-album-dates.ts`, `scripts/reparse-affected.ts`).
+tests (`scripts/backfill-album-dates.ts`, `scripts/reparse-affected.ts`). `bash checks.sh` runs every
+offline one at once (see "Review gate"). `tsx` is a devDependency since 2026-11-28, so `npx tsx` uses the
+locked copy; before that, every `npx tsx` on a fresh machine downloaded whatever tsx was newest.
 
 ```bash
 npm install                                   # node_modules is not always present
+bash checks.sh                                # the review gate's checks: about 40 s, offline
 ADMIN_PASSWORD=<anything> npm run dev         # without it every admin route 401s (fails closed)
 npx tsc --noEmit                              # fastest correctness check
 npm run build                                 # also runs lint; the only full type gate
@@ -535,6 +545,104 @@ you must restart it afterwards.
 `tsconfig` targets **es5**, which bites in two ways that compile fine in an editor and fail the build:
 iterating a `Map`/`Set` with `for..of` needs `downlevelIteration` (use `.forEach`), and post-ES5 regex
 syntax such as lookbehind cannot be down-levelled at all.
+
+## Review gate
+
+**`checks.sh` gates every agent merge** (vibe-kit skill `review-gate`; the gate runs the copy on `main`):
+Node 24, node_modules against the lockfile, `tsc --noEmit` (tsbuildinfo in a temp folder), `next lint
+--max-warnings 0 --no-cache`, the same for `contexts/`, `hooks/` and `utils/` with a ratchet of 5 (see "Hook
+dependency arrays"), the eight offline check scripts of the list above (boost-messages,
+boostr-notes, streams, hls-rewrite, user-agent, feed-fetch, media-proxy with its ~30 s timeout cases,
+relay-publish), `backfill-album-dates.ts` on copies in a temp folder (its extractor assertions, then the
+three cache files must equal the tracked ones), `bash -n`, and a check that no step wrote into the worktree
+(`next lint` writes `next-env.d.ts`; the lint step removes it again). About 40 s, warm or on a fresh
+worktree. On macOS it blocks outbound traffic **and DNS** with `sandbox-exec`, and it unsets every secret,
+database URL and mode switch the code reads. A check script FAILS on a SKIP line that checks.sh does not
+name; the named ones are the DNS and internet cases (the user-agent link GET, the 127.0.0.1.nip.io cases,
+and every video proxy case), and where the network is blocked each of them must be skipped, or a lookup
+got out. So **the Mac gate does not test the video proxy route** (HLS chain, SplitKit, video limits):
+only CI does, on Linux with DNS open. A new check that needs DNS or the internet must say so with a
+`SKIP   <reason>` line, and that reason goes into checks.sh's list in its own PR. It leaves out `next
+build`, `security-smoke.sh` and the `e2e-*.mjs` browser tests (they stay the builder's rule 10 test), and
+never runs `check-streams-store.ts` or `check-webhook.ts` (they delete rows); its summary names them as
+not run. An admin feed add (committed to `main` by `lib/github.ts`, with no PR) whose description yields a
+date that `EXPECTED_YEARS` in `backfill-album-dates.ts` does not list fails the `dates` step ("unexpected
+matches") on every PR and on `main`'s CI, until a PR verifies the year and adds it there, or sets
+`originalReleaseYear` in `data/feeds.json`. `.github/workflows/checks.yml`
+runs the same file on every PR (no branch filter, so PRs to `ui-batch` too) and on `main`. A new worktree
+needs `npm ci`.
+
+**A merge to `main` is a production deploy.** Vercel (project `itdv-lightning-fixed`) builds `main` and
+serves https://itdv.podtards.com. No GitHub Action deploys by itself (`auto-version-pwa.yml` runs only by
+hand, and then it pushes a version commit to `main`). Vercel also builds
+each PR as a preview and posts a `Vercel` check, and a preview has Vercel's Preview `POSTGRES_URL`, which is
+the live store (see Known outstanding issues). `lib/github.ts` commits admin edits (pinned albums, feeds)
+from production straight to `main`, and each such commit deploys too. So the approver's escalate list
+covers this repo's deploy config: `next.config.js` (next-pwa, `compiler.removeConsole`), `middleware.ts`,
+`package.json` (engines, the Next pin, overrides), `.vercelignore`, `env.production` (tracked and public:
+only `NEXT_PUBLIC_*` names and `NODE_ENV`, never a secret), `public/sw.js` and `.github/workflows/`. The
+route flags `next.config.js` and `.github/workflows/` as `deploy`; the rest come through the security route
+below. A `NEXT_PUBLIC_*` value bakes into the client bundle at build time.
+
+`route.mjs` reads this block from `main` only, on top of vibe-kit's path-word defaults. Those already send
+every path with a word such as `api`, `boost`, `lightning`, `lnurl`, `nwc`, `payment`, `nostr`, `auth`,
+`feed`, `rss`, `fetch`, `proxy`, `webhook`, `middleware` or `env` to reviewer-security, so all of `app/api/**`
+(the Helipad webhook, `/api/nostr/publish`, the proxies, admin), `app/boosts/**`, `lib/boostagram.ts`,
+`lib/boost-*.ts`, `lib/lnurl-service.ts`, `lib/nwc-service.ts`, `lib/zap-receipt-service.ts`,
+`lib/admin-auth.ts`, `lib/safe-fetch.ts`, `lib/feed-*.ts`, `lib/rss-*.ts`, `lib/proxy-guard.ts`,
+`lib/itdv-feeds.ts`, `utils/payment-utils.ts`, `hooks/useBoostToNostr.ts`, `hooks/useNWC.ts`, the
+`Lightning*` and `ClientOnlyNWC` components, `data/feeds.json`, `middleware.ts`, `next.config.js`,
+`package.json`, `env.production`, the `.env.*` files and `.github/workflows/` — and every `.tsx`, `.css` and
+image outside `api/` and `scripts/` to ui and ux. The block adds what those words miss (found by running the
+router over `git ls-files` on 2026-11-28): the pages and components that build boosts and pay splits
+(`app/page.tsx`, `AlbumDetailClient.tsx`, `NowPlayingScreen.tsx`, `AlbumCard.tsx`, `BitcoinConnect.tsx`),
+the providers (`AudioContext` runs the auto boost), WebLN and BoostBox, the Nostr relay publish and the
+Boostr note reader, the Helipad store and the stream payment keys, the database, the admin pages and
+components, the GitHub committer, the Podcast Index client, the rest of the fetch path (`capped-body`,
+`hls-rewrite`, `user-agent`, podroll walking), the rate limiter and server log, the service worker, the two
+album caches (each album and track carries its `value` recipients, so a change there redirects money),
+`scripts/` (deploy scripts, production cache writes, the checks themselves) and the gate's own inputs.
+`contexts/**` and `ServiceWorkerRegistration.tsx` are out of ui on purpose: they render no layout, so a
+change there merges to `main`, not to `ui-batch`. A Podcast Index key in code is a finding: the pair lives
+in env (`PODCAST_INDEX_API_KEY` / `_SECRET`, read only by `lib/podcast-index.ts`), the key starts with
+`BHCP6U`, and a review shows at most its first 6 characters. The tree held no key on 2026-11-28; the old
+pair is in git history only (vibe-kit `global.md`).
+
+```review-routes
+{
+  "security": [
+    "app/page.tsx", "app/album/[id]/AlbumDetailClient.tsx", "app/layout.tsx", "app/admin/**",
+    "components/{AlbumCard,BitcoinConnect,NowPlayingScreen,AdminPanel,AddRSSFeed,ServiceWorkerRegistration}.tsx",
+    "contexts/{AudioContext,BitcoinConnectContext,LightningContext}.tsx",
+    "lib/webln-service.ts", "lib/boostbox-service.ts", "lib/feature-flags.ts",
+    "lib/relay-publish.ts", "lib/boostr-note.ts",
+    "lib/helipad-storage.ts", "lib/stream-records.ts", "lib/db.ts",
+    "lib/github.ts", "lib/podcast-index.ts", "lib/rate-limiter.ts", "lib/server-log.ts", "lib/safe-storage.ts",
+    "lib/capped-body.ts", "lib/hls-rewrite.ts", "lib/user-agent.js", "lib/podroll-*.ts",
+    "public/static-albums.json", "public/albums-static-cached.json", "public/publishers.json",
+    "public/sw.js", "public/workbox-*.js",
+    "scripts/**",
+    "checks.sh", "tsconfig.json", ".eslintrc.json", ".gitignore", ".vercelignore", "env.production"
+  ],
+  "ui": ["public/manifest.json"],
+  "notUi": ["contexts/**", "components/ServiceWorkerRegistration.tsx"]
+}
+```
+
+**Hot spots: a fixed bug that came back.** A diff that touches one keeps its pin, or adds one where there is none.
+- A site boost note that never reaches a relay, or loses a field: no note from 2026-08-04 to 2026-10-30
+  (#14, the publish was not awaited), every note lost "Sent by:" (#16), doubled quotes in old notes (#18).
+  Pins: `check-boost-messages.ts`, `check-relay-publish.mjs`.
+- The keysend records of the manual and the auto boost drift apart (#16: two copies; hex text into WebLN).
+  Pin: `check-boost-messages.ts`.
+- An admin write that fails silently on Vercel: pinned albums for ~5 months (cdd1011). No automated pin: the
+  reviewer checks the `IS_VERCEL` + `commitFiles` pattern (Architecture Notes).
+- A URL from a caller or a feed that the server fetches or serves: `..%2F` file read and proxy XSS
+  (d575454), the open feed fetch (#22), the proxies (#23), HLS links that broke every Cloudflare video (#24).
+  Pins: `check-feed-fetch.ts`, `check-media-proxy.ts`, `check-hls-rewrite.ts`, `security-smoke.sh` (rule 10).
+- A stale closure behind an `exhaustive-deps` warning (296a3f0). Pins: lint with `--max-warnings 0`, and the
+  ratchet of 5 for `contexts/`, `hooks/` and `utils/`, which `next lint` never read before.
+- The three cache files drift apart (the duplicate-album incidents). Pin: the `dates` step of checks.sh.
 
 ## Testing Guidelines
 1. Test on both desktop and mobile devices
