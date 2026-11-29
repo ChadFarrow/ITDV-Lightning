@@ -1,7 +1,8 @@
 # A local database for the store checks and the browser test
 
-Never point a test at the production database. `POSTGRES_URL` in Vercel is also set for Preview
-and Development, so a preview build or `vercel env pull` reaches the live store.
+Never point a test at the production database. `POSTGRES_URL` in Vercel is the live store. Since
+2026-11-29 it is set for Production only (Sensitive), so a preview build and `vercel env pull` do not
+get it.
 
 `@vercel/postgres` runs on Neon's serverless driver, which talks to Postgres over a WebSocket.
 Locally, a plain Postgres plus a small relay (`scripts/local-neon-ws-proxy.mjs`) stands in for Neon.
