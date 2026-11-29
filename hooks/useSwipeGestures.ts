@@ -29,65 +29,66 @@ export function useSwipeGestures({
   const [touchEnd, setTouchEnd] = useState<TouchPosition | null>(null);
   const elementRef = useRef<HTMLDivElement>(null);
 
-  const handleTouchStart = (e: TouchEvent) => {
-    const touch = e.touches[0];
-    setTouchStart({
-      x: touch.clientX,
-      y: touch.clientY,
-      time: Date.now()
-    });
-    setTouchEnd(null);
-  };
-
-  const handleTouchMove = (e: TouchEvent) => {
-    const touch = e.touches[0];
-    setTouchEnd({
-      x: touch.clientX,
-      y: touch.clientY,
-      time: Date.now()
-    });
-  };
-
-  const handleTouchEnd = () => {
-    if (!touchStart || !touchEnd) return;
-
-    const deltaX = touchEnd.x - touchStart.x;
-    const deltaY = touchEnd.y - touchStart.y;
-    const deltaTime = touchEnd.time - touchStart.time;
-    
-    const distanceX = Math.abs(deltaX);
-    const distanceY = Math.abs(deltaY);
-    const velocity = Math.max(distanceX, distanceY) / deltaTime;
-
-    // Check if swipe meets threshold requirements
-    if (velocity < velocityThreshold && Math.max(distanceX, distanceY) < threshold) {
-      return;
-    }
-
-    // Determine swipe direction based on the larger distance
-    if (distanceX > distanceY) {
-      // Horizontal swipe
-      if (deltaX > threshold && onSwipeRight) {
-        onSwipeRight();
-      } else if (deltaX < -threshold && onSwipeLeft) {
-        onSwipeLeft();
-      }
-    } else {
-      // Vertical swipe
-      if (deltaY > threshold && onSwipeDown) {
-        onSwipeDown();
-      } else if (deltaY < -threshold && onSwipeUp) {
-        onSwipeUp();
-      }
-    }
-
-    setTouchStart(null);
-    setTouchEnd(null);
-  };
-
+  // The handlers live inside the effect, so its dependency list is exactly what they read.
   useEffect(() => {
     const element = elementRef.current;
     if (!element) return;
+
+    const handleTouchStart = (e: TouchEvent) => {
+      const touch = e.touches[0];
+      setTouchStart({
+        x: touch.clientX,
+        y: touch.clientY,
+        time: Date.now()
+      });
+      setTouchEnd(null);
+    };
+
+    const handleTouchMove = (e: TouchEvent) => {
+      const touch = e.touches[0];
+      setTouchEnd({
+        x: touch.clientX,
+        y: touch.clientY,
+        time: Date.now()
+      });
+    };
+
+    const handleTouchEnd = () => {
+      if (!touchStart || !touchEnd) return;
+
+      const deltaX = touchEnd.x - touchStart.x;
+      const deltaY = touchEnd.y - touchStart.y;
+      const deltaTime = touchEnd.time - touchStart.time;
+    
+      const distanceX = Math.abs(deltaX);
+      const distanceY = Math.abs(deltaY);
+      const velocity = Math.max(distanceX, distanceY) / deltaTime;
+
+      // Check if swipe meets threshold requirements
+      if (velocity < velocityThreshold && Math.max(distanceX, distanceY) < threshold) {
+        return;
+      }
+
+      // Determine swipe direction based on the larger distance
+      if (distanceX > distanceY) {
+        // Horizontal swipe
+        if (deltaX > threshold && onSwipeRight) {
+          onSwipeRight();
+        } else if (deltaX < -threshold && onSwipeLeft) {
+          onSwipeLeft();
+        }
+      } else {
+        // Vertical swipe
+        if (deltaY > threshold && onSwipeDown) {
+          onSwipeDown();
+        } else if (deltaY < -threshold && onSwipeUp) {
+          onSwipeUp();
+        }
+      }
+
+      setTouchStart(null);
+      setTouchEnd(null);
+    };
 
     element.addEventListener('touchstart', handleTouchStart, { passive: true });
     element.addEventListener('touchmove', handleTouchMove, { passive: true });

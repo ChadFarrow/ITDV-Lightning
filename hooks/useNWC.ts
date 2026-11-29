@@ -49,6 +49,8 @@ export function useNWC(): UseNWCReturn {
       console.log('🔄 Auto-connecting with saved connection...');
       connect(savedConnection);
     }
+    // Mount-only on purpose: connect changes with isConnected (connect -> refreshBalance), so listing it reconnects the wallet after every connect and every drop.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const refreshBalance = useCallback(async () => {

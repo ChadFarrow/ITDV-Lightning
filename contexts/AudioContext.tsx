@@ -433,7 +433,7 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         navigator.mediaSession.playbackState = 'playing';
       }
     }
-  }, [playlist, currentTrackIndex, isShuffling, isPlaying, currentAlbum]);
+  }, [playlist, currentTrackIndex, isShuffling, isPlaying, currentAlbum, getProxiedAudioUrl]);
 
   const previousTrack = useCallback(() => {
     if (playlist.length === 0) return;
@@ -504,7 +504,7 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         ] : []
       });
     }
-  }, [playlist, currentTrackIndex, isPlaying, currentAlbum]);
+  }, [playlist, currentTrackIndex, isPlaying, currentAlbum, getProxiedAudioUrl]);
 
   // Make triggerAutoBoost a useCallback to avoid recreation
   const triggerAutoBoost = useCallback(async (track: Track) => {
