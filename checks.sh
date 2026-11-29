@@ -23,15 +23,16 @@
 #                  a for..of over a Map or Set (TS2802), but NOT a lookbehind
 #                  regex (tested 2026-11-28); only the build sees that one.
 #   3. lint        npm run lint (next lint) with --max-warnings 0 and --no-cache:
-#                  the repo keeps zero warnings (CLAUDE.md, exhaustive-deps).
+#                  the repo keeps zero warnings (CLAUDE.md, exhaustive-deps), and
+#                  .eslintrc.json makes react-hooks/exhaustive-deps an error.
 #                  next lint writes next-env.d.ts; this step removes it again when
 #                  it was not there before.
 #      lint-ratchet next lint reads only app, pages, components, lib and src, so
 #                  contexts/, hooks/ and utils/ were never linted. They held 5
 #                  exhaustive-deps warnings on 2026-11-28 (AudioContext x2,
-#                  BitcoinConnectContext, useNWC, useSwipeGestures). This step
-#                  lints those three folders with --max-warnings 5: a RATCHET, not
-#                  a target. Any added warning fails; lower the number as they go.
+#                  BitcoinConnectContext, useNWC, useSwipeGestures); all 5 were
+#                  fixed on 2026-11-28. This step lints those three folders with
+#                  --max-warnings 0, as step 3 does the others.
 #   4-11.         The repo's check scripts, its stand-in for unit tests
 #                  (CLAUDE.md "Local development & verification"):
 #                  boost-messages (keysend records, LNURL comment, note text, the
@@ -275,10 +276,10 @@ if [ $had -eq 0 ] && [ -e next-env.d.ts ]; then rm -f next-env.d.ts; echo "(remo
 exit $rc
 SH
 
-# next lint for the folders it does not read by default, with the ratchet.
+# next lint for the folders it does not read by default, also with no warning allowed.
 cat >"$tmp/lint-ratchet.sh" <<'SH'
 had=0; [ -e next-env.d.ts ] && had=1
-./node_modules/.bin/next lint --max-warnings 5 --no-cache --dir contexts --dir hooks --dir utils
+./node_modules/.bin/next lint --max-warnings 0 --no-cache --dir contexts --dir hooks --dir utils
 rc=$?
 if [ $had -eq 0 ] && [ -e next-env.d.ts ]; then rm -f next-env.d.ts; echo "(removed the next-env.d.ts that next lint wrote)"; fi
 exit $rc

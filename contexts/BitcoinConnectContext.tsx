@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext, useState, useEffect, ReactNode, useRef } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback, ReactNode, useRef } from 'react';
 import { useLightning } from './LightningContext';
 import { safeLocalStorage } from '@/lib/safe-storage';
 
@@ -20,22 +20,30 @@ export function BitcoinConnectProvider({ children }: { children: ReactNode }) {
   const lastCheckRef = useRef<number>(0);
   const checkInProgressRef = useRef<boolean>(false);
 
-  const checkConnection = async () => {
+  // checkConnection runs from the listeners and timers of the effect below, which live until
+  // isLightningEnabled changes. So it reads isConnected through this ref, not from the render
+  // that created it, and its identity changes only with isLightningEnabled.
+  const isConnectedRef = useRef(isConnected);
+  useEffect(() => {
+    isConnectedRef.current = isConnected;
+  }, [isConnected]);
+
+  const checkConnection = useCallback(async () => {
     try {
       // Don't check connections if Lightning is disabled
       if (!isLightningEnabled) {
         setIsConnected(false);
         return false;
       }
-      
+
       // Prevent concurrent checks and rate limit to once per 5 seconds
       if (checkInProgressRef.current) {
-        return isConnected;
+        return isConnectedRef.current;
       }
-      
+
       const now = Date.now();
       if (now - lastCheckRef.current < 5000) {
-        return isConnected;
+        return isConnectedRef.current;
       }
       
       checkInProgressRef.current = true;
@@ -165,7 +173,7 @@ export function BitcoinConnectProvider({ children }: { children: ReactNode }) {
       
       // Only log if connection status actually changed to reduce console spam
       const currentStatus = !!anyConnection;
-      if (isConnected !== currentStatus) {
+      if (isConnectedRef.current !== currentStatus) {
         console.log('🔄 Bitcoin Connect status changed:', currentStatus ? 'connected' : 'disconnected');
       }
       
@@ -177,7 +185,7 @@ export function BitcoinConnectProvider({ children }: { children: ReactNode }) {
     } finally {
       checkInProgressRef.current = false;
     }
-  };
+  }, [isLightningEnabled]);
 
   useEffect(() => {
     // Optimistic: if bc:config exists in localStorage, assume connected immediately
@@ -351,7 +359,7 @@ export function BitcoinConnectProvider({ children }: { children: ReactNode }) {
         clearInterval(fastCheckInterval);
       }
     };
-  }, [isLightningEnabled]);
+  }, [checkConnection]);
 
   return (
     <BitcoinConnectContext.Provider value={{ isConnected, isInitializing, setIsConnected, checkConnection }}>

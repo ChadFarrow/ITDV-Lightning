@@ -445,13 +445,25 @@ dependency lists correct; keep it that way or they will capture stale values.
 `npm run build` runs lint and this repo currently reports **no** `react-hooks/exhaustive-deps`
 warnings. Keep it that way, and fix the cause rather than adding a blanket disable — several of the
 eight warnings cleared in August 2026 were reporting genuine stale-closure bugs, not style issues.
+Since 2026-11-28 `.eslintrc.json` makes the rule an **error**, so a new one fails `npm run lint` and
+`npm run build`, and with it the Vercel deploy.
 
-That zero covers only what `next lint` reads: `app`, `pages`, `components`, `lib` and `src`. It never
-read `contexts/`, `hooks/` or `utils/`. Linted on 2026-11-28 (`next lint --dir contexts --dir hooks --dir
-utils`), they held 5 warnings: `AudioContext.tsx` 436 and 507 (`getProxiedAudioUrl`),
-`BitcoinConnectContext.tsx` 354 (`checkConnection`), `useNWC.ts` 52 (`connect`) and `useSwipeGestures.ts`
-101 (`handleTouchEnd`). None is fixed yet; each needs the same reading as the August ones (the first three
-are money paths). `checks.sh` lints those folders with `--max-warnings 5` as a ratchet: lower it as they go.
+`next lint` reads only `app`, `pages`, `components`, `lib` and `src`. It never read `contexts/`, `hooks/`
+or `utils/`, and `npm run lint` and the build still do not. `checks.sh` lints those three with
+`--max-warnings 0` (its `lint-ratchet` step), so CI and the review gate catch a warning there. Linted on
+2026-11-28 they held 5 warnings, all fixed the same day:
+- `AudioContext.tsx`: `nextTrack` and `previousTrack` did not list `getProxiedAudioUrl`. It is
+  `useCallback(…, [])`, so listing it changes nothing at run time: the `ended` effect, which fires the
+  auto boost, re-subscribes no more often than before.
+- `BitcoinConnectContext.tsx`: `checkConnection` was a plain function, and the effect's listeners and
+  timers kept the copy from the last `isLightningEnabled` change, so its reads of `isConnected` (two early
+  returns and the change log) were stale. It is now `useCallback([isLightningEnabled])` and reads
+  `isConnectedRef`. The effect depends on `[checkConnection]`, so it re-runs exactly when it did before.
+  Do not put `isConnected` in the callback's deps: the effect would then re-run on every connect and
+  disconnect, and its cleanup never removes the debug listeners (`debugEventHandler(name)` returns a new
+  function on each call).
+- `useNWC.ts`: the auto-connect effect is mount-only on purpose; it carries a disable with the reason.
+- `useSwipeGestures.ts`: the touch handlers moved into the effect, so its dependency list is exact.
 
 **A callback that outlives the render that created it must read state through a ref.**
 `app/boosts/page.tsx` reads `boosts` inside the Nostr subscription's `onBoost`. That effect has no
@@ -477,9 +489,12 @@ build.
 re-renders on every set/clear and makes it a reactive value, which is what forced the disables that
 used to live on those effects.
 
-**One disable is legitimate and stays**: the bootstrap effect in `app/page.tsx`. `loadCriticalAlbums`
+**Mount-only disables are legitimate and stay**: the bootstrap effect in `app/page.tsx`. `loadCriticalAlbums`
 depends on `albums.length`, so listing it would re-run the initial load the moment it sets albums —
-a refetch loop. It carries an explicit comment saying so; anything similar should too.
+a refetch loop. The auto-connect effect in `hooks/useNWC.ts` is the second: `connect` changes with
+`isConnected` (through `refreshBalance`), so listing it would reconnect the wallet after every connect and
+every drop, and `connect` is declared below the effect, so naming it would throw (TDZ). Each carries an
+explicit comment saying so; anything similar should too.
 
 ### Video player and shuffle
 - `contexts/VideoContext.tsx` owns video play state, separate from `AudioContext`. The global now-playing bar (`components/GlobalNowPlayingBar.tsx`) reads from whichever has a current item.
@@ -550,7 +565,7 @@ syntax such as lookbehind cannot be down-levelled at all.
 
 **`checks.sh` gates every agent merge** (vibe-kit skill `review-gate`; the gate runs the copy on `main`):
 Node 24, node_modules against the lockfile, `tsc --noEmit` (tsbuildinfo in a temp folder), `next lint
---max-warnings 0 --no-cache`, the same for `contexts/`, `hooks/` and `utils/` with a ratchet of 5 (see "Hook
+--max-warnings 0 --no-cache`, the same for `contexts/`, `hooks/` and `utils/` (see "Hook
 dependency arrays"), the eight offline check scripts of the list above (boost-messages,
 boostr-notes, streams, hls-rewrite, user-agent, feed-fetch, media-proxy with its ~30 s timeout cases,
 relay-publish), `backfill-album-dates.ts` on copies in a temp folder (its extractor assertions, then the
@@ -640,8 +655,9 @@ pair is in git history only (vibe-kit `global.md`).
 - A URL from a caller or a feed that the server fetches or serves: `..%2F` file read and proxy XSS
   (d575454), the open feed fetch (#22), the proxies (#23), HLS links that broke every Cloudflare video (#24).
   Pins: `check-feed-fetch.ts`, `check-media-proxy.ts`, `check-hls-rewrite.ts`, `security-smoke.sh` (rule 10).
-- A stale closure behind an `exhaustive-deps` warning (296a3f0). Pins: lint with `--max-warnings 0`, and the
-  ratchet of 5 for `contexts/`, `hooks/` and `utils/`, which `next lint` never read before.
+- A stale closure behind an `exhaustive-deps` warning (296a3f0). Pins: the rule is an error in
+  `.eslintrc.json`, and lint runs with `--max-warnings 0`, also for `contexts/`, `hooks/` and `utils/`,
+  which `next lint` never reads.
 - The three cache files drift apart (the duplicate-album incidents). Pin: the `dates` step of checks.sh.
 
 ## Testing Guidelines
