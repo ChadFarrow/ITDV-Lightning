@@ -402,6 +402,16 @@ The page (Doerfel-Pad) merges three sources. They are read in the browser.
   `console.*` (see "To check production without posting").
   A store failure answers 503 on all three routes, so the page can tell "no rows" from "store down".
 
+  **The store** is a Neon project in Chad's own Neon account, since 2026-11-29. `POSTGRES_URL` is set by
+  hand in Vercel for **Production only** (Sensitive), as the pooled string (`@vercel/postgres` refuses an
+  address without `-pooler.`). No Vercel integration manages it. A preview build and `vercel env pull` get no
+  `POSTGRES_URL`, so on a preview the three store routes answer 503; that is on purpose. The first store
+  request makes the tables (`ensureSchema`). The old database (2025-09 to 2026-11) is lost: from 2026-11-24 at
+  the latest Neon refused its password, and its Neon project was in no account that Chad has. Its rows are
+  gone; TJ's older boosts come back only from a Helipad CSV export. To replace the value again, Chad runs
+  `node ~/Vibe/agent-dispatcher/handoffs/itdv-set-postgres-url.mjs` on the Mac mini (hidden input; it tests
+  the string, sets the variable, redeploys and checks `/api/streams`).
+
 **The Streams tab** (since 2026-11-24, `components/StreamsTab.tsx`) shows one row per listener and episode,
 built from Helipad action 1 (stream) and 4 (auto) records; every other action goes to the boost list. One
 listener payment arrives as several records: one per split on TJ's node, one on Chad's node, and one per
@@ -540,7 +550,7 @@ node scripts/e2e-boosts-streams.mjs <base-url> # browser test of both tabs (loca
 The store checks, the webhook check and the browser test delete rows, so they need the local database in
 `scripts/local-db.md` (Homebrew Postgres plus `scripts/local-neon-ws-proxy.mjs`, which stands in for Neon's
 WebSocket and HTTP proxy). They refuse any host but `localhost`. Never point a test at Vercel's
-`POSTGRES_URL`: it is set for Preview and Development too. `@vercel/postgres`'s `sql` always goes through
+`POSTGRES_URL`: it is the live store. `@vercel/postgres`'s `sql` always goes through
 Neon's HTTP API and `db.connect()` through its WebSocket, so the relay serves both; and a dynamic `import()`
 of the store in a script loads the driver's ESM copy beside the CJS one, so the local proxy setting is lost
 (use static imports). For the Boosts tab in local dev, set `NEXT_PUBLIC_SITE_NOSTR_NPUB` (any npub): without
@@ -590,8 +600,8 @@ needs `npm ci`.
 **A merge to `main` is a production deploy.** Vercel (project `itdv-lightning-fixed`) builds `main` and
 serves https://itdv.podtards.com. No GitHub Action deploys by itself (`auto-version-pwa.yml` runs only by
 hand, and then it pushes a version commit to `main`). Vercel also builds
-each PR as a preview and posts a `Vercel` check, and a preview has Vercel's Preview `POSTGRES_URL`, which is
-the live store (see Known outstanding issues). `lib/github.ts` commits admin edits (pinned albums, feeds)
+each PR as a preview and posts a `Vercel` check. A preview has no `POSTGRES_URL` (Production only since
+2026-11-29), so it cannot reach the live store. `lib/github.ts` commits admin edits (pinned albums, feeds)
 from production straight to `main`, and each such commit deploys too. So the approver's escalate list
 covers this repo's deploy config: `next.config.js` (next-pwa, `compiler.removeConsole`), `middleware.ts`,
 `package.json` (engines, the Next pin, overrides), `.vercelignore`, `env.production` (tracked and public:
@@ -693,14 +703,6 @@ resolved result — do not trust that a framework decoded it safely.
 
 Findings from the August 2026 audit that are understood but not yet fixed. Each needs a decision or
 an environment change rather than just code, so don't treat them as fresh discoveries.
-
-- **The production database password is stale** (found 2026-11-24). Every query from Vercel failed with
-  `password authentication failed for user 'neondb_owner'`: the hand-added `POSTGRES_URL` no longer matches
-  the Neon database. Until 2026-11-24 the webhook still answered success with `stored:false`, so TJ's Helipad
-  saw no error while nothing was kept, and `/api/albums` fails the same way. Chad fixes it from the Neon
-  console (Production only, Sensitive). Until then `/boosts` shows no Helipad cards and the Streams tab says
-  "Streams are unavailable right now". `POSTGRES_URL` is also set for Preview and Development, so a preview
-  build or `vercel env pull` reaches the live store.
 
 - **The old site Nostr key is compromised; rotation is deferred by choice.** `NEXT_PUBLIC_SITE_NOSTR_NSEC`
   was set in Vercel, so that private key shipped in every client bundle built while the code
