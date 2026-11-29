@@ -90,8 +90,8 @@
 #
 # No secrets, no production: the gate passes the agent's environment through.
 # This file unsets every secret, database URL and mode switch the code reads
-# (POSTGRES_URL in Vercel's env is the LIVE store, also for Preview and
-# Development). It never reads env.production or an .env file; next lint loads
+# (POSTGRES_URL in Vercel's env is the LIVE store; Production only since
+# 2026-11-29). It never reads env.production or an .env file; next lint loads
 # none that holds a secret (env.production has no leading dot and only public
 # names).
 #

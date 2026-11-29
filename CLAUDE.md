@@ -725,8 +725,10 @@ an environment change rather than just code, so don't treat them as fresh discov
   provisioned. It only matters as the second fallback behind `/api/albums-static-cached` — there is
   a third, reading `public/static-albums.json` directly — so the site never depends on it. Nothing
   else calls it since the dead album-page loaders were removed. Treat it, `lib/db.ts` and
-  `/api/admin/ensure-feed` as a candidate for deletion if Postgres is not coming back; do not wire
-  new callers to it in the meantime.
+  `/api/admin/ensure-feed` as a candidate for deletion; do not wire new callers to it in the meantime.
+  It is public: `?refresh=1` (or `?nocache=1`) skips its 5-minute cache with no auth and no rate limit,
+  so each such call costs a full re-parse of function time. While the old database refused its password
+  it failed fast to the static fallback; with the new store (2026-11-29) it does the full parse again.
 - **Rate limits are per-instance.** Both `/api/admin/simple-auth` and `/api/nostr/publish` count
   attempts in a module-level `Map`, so a distributed caller gets the limit *per serverless instance*.
   They raise the cost of guessing; they are not a hard stop. A durable limit needs Vercel KV or similar.
