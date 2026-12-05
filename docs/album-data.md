@@ -1,0 +1,57 @@
+# Album data: the cache files, `data/feeds.json` and the display year
+
+Read before you edit `public/static-albums.json`, `public/albums-static-cached.json`, `public/album-index.json`, `data/feeds.json`, `lib/album-index.ts`, `lib/album-date.ts`, `scripts/build-album-index.js`, a script that writes the cache, or code that shows a year.
+
+Moved word for word from `CLAUDE.md` on 2026-12-05. An "above" or "below" here can name a paragraph that is now in another doc; the table in `CLAUDE.md` names every doc.
+
+### Static cache files (treat as a set; never edit one alone)
+Three JSON files in `public/` serve the album list and must stay consistent:
+- `static-albums.json` — authoritative list. Read by `app/album/[id]/page.tsx` (SSR) and `app/api/albums-static-cached/route.ts` (homepage).
+- `albums-static-cached.json` — secondary cache, written alongside `static-albums.json` by admin endpoints. Drift here is the bug source for duplicate-album incidents.
+- `album-index.json` — slug → array-position lookup built from `static-albums.json`. Rebuild after any edit with `node scripts/build-album-index.js`.
+
+Writers: `app/api/admin/manage-feeds/route.ts` (POST/PUT/DELETE), `scripts/regenerate-static-cache-direct.ts` (full rebuild from `data/feeds.json`), `scripts/reparse-affected.ts` (single- or multi-feed reparse with assertions), `scripts/backfill-album-dates.ts` (re-derives `originalRelease` from cached description text, no network).
+
+### Per-album track filtering via `data/feeds.json`
+A feed entry can include `"trackFilter": "<term>"`. The parser at `lib/rss-parser.ts` keeps tracks whose title contains that term (case-insensitive) plus any chapter tracks (`videoUrl + startTime + endTime`). Used for compilation feeds — Satellite Spotlight filtered to CityBeach, Autumn Rust filtered to The Doerfels. Configure at the data layer; do not add new title-string heuristics to the parser.
+
+### Private feeds (`isPrivate: true`)
+Feeds not indexed on Podcast Index get `"originalUrl": "PRIVATE_FEED_URL"` redacted into committed JSON. The real URL only lives in local working copies and the production env. To re-parse such a feed locally, use `scripts/reparse-them.ts` or follow the `redactInCache` pattern in `scripts/reparse-affected.ts` to keep the redacted URL in the cache files while still calling the public source URL for parsing.
+
+### Shared album-index utilities (`lib/album-index.ts`)
+`createSlug(title)` and `buildAlbumIndex(albums)` are the single source of truth for slug generation and the lookup index. Import from here rather than reimplementing inline. `scripts/build-album-index.js` keeps a parallel JS copy for plain-`node` invocation — keep both in lockstep.
+
+### Display year comes from the description, not the pubDate (`lib/album-date.ts`)
+An album's `releaseDate` is the feed's RSS pubDate — when the v4v feed went up, often years after the
+music was made (`Them` has a 2026 pubDate for a 2019 record). `extractAlbumDate(description)` mines the
+stated recorded/released date out of the description text and the parser stores it as `originalRelease`;
+`getDisplayYear(album)` prefers it and falls back to the pubDate year. Use `getDisplayYear` at every
+year-display site — do not reintroduce inline `new Date(album.releaseDate).getFullYear()`.
+
+The extractor is context-aware on purpose: it skips sentences about births, deaths and weddings, and
+strips `YYYY-YYYY` lifespans, because real descriptions contain those (`Autumn`'s "born Jan 12, 2024",
+`Unsound Existence`'s "Miles Fonda 1988-2023"). Its expected output for all 9 matching albums is asserted
+in `scripts/backfill-album-dates.ts`, which is the repo's stand-in for a unit test here — run it after
+touching the extractor. The stored `kind` ('recorded' vs 'released') is lower-confidence than `year` and
+is deliberately not displayed.
+
+Keep this module free of lookbehind and other post-ES5 regex syntax: `tsconfig` targets es5, regex syntax
+can't be down-levelled, and this module is imported by client components on the homepage.
+
+**Correcting a wrong year** — add `"originalReleaseYear"` to the feed's entry in `data/feeds.json`, never
+by editing `public/static-albums.json`, which any cache rebuild overwrites:
+- `"originalReleaseYear": 1998` forces that year;
+- `"originalReleaseYear": null` suppresses a bad auto-detected date and falls back to the pubDate year;
+- key absent leaves the extractor in charge.
+
+`resolveOriginalRelease(extracted, overrideYear)` applies it, and every writer that merges feed metadata
+onto an album calls it: `scripts/regenerate-static-cache-direct.ts`, `scripts/backfill-album-dates.ts`,
+`scripts/reparse-affected.ts`, `scripts/reparse-them.ts`, `app/api/admin/manage-feeds/route.ts` (via
+`prepareAlbumFilesForAdd`), and the live-parse fallback in `app/api/album/[id]/route.ts`. These writers
+replace the whole cache entry, so a writer that skips the call silently drops the curated year — add it
+to any new writer. Scripts read the overrides via `loadOriginalReleaseOverrides()` in
+`scripts/feed-overrides.ts`; it uses `fs`, which is why it lives there and not in the client-safe
+`lib/album-date.ts`.
+
+Singles are the coverage gap: 25 of the 50 entries are single-track and **none** state a date in the
+description, so they all show the feed year. Fixing those needs the override above or another data source.

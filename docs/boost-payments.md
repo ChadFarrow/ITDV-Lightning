@@ -1,0 +1,24 @@
+# Boost payment records: `lib/boostagram.ts`
+
+Read before you edit `lib/boostagram.ts`, `components/BitcoinConnect.tsx`, `utils/payment-utils.ts` or `lib/lnurl-service.ts`, or add a boostagram field.
+
+Moved word for word from `CLAUDE.md` on 2026-12-05. An "above" or "below" here can name a paragraph that is now in another doc; the table in `CLAUDE.md` names every doc.
+
+### Boost payment records (`lib/boostagram.ts`)
+The manual boost (`components/BitcoinConnect.tsx`) and the auto boost (`utils/payment-utils.ts`) build
+their keysend records here: bLIP-10 JSON in TLV 7629169, the message in 7629171, Sphinx in 133773310.
+They kept two copies until 2026-11-16, and the copies drifted. The file header records each field choice
+and the reason; read it before you add, rename or drop a field. In short:
+
+- `podcast` is the feed title, which for an ITDV album is the album. `guid` is the feed GUID.
+- `remote_feed_guid`/`remote_item_guid` stay on purpose: Helipad names the song from them, and BoostBot
+  builds its lnbeats link from `remote_feed_guid`. There is no `feedID`: the old numbers were wrong.
+- `value_msat` is the one split's amount; `value_msat_total` is the whole boost.
+- An auto boost is action `auto`, in the TLV and in BoostBox (`postToBoostBox(..., 'auto')`).
+- WebLN `keysend({ customRecords })` takes **text** values; the wallet encodes them. NWC `pay_keysend`
+  takes hex, through `toHexTlvRecords`. The auto boost once put hex into WebLN, so receivers got hex text.
+- A Lightning-address split is paid through LNURL-pay. `buildLnurlComment` adds the sender and the
+  message, and `lib/lnurl-service.ts` cuts the comment to the LUD-12 `commentAllowed` length.
+
+`npx tsx scripts/check-boost-messages.ts` asserts the records, the LNURL comment, the note text and the
+publish route (with fake relays and a throwaway key). Run it after you touch any of these files.
