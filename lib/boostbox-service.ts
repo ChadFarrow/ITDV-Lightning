@@ -1,9 +1,17 @@
 /**
  * BoostBox integration service
- * Posts boost metadata to a BoostBox instance (tardbox.com)
+ * Stores boost metadata on a BoostBox instance (tardbox.com), after the payment.
+ *
+ * The browser sends the fields to this site's own route, POST /api/boostbox, which
+ * stores the record with the server-only BOOSTBOX_API_KEY and sets app_name and
+ * timestamp itself. The browser never holds a BoostBox key: until 2026-12-05 it sent
+ * NEXT_PUBLIC_BOOSTBOX_API_KEY, so the key was in the public bundle. When the server
+ * has no key the route answers 503, and this answers null.
  */
 
-import { appNameOf, feedTitleOf, senderNameOf, type BoostAction, type BoostMetadata } from '@/lib/boostagram';
+import { feedTitleOf, senderNameOf, type BoostAction, type BoostMetadata } from '@/lib/boostagram';
+
+const BOOSTBOX_ROUTE = '/api/boostbox';
 
 export async function postToBoostBox(
   amount: number,
@@ -11,13 +19,6 @@ export async function postToBoostBox(
   // The same action as the keysend's TLV: an auto boost is "auto" in both.
   action: BoostAction = 'boost'
 ): Promise<{ id: string; url: string; desc: string } | null> {
-  const url = process.env.NEXT_PUBLIC_BOOSTBOX_URL;
-  const apiKey = process.env.NEXT_PUBLIC_BOOSTBOX_API_KEY;
-
-  if (!url || !apiKey) {
-    return null;
-  }
-
   const valueMsat = amount * 1000;
 
   const body = {
@@ -25,25 +26,20 @@ export async function postToBoostBox(
     split: 1.0,
     value_msat: valueMsat,
     value_msat_total: valueMsat,
-    timestamp: new Date().toISOString(),
-    message: boostMetadata.message || '',
-    app_name: appNameOf(boostMetadata),
+    message: boostMetadata.message || undefined,
     sender_name: senderNameOf(boostMetadata),
-    feed_guid: boostMetadata.podcastFeedGuid || '',
+    feed_guid: boostMetadata.podcastFeedGuid || undefined,
     // The feed title, as in the TLV `podcast`: the album, not the artist.
     feed_title: feedTitleOf(boostMetadata),
-    item_guid: boostMetadata.itemGuid || '',
-    item_title: boostMetadata.title || '',
-    publisher_guid: boostMetadata.publisherGuid || '',
+    item_guid: boostMetadata.itemGuid || undefined,
+    item_title: boostMetadata.title || undefined,
+    publisher_guid: boostMetadata.publisherGuid || undefined,
   };
 
   try {
-    const response = await fetch(`${url}/boost`, {
+    const response = await fetch(BOOSTBOX_ROUTE, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Api-Key': apiKey,
-      },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     });
 
