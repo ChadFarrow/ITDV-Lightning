@@ -3,9 +3,10 @@
 //   npx tsx scripts/check-boost-messages.ts
 //
 // It covers the keysend records (lib/boostagram.ts, the auto boost in
-// utils/payment-utils.ts), the Nostr note text (lib/boost-to-nostr-service.ts) and
-// /api/nostr/publish end to end. Nothing leaves this process: the route's relay sockets
-// and the auto boost's wallet are fakes.
+// utils/payment-utils.ts), the Nostr note text (lib/boost-to-nostr-service.ts),
+// /api/nostr/publish end to end, and the BoostBox store: lib/boostbox-service.ts, the
+// /api/boostbox route and lib/boostbox-guard.ts. Nothing leaves this process: the
+// route's relay sockets, the auto boost's wallet and tardbox are fakes.
 
 import { generateSecretKey, getPublicKey, nip19, verifyEvent, type Event } from 'nostr-tools';
 import {
@@ -300,8 +301,160 @@ async function checkPublishRoute() {
   (globalThis as any).WebSocket = realWebSocket;
 }
 
+async function checkBoostBox() {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const { buildBoostBoxRecord, readBoostBoxAnswer, BOOSTBOX_LIMITS } = await import('../lib/boostbox-guard');
+  const { postToBoostBox } = await import('../lib/boostbox-service');
+  const { POST } = await import('../app/api/boostbox/route');
+  const { NextRequest } = await import('next/server');
+  const { USER_AGENT } = await import('../lib/user-agent');
+  const { APP_NAME } = await import('../lib/boostagram');
+  const realFetch = globalThis.fetch;
+
+  // What postToBoostBox sends for one boost (one record: split 1.0, value = total).
+  const body = (over: Record<string, unknown> = {}) => ({
+    action: 'boost', split: 1, value_msat: 500_000, value_msat_total: 500_000, message: 'great track',
+    sender_name: 'ChadF', feed_guid: 'feed-guid', feed_title: 'Jam with Nate', item_guid: 'item-guid',
+    item_title: 'Nate\'s got it', publisher_guid: 'pub-guid', ...over,
+  });
+
+  // The record builder: no stricter than tardbox's own schema.
+  const now = new Date('2026-12-05T12:00:00Z');
+  const r = buildBoostBoxRecord(body({ app_name: 'Fountain', timestamp: '1999-01-01T00:00:00Z', id: 'x', extra: 1 }), now);
+  check(r.ok, 'a boost record passes');
+  if (r.ok) {
+    equal(r.record.app_name, APP_NAME, 'BoostBox app_name is always APP_NAME, whatever the caller names');
+    equal(r.record.timestamp, now.toISOString(), 'BoostBox timestamp is the server\'s');
+    check(!('id' in r.record) && !('extra' in r.record), 'unknown fields are dropped');
+  }
+  check(buildBoostBoxRecord(body({ action: 'auto' })).ok, 'an auto boost is a record');
+  for (const action of ['stream', 'BOOST', '', undefined, 1]) {
+    check(!buildBoostBoxRecord(body({ action })).ok, `action ${JSON.stringify(action)} is refused`);
+  }
+  for (const over of [{ value_msat: 0 }, { value_msat: 1000.5 }, { value_msat: '500000' }, { value_msat_total: undefined }, { split: -1 }, { split: '1' }]) {
+    check(!buildBoostBoxRecord(body(over)).ok, `refused: ${JSON.stringify(over)}`);
+  }
+  check(buildBoostBoxRecord(body({ split: 9900, value_msat: 2_000, value_msat_total: 1_000 })).ok, 'no upper bound on the split, no value <= total rule');
+  check(buildBoostBoxRecord(body({ value_msat: 2_100_000_000_000_000, value_msat_total: 2_100_000_000_000_000 })).ok, 'no amount cap');
+  const long = buildBoostBoxRecord(body({ item_title: 't'.repeat(400), sender_name: 'n'.repeat(250), feed_guid: 'g'.repeat(257), feed_title: 5, message: 'a\nb\tc\u0007' }));
+  check(long.ok, 'over-long fields do not refuse the record');
+  if (long.ok) {
+    equal(long.record.item_title, 't'.repeat(BOOSTBOX_LIMITS.maxText), 'an over-long title is cut');
+    equal(long.record.sender_name, 'n'.repeat(BOOSTBOX_LIMITS.maxName), 'an over-long name is cut');
+    check(!('feed_guid' in long.record), 'an over-long GUID is left out');
+    check(!('feed_title' in long.record), 'a value that is not a string is left out');
+    equal(long.record.message, 'a\nbc', 'control characters go, a line break stays');
+  }
+  equal(readBoostBoxAnswer({ id: 'x', url: 'javascript:alert(1)', desc: 'd' }), null, 'only an http(s) record url is passed on');
+
+  // The route, with tardbox replaced by a stub.
+  const sent: { url: string; init: RequestInit }[] = [];
+  let tardboxStatus = 201;
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    sent.push({ url: String(input), init: init ?? {} });
+    const id = '01M91Y87GJE3P8DZE2XM653T98';
+    const answer = tardboxStatus === 201 ? { id, url: `https://tardbox.example/boost/${id}`, desc: `rss::payment::boost https://tardbox.example/boost/${id}` } : { error: 'no' };
+    return new Response(JSON.stringify(answer), { status: tardboxStatus, headers: { 'Content-Type': 'application/json' } });
+  }) as typeof fetch;
+  process.env.BOOSTBOX_API_KEY = 'test-key-not-real';
+  process.env.BOOSTBOX_URL = 'https://tardbox.example/';
+  let ipN = 0;
+  const post = async (b: unknown, headers: Record<string, string> = {}) => {
+    const res = await POST(new NextRequest('http://localhost:3000/api/boostbox', {
+      method: 'POST',
+      headers: { host: 'localhost:3000', origin: 'http://localhost:3000', 'content-type': 'application/json', 'x-real-ip': `198.51.100.${++ipN}`, ...headers },
+      body: typeof b === 'string' ? b : JSON.stringify(b),
+    }));
+    return { status: res.status, data: await res.json() };
+  };
+
+  const ok = await post(body({ action: 'auto' }));
+  equal(ok.status, 201, 'the route stores a record');
+  check(/^https:\/\/tardbox\.example\/boost\//.test(ok.data.url), 'the route passes tardbox\'s url on');
+  equal(sent.length, 1, 'one call to tardbox');
+  equal(sent[0].url, 'https://tardbox.example/boost', 'the route posts to BOOSTBOX_URL/boost');
+  const h = new Headers(sent[0].init.headers);
+  equal(h.get('x-api-key'), 'test-key-not-real', 'the route sends the server key');
+  equal(h.get('user-agent'), USER_AGENT, 'the route sends the app\'s User-Agent');
+  equal(sent[0].init.redirect, 'error', 'the route follows no redirect, so the key goes to BOOSTBOX_URL only');
+  const stored = JSON.parse(String(sent[0].init.body));
+  equal(stored.action, 'auto', 'an auto boost is stored as "auto"');
+  equal(stored.app_name, APP_NAME, 'the stored app_name is APP_NAME');
+
+  const before = sent.length;
+  equal((await post(body(), { origin: 'https://evil.example' })).status, 403, 'another origin is refused');
+  equal((await post('not json')).status, 400, 'bad JSON is refused');
+  equal((await post(body({ action: 'zap' }))).status, 400, 'a bad action is refused');
+  equal((await post(body({ message: 'x'.repeat(BOOSTBOX_LIMITS.maxBodyBytes) }))).status, 413, 'a large body is refused');
+  const chunked = new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode('{"a":"' + 'x'.repeat(BOOSTBOX_LIMITS.maxBodyBytes) + '"}')); c.close(); } });
+  const noLength = await POST(new NextRequest('http://localhost:3000/api/boostbox', {
+    method: 'POST', headers: { host: 'localhost:3000', origin: 'http://localhost:3000', 'x-real-ip': '198.51.100.250' }, body: chunked, duplex: 'half',
+  } as any));
+  equal(noLength.status, 413, 'a large body with no Content-Length is refused while it streams');
+  equal(sent.length, before, 'nothing refused reaches tardbox');
+
+  tardboxStatus = 401;
+  equal((await post(body())).status, 502, 'a refused key is a 502');
+  tardboxStatus = 201;
+
+  const ip = { 'x-real-ip': '203.0.113.9' };
+  let limited = 0;
+  for (let i = 0; i < 61; i++) if ((await post(body(), ip)).status === 429) limited++;
+  equal(limited, 1, 'each address gets 60 records a minute');
+
+  delete process.env.BOOSTBOX_API_KEY;
+  const n = sent.length;
+  equal((await post(body())).status, 503, 'without the server key the route answers 503');
+  equal(sent.length, n, 'and calls nobody');
+
+  // The browser side: postToBoostBox posts to the route, with no key.
+  const fromBrowser: { url: string; init: RequestInit }[] = [];
+  let routeStatus = 201;
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    fromBrowser.push({ url: String(input), init: init ?? {} });
+    if (routeStatus === 0) throw new TypeError('network down');
+    return new Response(JSON.stringify({ id: 'i', url: 'https://tardbox.example/boost/i', desc: 'd' }), { status: routeStatus });
+  }) as typeof fetch;
+  const meta: BoostMetadata = { title: 'Sing For You', artist: 'The Doerfels', album: 'Disco Swag - The Album', podcastFeedGuid: 'feed-guid', itemGuid: 'item-guid', message: 'love it' };
+  const got = await postToBoostBox(25, meta, 'auto');
+  equal(got?.url, 'https://tardbox.example/boost/i', 'postToBoostBox returns the record');
+  equal(fromBrowser[0].url, '/api/boostbox', 'postToBoostBox posts to this site\'s route');
+  check(!new Headers(fromBrowser[0].init.headers).has('x-api-key'), 'postToBoostBox sends no key');
+  const sentBody = JSON.parse(String(fromBrowser[0].init.body));
+  equal(sentBody.action, 'auto', 'postToBoostBox keeps the action');
+  equal(sentBody.value_msat, 25_000, 'postToBoostBox sends msat');
+  check(buildBoostBoxRecord(sentBody).ok, 'what postToBoostBox sends passes the route\'s checks');
+  routeStatus = 503;
+  equal(await postToBoostBox(25, meta), null, 'a 503 answers null');
+  routeStatus = 0;
+  equal(await postToBoostBox(25, meta), null, 'a network error answers null, never throws');
+  globalThis.fetch = realFetch;
+  delete process.env.BOOSTBOX_URL;
+
+  // No browser code reads the old public variable again.
+  const root = path.resolve(__dirname, '..');
+  const files: string[] = [];
+  const walk = (dir: string) => {
+    for (const e of fs.readdirSync(path.join(root, dir), { withFileTypes: true })) {
+      const rel = path.join(dir, e.name);
+      if (e.isDirectory()) walk(rel);
+      else if (/\.(t|j)sx?$/.test(e.name)) files.push(rel);
+    }
+  };
+  for (const dir of ['app', 'components', 'contexts', 'hooks', 'lib', 'utils']) {
+    if (fs.existsSync(path.join(root, dir))) walk(dir);
+  }
+  for (const f of files) {
+    check(!/process\.env\.NEXT_PUBLIC_BOOSTBOX_API_KEY/.test(fs.readFileSync(path.join(root, f), 'utf8')), `${f} reads no NEXT_PUBLIC_BOOSTBOX_API_KEY`);
+  }
+  const client = fs.readFileSync(path.join(root, 'lib/boostbox-service.ts'), 'utf8');
+  check(!/X-Api-Key/i.test(client) && !/process\.env/.test(client), 'lib/boostbox-service.ts holds no key and reads no variable');
+}
+
 (async () => {
   await checkAutoBoost();
   await checkPublishRoute();
+  await checkBoostBox();
   console.log(`✅ ${checks} boost message checks passed`);
 })().catch((error) => fail(error instanceof Error ? error.stack || error.message : String(error)));

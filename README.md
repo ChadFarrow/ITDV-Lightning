@@ -116,7 +116,7 @@ The app uses a hybrid approach:
 - **Fire-and-Forget**: Non-blocking — never disrupts the payment flow if BoostBox is unavailable
 - **Comprehensive Data**: Logs sender name, message, feed/episode info, amounts, and timestamps
 - **Dual Trigger**: Called after both manual boosts (`BitcoinConnect.tsx`) and auto-boosts (`AudioContext.tsx`)
-- **Client-Side by Design**: API key uses `NEXT_PUBLIC_` prefix as expected by BoostBox
+- **Server-Side Key** (since 2026-12-05): the browser posts to `/api/boostbox`, which stores the record with the server-only `BOOSTBOX_API_KEY`, this app's own BoostBox key. Never give it a `NEXT_PUBLIC_` prefix: Next.js puts those values in the public bundle
 
 ### UI/UX Improvements (September 2025)
 - **Boost Modal Popup System**: Replaced inline boost forms with elegant popup modals across the platform
