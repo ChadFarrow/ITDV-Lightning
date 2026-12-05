@@ -82,7 +82,6 @@ const TAG_CATEGORIES: TagCategory[] = [
       { name: 'podcast:license', description: 'License information' },
       { name: 'podcast:guid', description: 'Podcast GUID' },
       { name: 'podcast:medium', description: 'Content medium type' },
-      { name: 'podcast:episode', description: 'Episode type' },
       { name: 'podcast:season', description: 'Season number' },
       { name: 'podcast:episode', description: 'Episode number' },
       { name: 'podcast:alternateEnclosure', description: 'Alternate enclosures' },
@@ -94,8 +93,7 @@ const TAG_CATEGORIES: TagCategory[] = [
       { name: 'podcast:trailer', description: 'Trailer information' },
       { name: 'podcast:liveItem', description: 'Live item information' },
       { name: 'podcast:updateFrequency', description: 'Update frequency' },
-      { name: 'podcast:locked', description: 'Feed lock status' },
-      { name: 'podcast:payment', description: 'Payment information' }
+      { name: 'podcast:locked', description: 'Feed lock status' }
     ]
   },
   {
@@ -114,9 +112,7 @@ const TAG_CATEGORIES: TagCategory[] = [
       { name: 'item/itunes:episodeType', description: 'iTunes episode type' },
       { name: 'item/itunes:season', description: 'iTunes season' },
       { name: 'item/itunes:episode', description: 'iTunes episode' },
-      { name: 'item/podcast:guid', description: 'Podcast Index GUID' },
-      { name: 'item/podcast:medium', description: 'Podcast Index medium' },
-      { name: 'item/podcast:episode', description: 'Podcast Index episode type' }
+      { name: 'item/podcast:episode', description: 'Podcast Index episode number' }
     ]
   },
   {

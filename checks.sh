@@ -33,17 +33,19 @@
 #                  BitcoinConnectContext, useNWC, useSwipeGestures); all 5 were
 #                  fixed on 2026-11-28. This step lints those three folders with
 #                  --max-warnings 0, as step 3 does the others.
-#   4-11.         The repo's check scripts, its stand-in for unit tests
+#   4-12.         The repo's check scripts, its stand-in for unit tests
 #                  (CLAUDE.md "Local development & verification"):
 #                  boost-messages (keysend records, LNURL comment, note text, the
 #                  publish route with fake relays and a throwaway key),
 #                  boostr-notes, streams, hls-rewrite, user-agent, feed-fetch
-#                  (SSRF guard, time and size limits), media-proxy (the three
+#                  (SSRF guard, time and size limits), feed-validator (the tag
+#                  list of /feed-validator against the namespace spec),
+#                  media-proxy (the three
 #                  proxy routes, with the ~30 s timeout cases: CHECK_SKIP_SLOW is
 #                  unset), and relay-publish (node --experimental-strip-types).
 #                  Each FAILS on a non-zero exit, on no "passed" line, and on any
 #                  SKIP line that is not in the allowed list below.
-#  12. dates       scripts/backfill-album-dates.ts on COPIES in a temp folder (it
+#  13. dates       scripts/backfill-album-dates.ts on COPIES in a temp folder (it
 #                  writes the cache files, and build-album-index.js writes next to
 #                  itself): its extractor assertions, and then the three cache
 #                  files must equal the tracked ones (album-index.json without
@@ -54,10 +56,10 @@
 #                  not list fails this step ("unexpected matches") on every PR
 #                  and on main's CI, until a PR verifies the year and adds it
 #                  there (or sets originalReleaseYear in data/feeds.json).
-#  13. shell       bash -n on this branch's checks.sh and scripts/security-smoke.sh.
-#  14. clean       the worktree's git status (ignored files too, not node_modules)
+#  14. shell       bash -n on this branch's checks.sh and scripts/security-smoke.sh.
+#  15. clean       the worktree's git status (ignored files too, not node_modules)
 #                  is the same after the steps as before: no check may write here.
-# Steps 2-14 all run even when one fails, so one gate round shows every failure.
+# Steps 2-15 all run even when one fails, so one gate round shows every failure.
 #
 # The allowed skips. Each needs DNS or the internet, which this file blocks on
 # macOS. Where the network is blocked (below), each of them MUST be printed: a
@@ -321,7 +323,7 @@ TSX=./node_modules/.bin/tsx
 step typecheck ./node_modules/.bin/tsc --noEmit --tsBuildInfoFile "$tmp/tsbuildinfo"
 step lint bash "$tmp/lint.sh"
 step lint-ratchet bash "$tmp/lint-ratchet.sh"
-for c in boost-messages boostr-notes streams hls-rewrite user-agent feed-fetch media-proxy; do
+for c in boost-messages boostr-notes streams hls-rewrite user-agent feed-fetch feed-validator media-proxy; do
   step "$c" bash "$tmp/check.sh" "$c" "$blocked" "$tmp/report.js" "$tmp/$c.out" "$TSX" "scripts/check-$c.ts"
 done
 step relay-publish bash "$tmp/check.sh" relay-publish "$blocked" "$tmp/report.js" "$tmp/relay-publish.out" \

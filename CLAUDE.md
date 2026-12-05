@@ -90,6 +90,7 @@ npx tsx scripts/check-feed-fetch.ts           # feed fetch: private-address guar
 npx tsx scripts/check-media-proxy.ts          # media proxies: address guard, redirects, time/size limits, media type, HLS chain
 npx tsx scripts/check-hls-rewrite.ts          # HLS playlist rewrite: every link form, keys, CRLF, exact query round trip
 npx tsx scripts/check-user-agent.ts           # the one User-Agent: form, version, link; no other UA literal
+npx tsx scripts/check-feed-validator.ts       # /feed-validator tag list: no repeat, only podcast-namespace tags, parents
 node --experimental-strip-types scripts/check-relay-publish.mjs   # relay publish: OKs, timeouts, the upgrade's User-Agent
 node scripts/e2e-media-proxy.mjs <base-url>   # browser: proxied art, the big GIF, two tracks, 3 Cloudflare videos play (needs internet)
 STREAMS_TEST_DB=1 npx tsx scripts/check-streams-store.ts   # Helipad store, on a LOCAL database
@@ -126,9 +127,9 @@ syntax such as lookbehind cannot be down-levelled at all.
 **`checks.sh` gates every agent merge** (vibe-kit skill `review-gate`; the gate runs the copy on `main`):
 Node 24, node_modules against the lockfile, `tsc --noEmit` (tsbuildinfo in a temp folder), `next lint
 --max-warnings 0 --no-cache`, the same for `contexts/`, `hooks/` and `utils/` (see "Hook
-dependency arrays"), the eight offline check scripts of the list above (boost-messages,
-boostr-notes, streams, hls-rewrite, user-agent, feed-fetch, media-proxy with its ~30 s timeout cases,
-relay-publish), `backfill-album-dates.ts` on copies in a temp folder (its extractor assertions, then the
+dependency arrays"), the nine offline check scripts of the list above (boost-messages,
+boostr-notes, streams, hls-rewrite, user-agent, feed-fetch, feed-validator, media-proxy with its ~30 s
+timeout cases, relay-publish), `backfill-album-dates.ts` on copies in a temp folder (its extractor assertions, then the
 three cache files must equal the tracked ones), `bash -n`, and a check that no step wrote into the worktree
 (`next lint` writes `next-env.d.ts`; the lint step removes it again). About 40 s, warm or on a fresh
 worktree. On macOS it blocks outbound traffic **and DNS** with `sandbox-exec`, and it unsets every secret,
