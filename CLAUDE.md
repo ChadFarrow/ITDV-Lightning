@@ -281,7 +281,9 @@ record on tardbox with `BOOSTBOX_API_KEY`: this app's own key, id `itdv-lightnin
 `BB_APP_KEYS`, scope `store` (Vercel: Production only; `BOOSTBOX_URL` is optional and defaults to
 `https://tardbox.com`). Previews have no key, so there the route answers 503 and stores nothing. The
 route (`lib/boostbox-guard.ts`) sets `app_name` (`APP_NAME`) and `timestamp` itself, refuses a
-cross-origin `Origin` and a body over 32 KB, and allows 60 records a minute per IP and 600 per instance.
+cross-origin `Origin` and a body over 32 KB (counted while it streams, `lib/capped-body.ts`), allows 60
+records a minute per IP and 600 per instance, and follows no redirect from tardbox (`redirect: 'error'`:
+fetch keeps a custom header such as `X-Api-Key` on a redirect to another host).
 Its checks are no stricter than tardbox's own schema, because a refused record is silent (the payment
 has already gone out): action `boost` or `auto`, amounts whole msat ≥ 1 with no maximum, split ≥ 0; an
 over-long name or title is cut, and an over-long GUID or a value that is not a string is left out.

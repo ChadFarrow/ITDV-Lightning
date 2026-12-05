@@ -377,6 +377,7 @@ async function checkBoostBox() {
   const h = new Headers(sent[0].init.headers);
   equal(h.get('x-api-key'), 'test-key-not-real', 'the route sends the server key');
   equal(h.get('user-agent'), USER_AGENT, 'the route sends the app\'s User-Agent');
+  equal(sent[0].init.redirect, 'error', 'the route follows no redirect, so the key goes to BOOSTBOX_URL only');
   const stored = JSON.parse(String(sent[0].init.body));
   equal(stored.action, 'auto', 'an auto boost is stored as "auto"');
   equal(stored.app_name, APP_NAME, 'the stored app_name is APP_NAME');
@@ -386,6 +387,11 @@ async function checkBoostBox() {
   equal((await post('not json')).status, 400, 'bad JSON is refused');
   equal((await post(body({ action: 'zap' }))).status, 400, 'a bad action is refused');
   equal((await post(body({ message: 'x'.repeat(BOOSTBOX_LIMITS.maxBodyBytes) }))).status, 413, 'a large body is refused');
+  const chunked = new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode('{"a":"' + 'x'.repeat(BOOSTBOX_LIMITS.maxBodyBytes) + '"}')); c.close(); } });
+  const noLength = await POST(new NextRequest('http://localhost:3000/api/boostbox', {
+    method: 'POST', headers: { host: 'localhost:3000', origin: 'http://localhost:3000', 'x-real-ip': '198.51.100.250' }, body: chunked, duplex: 'half',
+  } as any));
+  equal(noLength.status, 413, 'a large body with no Content-Length is refused while it streams');
   equal(sent.length, before, 'nothing refused reaches tardbox');
 
   tardboxStatus = 401;
