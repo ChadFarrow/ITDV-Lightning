@@ -126,6 +126,8 @@ check 403 "proxy-image refuses IPv4-mapped loopback (hex)" "$BASE/api/proxy-imag
 check 403 "proxy-audio refuses NAT64 loopback" "$BASE/api/proxy-audio?url=https://%5B64:ff9b::7f00:1%5D/x.mp3"
 check 403 "proxy-image refuses a name that resolves to loopback" "$BASE/api/proxy-image?url=https://127.0.0.1.nip.io/x.png"
 check 403 "proxy-video refuses loopback" "$BASE/api/proxy-video?url=https://127.0.0.1/x.m3u8"
+check 415 "og-image refuses text/html" "$BASE/api/og-image?url=https://example.com/"
+check 403 "og-image refuses 127.0.0.1" "$BASE/api/og-image?url=https://127.0.0.1/x.gif"
 
 echo "== legitimate media still flows"
 check 200 "real album art proxies" "$BASE/api/proxy-image?url=https://www.doerfelverse.com/art/them.png"

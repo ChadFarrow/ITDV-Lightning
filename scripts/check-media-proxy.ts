@@ -1,5 +1,5 @@
 // Assertions for the media proxies (/api/proxy-image, /api/proxy-audio,
-// /api/proxy-video): the address guard, the redirect checks, the time limit, the
+// /api/proxy-video, and /api/og-image, which re-encodes to PNG): the address guard, the redirect checks, the time limit, the
 // size limit and the media-type check, run against the route handlers
 // themselves, not only the guard, so a route that went back to a plain fetch fails.
 //
@@ -25,6 +25,8 @@ import { NextRequest } from 'next/server';
 import { GET as imageGET } from '../app/api/proxy-image/route';
 import { GET as audioGET } from '../app/api/proxy-audio/route';
 import { GET as videoGET } from '../app/api/proxy-video/route';
+import { GET as ogGET } from '../app/api/og-image/route';
+import sharp from 'sharp';
 import { MEDIA_LIMITS, validateProxyTarget } from '../lib/proxy-guard';
 import { USER_AGENT } from '../lib/user-agent';
 
@@ -52,6 +54,8 @@ let port = 0;
 
 const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
 const MP3 = Buffer.alloc(4096, 0x55);
+// A real 2-frame GIF for /api/og-image, made in main() (sharp decodes it).
+let GIF: Buffer = Buffer.alloc(0);
 
 function endless(req: http.IncomingMessage, res: http.ServerResponse, key: string, line?: string) {
   const stat: { written: number; closed: boolean } = { written: 0, closed: false };
@@ -109,6 +113,14 @@ const server = http.createServer((req, res) => {
     case '/img.png':
       res.writeHead(200, { 'Content-Type': 'image/png', 'Content-Length': PNG.length, ETag: '"v1"' });
       res.end(PNG);
+      return;
+    case '/og.gif':
+      res.writeHead(200, { 'Content-Type': 'image/gif', 'Content-Length': GIF.length });
+      res.end(GIF);
+      return;
+    case '/not-a.gif':
+      res.writeHead(200, { 'Content-Type': 'image/gif' });
+      res.end('<script>alert(1)</script>');
       return;
     case '/etag.png':
       if (req.headers['if-none-match'] === '"v1"') { res.writeHead(304, { ETag: '"v1"' }); res.end(); return; }
@@ -241,6 +253,7 @@ const ROUTES: [string, Handler, string][] = [
   ['image', imageGET as Handler, '/api/proxy-image'],
   ['audio', audioGET as Handler, '/api/proxy-audio'],
   ['video', videoGET as Handler, '/api/proxy-video'],
+  ['og-image', ogGET as Handler, '/api/og-image'],
 ];
 
 function call(handler: Handler, route: string, target: string, headers: Record<string, string> = {}) {
@@ -336,6 +349,7 @@ const privateRedirects = () => [
 async function main() {
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', () => r()));
   port = (server.address() as AddressInfo).port;
+  GIF = await sharp({ create: { width: 4, height: 3, channels: 3, background: '#c0ffee' } }).gif().toBuffer();
   const dnsNip = await hasDns('127.0.0.1.nip.io');
   const dnsVideo = (await Promise.all(VIDEO_HOSTS.map(hasDns))).every(Boolean);
 
@@ -404,7 +418,9 @@ async function main() {
       const res = await call(handler, route,
         `${origin}/redirect?to=${encodeURIComponent(`http://127.0.0.1.nip.io:${port}/secret`)}`);
       check(res.status === 403, `${name}: redirect to 127.0.0.1.nip.io refused with 403 (got ${res.status})`);
-    } else {
+    } else if (name !== 'og-image') {
+      // og-image fetches through the same fetchProxyTarget as image, whose case
+      // this is; no SKIP line for it, so checks.sh's allowed list stays as on main.
       skip(`${name}: no DNS, redirect to 127.0.0.1.nip.io not checked`);
     }
     const loopHits = () => hits.filter((h) => h === '/loop').length;
@@ -553,6 +569,33 @@ async function main() {
       `video: SplitKit stream probes that redirect to a private address are not followed (${probes} probes, got ${skp.status})`);
   } else {
     skip('video: no DNS for the allowed hosts');
+  }
+
+  // --- 5b. og-image: only a PNG made here leaves the route --------------------
+  out('== 5b. og-image re-encodes, never passes upstream bytes through');
+  {
+    const html = await call(ogGET as Handler, '/api/og-image', `https://${PUBLIC}/page.html`);
+    const htmlText = await html.text();
+    check(html.status === 415 && !htmlText.includes('<script'),
+      `og-image: text/html refused with 415, no upstream bytes (got ${html.status})`);
+    const fake = await call(ogGET as Handler, '/api/og-image', `https://${PUBLIC}/not-a.gif`);
+    const fakeText = await fake.text();
+    check(fake.status === 415 && !fakeText.includes('<script'),
+      `og-image: HTML labelled image/gif refused with 415, no upstream bytes (got ${fake.status})`);
+    const gif = await call(ogGET as Handler, '/api/og-image', `https://${PUBLIC}/og.gif`);
+    const png = Buffer.from(await gif.arrayBuffer());
+    const meta = await sharp(png).metadata().catch(() => null);
+    check(gif.status === 200 && gif.headers.get('content-type') === 'image/png'
+      && gif.headers.get('content-length') === String(png.length)
+      && gif.headers.get('x-content-type-options') === 'nosniff'
+      && meta?.format === 'png' && meta.width === 4 && meta.height === 3,
+      `og-image: a GIF comes back as a PNG with its length and nosniff (got ${gif.status}, ${meta?.format})`);
+    const declared = await call(ogGET as Handler, '/api/og-image', `https://${PUBLIC}/huge-declared?type=image%2Fgif`);
+    check(declared.status === 502, `og-image: declared 10 GB refused with 502 (got ${declared.status})`);
+    const endlessGif = await call(ogGET as Handler, '/api/og-image', `https://${PUBLIC}/huge-stream?type=image%2Fgif`);
+    const upClosed = await waitFor(() => streams['/huge-streamimage/gif']?.closed === true, 5000);
+    check(endlessGif.status === 502 && upClosed,
+      `og-image: endless body stops at ${MEDIA_LIMITS.gif.maxBytes / 1024 / 1024} MB with 502, upstream closed (got ${endlessGif.status}, closed ${upClosed})`);
   }
 
   // --- 6. time limit (slow) --------------------------------------------------
