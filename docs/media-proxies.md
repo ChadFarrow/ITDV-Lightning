@@ -1,6 +1,6 @@
-# Media proxies: `/api/proxy-image`, `/api/proxy-audio`, `/api/proxy-video`
+# Media proxies: `/api/proxy-image`, `/api/proxy-audio`, `/api/proxy-video`, `/api/og-image`
 
-Read before you edit `lib/proxy-guard.ts`, `lib/hls-rewrite.ts`, a proxy route under `app/api/proxy-*/`, or `scripts/security-smoke.sh`.
+Read before you edit `lib/proxy-guard.ts`, `lib/hls-rewrite.ts`, a proxy route under `app/api/proxy-*/`, `app/api/og-image/route.ts`, or `scripts/security-smoke.sh`.
 
 Moved word for word from `CLAUDE.md` on 2026-12-05. An "above" or "below" here can name a paragraph that is now in another doc; the table in `CLAUDE.md` names every doc.
 
@@ -38,6 +38,17 @@ response can come from a redirect. Every route calls `isAllowedMediaType` after 
 sends `nosniff`; the image route applies `hardeningHeadersFor` — SVG is an `image/*` type that can carry
 script, so it gets a sandbox CSP. `application/octet-stream` is permitted for audio and video only,
 because podcast hosts commonly serve MP3s that way.
+
+### `/api/og-image`: the link-preview PNG (since 2026-12-10)
+`app/album/[id]/page.tsx` sends GIF album art to `/api/og-image?url=…` for its `og:image`, because link
+previews show a GIF badly. Until 2026-12-10 the route used a plain `fetch` with no address guard, no size
+limit and no type check, and it passed every non-GIF body through with the upstream `Content-Type` and a
+one-month CDN cache: `?url=https://<attacker>/x.html` served attacker HTML from this origin, where a
+script can read a listener's NWC string from `localStorage` (found by the review gate of PR #33). Now it
+takes the recipe above (`validateProxyTarget`, `fetchProxyTarget` with `MEDIA_LIMITS.gif`,
+`isAllowedMediaType(['image/'])`, `nosniff`) and **always** re-encodes the first frame with sharp to a
+PNG, so no upstream byte or type leaves the route; bytes that sharp cannot decode answer 415. Pins:
+section 1-3 and "5b" of `scripts/check-media-proxy.ts`, and two `og-image` lines of `security-smoke.sh`.
 
 **HLS playlists: every link goes back through the video route** (`lib/hls-rewrite.ts`). The route reads a
 playlist whole and rewrites each link to a root-relative `/api/proxy-video?url=<absolute URL>`. The rule is
