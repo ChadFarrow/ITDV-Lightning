@@ -60,7 +60,9 @@ export async function GET(request: NextRequest) {
     }
 
     // Return image with aggressive caching for OG crawlers
-    return new NextResponse(outputBuffer, {
+    // Copy into a plain Uint8Array: with TypeScript 5.9 and @types/node 20.19.43
+    // a Buffer (Buffer<ArrayBufferLike>) is no longer a BodyInit.
+    return new NextResponse(new Uint8Array(outputBuffer), {
       status: 200,
       headers: {
         'Content-Type': contentType,
