@@ -165,7 +165,7 @@ summary() {
     esac
   done
   echo "=== checks.sh summary (network: $net)"
-  echo "not run: next build (Vercel builds each PR); security-smoke.sh and e2e-*.mjs (need a running app,"
+  echo "not run: next build (build.yml builds each PR); security-smoke.sh and e2e-*.mjs (need a running app,"
   echo "  Chrome or the internet: the builder's rule 10 test); check-streams-store.ts and check-webhook.ts"
   echo "  (need the local Postgres, and they delete rows)"
   for i in "${!names[@]}"; do
