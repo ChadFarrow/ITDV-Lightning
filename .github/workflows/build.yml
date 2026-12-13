@@ -1,0 +1,37 @@
+name: build
+
+# The PR's `next build`. Vercel builds only main and ui-batch (vercel.json
+# git.deploymentEnabled, since 2026-12-13), so a PR gets no Vercel check, and
+# checks.sh leaves next build out (minutes; it writes .next). This job builds
+# every PR with no env vars: the build needs none (tested 2026-12-13).
+#
+# `pull_request` has no branch filter on purpose, as in checks.yml: PRs to main,
+# to ui-batch and to a stacked branch. No secrets; the token can only read.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: next build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      # No install scripts, as in checks.yml: the build needs none (tested).
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run build

@@ -150,12 +150,14 @@ needs `npm ci`.
 
 **A merge to `main` is a production deploy.** Vercel (project `itdv-lightning-fixed`) builds `main` and
 serves https://itdv.podtards.com. No GitHub Action deploys by itself (`auto-version-pwa.yml` runs only by
-hand, and then it pushes a version commit to `main`). Vercel also builds
-each PR as a preview and posts a `Vercel` check. A preview has no `POSTGRES_URL` (Production only since
-2026-11-29), so it cannot reach the live store. `lib/github.ts` commits admin edits (pinned albums, feeds)
+hand, and then it pushes a version commit to `main`). **Vercel builds only `main` and `ui-batch`**
+(`vercel.json` `git.deploymentEnabled`; Chad, 2026-12-13: Vercel only hosts, tests run here), so a PR gets
+no `Vercel` check; `.github/workflows/build.yml` runs `next build` on each PR. One branch's preview: add
+`"<branch>": true` on that branch only. Undo: delete the `git` block. A preview has no `POSTGRES_URL`
+(Production only since 2026-11-29), so it cannot reach the live store. `lib/github.ts` commits admin edits (pinned albums, feeds)
 from production straight to `main`, and each such commit deploys too. So the approver's escalate list
 covers this repo's deploy config: `next.config.js` (next-pwa, `compiler.removeConsole`), `middleware.ts`,
-`package.json` (engines, the Next pin, overrides), `.vercelignore`, `env.production` (tracked and public:
+`package.json` (engines, the Next pin, overrides), `vercel.json`, `.vercelignore`, `env.production` (tracked and public:
 only `NEXT_PUBLIC_*` names and `NODE_ENV`, never a secret), `public/sw.js` and `.github/workflows/`. The
 route flags `next.config.js` and `.github/workflows/` as `deploy`; the rest come through the security route
 below. A `NEXT_PUBLIC_*` value bakes into the client bundle at build time.

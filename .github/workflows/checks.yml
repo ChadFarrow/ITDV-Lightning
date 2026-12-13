@@ -17,7 +17,8 @@ name: checks
 # check scripts run their DNS cases: the 127.0.0.1.nip.io cases and every video
 # proxy case (HLS chain, SplitKit, video limits). Their upstream is still a local
 # server. check-user-agent sends one GET to https://itdv.podtards.com to check
-# the link. Vercel builds main after each merge and builds each PR as a preview.
+# the link. Vercel builds main and ui-batch only (vercel.json); build.yml runs
+# next build on each PR.
 on:
   push:
     branches: [main]

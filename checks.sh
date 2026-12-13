@@ -77,7 +77,8 @@
 #
 # What it leaves out (each is named again in the PR that added this file):
 #   - next build: minutes, it writes .next, and it breaks a running dev server
-#     (CLAUDE.md). Vercel builds every PR as a preview and posts that check.
+#     (CLAUDE.md). The Actions workflow build.yml builds every PR (Vercel builds
+#     only main and ui-batch since 2026-12-13: vercel.json).
 #   - scripts/security-smoke.sh and the e2e-*.mjs browser tests: they need a
 #     running app, Chrome or the internet. They stay the builder's rule 10 test.
 #   - check-streams-store.ts and check-webhook.ts: they need the local Postgres
@@ -164,7 +165,7 @@ summary() {
     esac
   done
   echo "=== checks.sh summary (network: $net)"
-  echo "not run: next build (Vercel builds each PR); security-smoke.sh and e2e-*.mjs (need a running app,"
+  echo "not run: next build (build.yml builds each PR); security-smoke.sh and e2e-*.mjs (need a running app,"
   echo "  Chrome or the internet: the builder's rule 10 test); check-streams-store.ts and check-webhook.ts"
   echo "  (need the local Postgres, and they delete rows)"
   for i in "${!names[@]}"; do
