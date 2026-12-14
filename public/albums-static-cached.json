@@ -1,17 +1,17 @@
 {
   "albums": [
     {
-      "title": "How The Doerfels Stole Christmas - Classic Recordings from 2008",
-      "artist": "The Doerfels",
-      "description": "This was a self produced album by the band when we were still basically kids back in 2008 recorded ourselves throughout our traveling. Our sister Kim was playing fiddle and doing the lead vocals. Kurtisdrums had not even started drumming yet. It is an acoustic/modern bluegrassy vibe. Hope you enjoy :)\n\nTJ banjo 19\nKim fiddle 17\nEd mandolin 15\nJoey bass 13\nBen guitar 12\n\nwww.doerfelverse.com",
-      "coverArt": "https://www.doerfelverse.com/tracks/xmas08/christmas08.png",
+      "title": "EP Reflexiones de Fin de año",
+      "artist": "Middle Season",
+      "description": "Based in Nashville TN, currently overcoming laziness and drinking a lot of coffee to finish the songs",
+      "coverArt": "https://www.doerfelverse.com/artists/middleseason/reflexiones-de-fin-de-ano.png",
       "tracks": [
         {
-          "title": "Don't Be Late",
-          "duration": "3:45",
-          "url": "https://www.doerfelverse.com/tracks/xmas08/01-dont-be-late.mp3",
+          "title": "Y Tú",
+          "duration": "1:34",
+          "url": "https://www.doerfelverse.com/artists/middleseason/01-y-tu.mp3",
           "trackNumber": 1,
-          "image": "https://www.doerfelverse.com/tracks/xmas08/christmas08.png",
+          "image": "https://www.doerfelverse.com/artists/middleseason/reflexiones-de-fin-de-ano.png",
           "explicit": false,
           "value": {
             "type": "lightning",
@@ -20,15 +20,15 @@
             "recipients": [
               {
                 "type": "lnaddress",
-                "address": "sirtjthewrathful@getalby.com",
-                "split": 94,
-                "name": "Doerfels",
+                "address": "middleseasonmusic@fountain.fm",
+                "split": 90,
+                "name": "Middle Season",
                 "fee": false
               },
               {
                 "type": "lnaddress",
-                "address": "musicsideproject@getalby.com",
-                "split": 4,
+                "address": "chadf@getalby.com",
+                "split": 3,
                 "name": "MSP 2.0",
                 "fee": false
               },
@@ -41,6 +41,20 @@
               },
               {
                 "type": "lnaddress",
+                "address": "sirtjthewrathful@getalby.com",
+                "split": 4,
+                "name": "DV Media",
+                "fee": false
+              },
+              {
+                "type": "lnaddress",
+                "address": "kolomona@getalby.com",
+                "split": 1,
+                "name": "v4vmusic.com",
+                "fee": false
+              },
+              {
+                "type": "lnaddress",
                 "address": "boostr@getalby.com",
                 "split": 1,
                 "name": "BoostrBot",
@@ -48,16 +62,16 @@
               }
             ]
           },
-          "guid": "d83f975a-3e7c-4662-bbf6-4c69a0cb1e6d",
-          "feedGuid": "3535de12-1253-4208-b2d2-b111d3b4894d",
-          "imageUrl": "https://www.doerfelverse.com/tracks/xmas08/christmas08.png"
+          "guid": "36469211-9674-48f2-ab44-681345e18309",
+          "feedGuid": "79b38f23-e459-45d9-a10b-4ce52432de58",
+          "imageUrl": "https://www.doerfelverse.com/artists/middleseason/reflexiones-de-fin-de-ano.png"
         },
         {
-          "title": "Jinglebell Rock",
-          "duration": "3:14",
-          "url": "https://www.doerfelverse.com/tracks/xmas08/02-jingle-bell-rock.mp3",
+          "title": "O Come, O Come",
+          "duration": "3:40",
+          "url": "https://www.doerfelverse.com/artists/middleseason/02-o-come-o-come.mp3",
           "trackNumber": 2,
-          "image": "https://www.doerfelverse.com/tracks/xmas08/christmas08.png",
+          "image": "https://www.doerfelverse.com/artists/middleseason/reflexiones-de-fin-de-ano.png",
           "explicit": false,
           "value": {
             "type": "lightning",
@@ -66,15 +80,15 @@
             "recipients": [
               {
                 "type": "lnaddress",
-                "address": "sirtjthewrathful@getalby.com",
-                "split": 94,
-                "name": "Doerfels",
+                "address": "middleseasonmusic@fountain.fm",
+                "split": 90,
+                "name": "Middle Season",
                 "fee": false
               },
               {
                 "type": "lnaddress",
-                "address": "musicsideproject@getalby.com",
-                "split": 4,
+                "address": "chadf@getalby.com",
+                "split": 3,
                 "name": "MSP 2.0",
                 "fee": false
               },
@@ -87,6 +101,20 @@
               },
               {
                 "type": "lnaddress",
+                "address": "sirtjthewrathful@getalby.com",
+                "split": 4,
+                "name": "DV Media",
+                "fee": false
+              },
+              {
+                "type": "lnaddress",
+                "address": "kolomona@getalby.com",
+                "split": 1,
+                "name": "v4vmusic.com",
+                "fee": false
+              },
+              {
+                "type": "lnaddress",
                 "address": "boostr@getalby.com",
                 "split": 1,
                 "name": "BoostrBot",
@@ -94,16 +122,16 @@
               }
             ]
           },
-          "guid": "2ff9a879-9437-4dd2-95e3-9df6e21d427f",
-          "feedGuid": "3535de12-1253-4208-b2d2-b111d3b4894d",
-          "imageUrl": "https://www.doerfelverse.com/tracks/xmas08/christmas08.png"
+          "guid": "244fa292-9a46-4170-a9f2-f0f468708b87",
+          "feedGuid": "79b38f23-e459-45d9-a10b-4ce52432de58",
+          "imageUrl": "https://www.doerfelverse.com/artists/middleseason/reflexiones-de-fin-de-ano.png"
         },
         {
-          "title": "O Holy Night",
-          "duration": "5:39",
-          "url": "https://www.doerfelverse.com/tracks/xmas08/03-o-holy-night.mp3",
+          "title": "Deconstruction Of Self (Acoustic)",
+          "duration": "3:32",
+          "url": "https://www.doerfelverse.com/artists/middleseason/03-deconstruction-of-self-acoustic.mp3",
           "trackNumber": 3,
-          "image": "https://www.doerfelverse.com/tracks/xmas08/christmas08.png",
+          "image": "https://www.doerfelverse.com/artists/middleseason/reflexiones-de-fin-de-ano.png",
           "explicit": false,
           "value": {
             "type": "lightning",
@@ -112,15 +140,15 @@
             "recipients": [
               {
                 "type": "lnaddress",
-                "address": "sirtjthewrathful@getalby.com",
-                "split": 94,
-                "name": "Doerfels",
+                "address": "middleseasonmusic@fountain.fm",
+                "split": 90,
+                "name": "Middle Season",
                 "fee": false
               },
               {
                 "type": "lnaddress",
-                "address": "musicsideproject@getalby.com",
-                "split": 4,
+                "address": "chadf@getalby.com",
+                "split": 3,
                 "name": "MSP 2.0",
                 "fee": false
               },
@@ -133,6 +161,20 @@
               },
               {
                 "type": "lnaddress",
+                "address": "sirtjthewrathful@getalby.com",
+                "split": 4,
+                "name": "DV Media",
+                "fee": false
+              },
+              {
+                "type": "lnaddress",
+                "address": "kolomona@getalby.com",
+                "split": 1,
+                "name": "v4vmusic.com",
+                "fee": false
+              },
+              {
+                "type": "lnaddress",
                 "address": "boostr@getalby.com",
                 "split": 1,
                 "name": "BoostrBot",
@@ -140,16 +182,16 @@
               }
             ]
           },
-          "guid": "79ee7632-3bef-4b31-9196-f9026d5dcde0",
-          "feedGuid": "3535de12-1253-4208-b2d2-b111d3b4894d",
-          "imageUrl": "https://www.doerfelverse.com/tracks/xmas08/christmas08.png"
+          "guid": "6f546f83-9469-4521-9b03-daebbe1238c8",
+          "feedGuid": "79b38f23-e459-45d9-a10b-4ce52432de58",
+          "imageUrl": "https://www.doerfelverse.com/artists/middleseason/reflexiones-de-fin-de-ano.png"
         },
         {
-          "title": "Angels",
-          "duration": "2:39",
-          "url": "https://www.doerfelverse.com/tracks/xmas08/04-angels.mp3",
+          "title": "Aleluya",
+          "duration": "0:53",
+          "url": "https://www.doerfelverse.com/artists/middleseason/04-aleluya.mp3",
           "trackNumber": 4,
-          "image": "https://www.doerfelverse.com/tracks/xmas08/christmas08.png",
+          "image": "https://www.doerfelverse.com/artists/middleseason/reflexiones-de-fin-de-ano.png",
           "explicit": false,
           "value": {
             "type": "lightning",
@@ -158,15 +200,15 @@
             "recipients": [
               {
                 "type": "lnaddress",
-                "address": "sirtjthewrathful@getalby.com",
-                "split": 94,
-                "name": "Doerfels",
+                "address": "middleseasonmusic@fountain.fm",
+                "split": 90,
+                "name": "Middle Season",
                 "fee": false
               },
               {
                 "type": "lnaddress",
-                "address": "musicsideproject@getalby.com",
-                "split": 4,
+                "address": "chadf@getalby.com",
+                "split": 3,
                 "name": "MSP 2.0",
                 "fee": false
               },
@@ -179,48 +221,16 @@
               },
               {
                 "type": "lnaddress",
-                "address": "boostr@getalby.com",
-                "split": 1,
-                "name": "BoostrBot",
-                "fee": false
-              }
-            ]
-          },
-          "guid": "34fef982-290f-4114-b88b-f073c0ef1ba1",
-          "feedGuid": "3535de12-1253-4208-b2d2-b111d3b4894d",
-          "imageUrl": "https://www.doerfelverse.com/tracks/xmas08/christmas08.png"
-        },
-        {
-          "title": "Noel",
-          "duration": "4:48",
-          "url": "https://www.doerfelverse.com/tracks/xmas08/05-noel.mp3",
-          "trackNumber": 5,
-          "image": "https://www.doerfelverse.com/tracks/xmas08/christmas08.png",
-          "explicit": false,
-          "value": {
-            "type": "lightning",
-            "method": "lnaddress",
-            "suggested": "0.000033333",
-            "recipients": [
-              {
-                "type": "lnaddress",
                 "address": "sirtjthewrathful@getalby.com",
-                "split": 94,
-                "name": "Doerfels",
-                "fee": false
-              },
-              {
-                "type": "lnaddress",
-                "address": "musicsideproject@getalby.com",
                 "split": 4,
-                "name": "MSP 2.0",
+                "name": "DV Media",
                 "fee": false
               },
               {
                 "type": "lnaddress",
-                "address": "podcastindex@getalby.com",
+                "address": "kolomona@getalby.com",
                 "split": 1,
-                "name": "Podcastindex.org",
+                "name": "v4vmusic.com",
                 "fee": false
               },
               {
@@ -232,255 +242,13 @@
               }
             ]
           },
-          "guid": "92d2999c-143c-4e24-9bc4-57cc0681288f",
-          "feedGuid": "3535de12-1253-4208-b2d2-b111d3b4894d",
-          "imageUrl": "https://www.doerfelverse.com/tracks/xmas08/christmas08.png"
-        },
-        {
-          "title": "God Rest Ye",
-          "duration": "4:50",
-          "url": "https://www.doerfelverse.com/tracks/xmas08/06-god-rest-ye.mp3",
-          "trackNumber": 6,
-          "image": "https://www.doerfelverse.com/tracks/xmas08/christmas08.png",
-          "explicit": false,
-          "value": {
-            "type": "lightning",
-            "method": "lnaddress",
-            "suggested": "0.000033333",
-            "recipients": [
-              {
-                "type": "lnaddress",
-                "address": "sirtjthewrathful@getalby.com",
-                "split": 94,
-                "name": "Doerfels",
-                "fee": false
-              },
-              {
-                "type": "lnaddress",
-                "address": "musicsideproject@getalby.com",
-                "split": 4,
-                "name": "MSP 2.0",
-                "fee": false
-              },
-              {
-                "type": "lnaddress",
-                "address": "podcastindex@getalby.com",
-                "split": 1,
-                "name": "Podcastindex.org",
-                "fee": false
-              },
-              {
-                "type": "lnaddress",
-                "address": "boostr@getalby.com",
-                "split": 1,
-                "name": "BoostrBot",
-                "fee": false
-              }
-            ]
-          },
-          "guid": "5b0e159c-00b5-46fd-985e-4b557b93ec3a",
-          "feedGuid": "3535de12-1253-4208-b2d2-b111d3b4894d",
-          "imageUrl": "https://www.doerfelverse.com/tracks/xmas08/christmas08.png"
-        },
-        {
-          "title": "Come All Ye Faithful",
-          "duration": "2:29",
-          "url": "https://www.doerfelverse.com/tracks/xmas08/07-come-all-ye-faithful.mp3",
-          "trackNumber": 7,
-          "image": "https://www.doerfelverse.com/tracks/xmas08/christmas08.png",
-          "explicit": false,
-          "value": {
-            "type": "lightning",
-            "method": "lnaddress",
-            "suggested": "0.000033333",
-            "recipients": [
-              {
-                "type": "lnaddress",
-                "address": "sirtjthewrathful@getalby.com",
-                "split": 94,
-                "name": "Doerfels",
-                "fee": false
-              },
-              {
-                "type": "lnaddress",
-                "address": "musicsideproject@getalby.com",
-                "split": 4,
-                "name": "MSP 2.0",
-                "fee": false
-              },
-              {
-                "type": "lnaddress",
-                "address": "podcastindex@getalby.com",
-                "split": 1,
-                "name": "Podcastindex.org",
-                "fee": false
-              },
-              {
-                "type": "lnaddress",
-                "address": "boostr@getalby.com",
-                "split": 1,
-                "name": "BoostrBot",
-                "fee": false
-              }
-            ]
-          },
-          "guid": "9e0aa1e1-86f4-44ab-a297-d798e5f80391",
-          "feedGuid": "3535de12-1253-4208-b2d2-b111d3b4894d",
-          "imageUrl": "https://www.doerfelverse.com/tracks/xmas08/christmas08.png"
-        },
-        {
-          "title": "Silver Bells",
-          "duration": "3:09",
-          "url": "https://www.doerfelverse.com/tracks/xmas08/08-silver-bells.mp3",
-          "trackNumber": 8,
-          "image": "https://www.doerfelverse.com/tracks/xmas08/christmas08.png",
-          "explicit": false,
-          "value": {
-            "type": "lightning",
-            "method": "lnaddress",
-            "suggested": "0.000033333",
-            "recipients": [
-              {
-                "type": "lnaddress",
-                "address": "sirtjthewrathful@getalby.com",
-                "split": 94,
-                "name": "Doerfels",
-                "fee": false
-              },
-              {
-                "type": "lnaddress",
-                "address": "musicsideproject@getalby.com",
-                "split": 4,
-                "name": "MSP 2.0",
-                "fee": false
-              },
-              {
-                "type": "lnaddress",
-                "address": "podcastindex@getalby.com",
-                "split": 1,
-                "name": "Podcastindex.org",
-                "fee": false
-              },
-              {
-                "type": "lnaddress",
-                "address": "boostr@getalby.com",
-                "split": 1,
-                "name": "BoostrBot",
-                "fee": false
-              }
-            ]
-          },
-          "guid": "e7892c87-b5fb-4c4c-8fed-a18a93080692",
-          "feedGuid": "3535de12-1253-4208-b2d2-b111d3b4894d",
-          "imageUrl": "https://www.doerfelverse.com/tracks/xmas08/christmas08.png"
-        },
-        {
-          "title": "I  Saw Mommy",
-          "duration": "2:19",
-          "url": "https://www.doerfelverse.com/tracks/xmas08/09-i-saw-mommy.mp3",
-          "trackNumber": 9,
-          "image": "https://www.doerfelverse.com/tracks/xmas08/christmas08.png",
-          "explicit": false,
-          "value": {
-            "type": "lightning",
-            "method": "lnaddress",
-            "suggested": "0.000033333",
-            "recipients": [
-              {
-                "type": "lnaddress",
-                "address": "sirtjthewrathful@getalby.com",
-                "split": 94,
-                "name": "Doerfels",
-                "fee": false
-              },
-              {
-                "type": "lnaddress",
-                "address": "musicsideproject@getalby.com",
-                "split": 4,
-                "name": "MSP 2.0",
-                "fee": false
-              },
-              {
-                "type": "lnaddress",
-                "address": "podcastindex@getalby.com",
-                "split": 1,
-                "name": "Podcastindex.org",
-                "fee": false
-              },
-              {
-                "type": "lnaddress",
-                "address": "boostr@getalby.com",
-                "split": 1,
-                "name": "BoostrBot",
-                "fee": false
-              }
-            ]
-          },
-          "guid": "29e8df1a-1db3-4ab4-bdce-bd168e5f0572",
-          "feedGuid": "3535de12-1253-4208-b2d2-b111d3b4894d",
-          "imageUrl": "https://www.doerfelverse.com/tracks/xmas08/christmas08.png"
-        },
-        {
-          "title": "Little Drummer Boy",
-          "duration": "3:02",
-          "url": "https://www.doerfelverse.com/tracks/xmas08/10-drummer-boy.mp3",
-          "trackNumber": 10,
-          "image": "https://www.doerfelverse.com/tracks/xmas08/christmas08.png",
-          "explicit": false,
-          "value": {
-            "type": "lightning",
-            "method": "lnaddress",
-            "suggested": "0.000033333",
-            "recipients": [
-              {
-                "type": "lnaddress",
-                "address": "sirtjthewrathful@getalby.com",
-                "split": 94,
-                "name": "Doerfels",
-                "fee": false
-              },
-              {
-                "type": "lnaddress",
-                "address": "musicsideproject@getalby.com",
-                "split": 4,
-                "name": "MSP 2.0",
-                "fee": false
-              },
-              {
-                "type": "lnaddress",
-                "address": "podcastindex@getalby.com",
-                "split": 1,
-                "name": "Podcastindex.org",
-                "fee": false
-              },
-              {
-                "type": "lnaddress",
-                "address": "boostr@getalby.com",
-                "split": 1,
-                "name": "BoostrBot",
-                "fee": false
-              }
-            ]
-          },
-          "guid": "780007ac-6963-4eb3-8bb8-8fc6b99f2402",
-          "feedGuid": "3535de12-1253-4208-b2d2-b111d3b4894d",
-          "imageUrl": "https://www.doerfelverse.com/tracks/xmas08/christmas08.png"
+          "guid": "32ce999d-00cb-4f77-a2fb-0f509f578786",
+          "feedGuid": "79b38f23-e459-45d9-a10b-4ce52432de58",
+          "imageUrl": "https://www.doerfelverse.com/artists/middleseason/reflexiones-de-fin-de-ano.png"
         }
       ],
-      "releaseDate": "Thu, 03 Dec 2026 02:10:36 GMT",
-      "originalRelease": {
-        "year": 2008,
-        "kind": "recorded",
-        "precision": "year",
-        "source": "album by the band when we were still basically kids back in 2008 recorded oursel"
-      },
-      "link": "https://www.doerfelverse.com",
-      "funding": [
-        {
-          "url": "https://www.paypal.com/donate/?hosted_button_id=ATL9BD9EQRSNN",
-          "message": "Support the DoerfelVerse here :)"
-        }
-      ],
+      "releaseDate": "Thu, 17 Sep 2026 04:22:32 GMT",
+      "link": "https://www.facebook.com/middleseasonmusic/",
       "value": {
         "type": "lightning",
         "method": "lnaddress",
@@ -488,15 +256,15 @@
         "recipients": [
           {
             "type": "lnaddress",
-            "address": "sirtjthewrathful@getalby.com",
-            "split": 94,
-            "name": "Doerfels",
+            "address": "middleseasonmusic@fountain.fm",
+            "split": 90,
+            "name": "Middle Season",
             "fee": false
           },
           {
             "type": "lnaddress",
-            "address": "musicsideproject@getalby.com",
-            "split": 4,
+            "address": "chadf@getalby.com",
+            "split": 3,
             "name": "MSP 2.0",
             "fee": false
           },
@@ -509,6 +277,20 @@
           },
           {
             "type": "lnaddress",
+            "address": "sirtjthewrathful@getalby.com",
+            "split": 4,
+            "name": "DV Media",
+            "fee": false
+          },
+          {
+            "type": "lnaddress",
+            "address": "kolomona@getalby.com",
+            "split": 1,
+            "name": "v4vmusic.com",
+            "fee": false
+          },
+          {
+            "type": "lnaddress",
             "address": "boostr@getalby.com",
             "split": 1,
             "name": "BoostrBot",
@@ -517,32 +299,33 @@
         ]
       },
       "keywords": [
-        "christmas",
-        "acoustic",
-        "doerfels"
+        "middle",
+        "season",
+        "music",
+        "rock"
       ],
       "categories": [
         "Music"
       ],
       "explicit": false,
-      "language": "en",
+      "language": "es",
       "owner": {
-        "name": "The Doerfels"
+        "name": "Middle Season"
       },
       "publisher": {
-        "feedGuid": "aead72bf-fd98-53ed-81c9-57306d880ecf",
-        "feedUrl": "https://www.doerfelverse.com/feeds/doerfels-pubfeed.xml",
+        "feedGuid": "c642e00e-9f18-5d44-827c-5ac539716de4",
+        "feedUrl": "https://www.doerfelverse.com/artists/middleseason/mspubfeed.xml",
         "medium": "publisher"
       },
-      "feedGuid": "3535de12-1253-4208-b2d2-b111d3b4894d",
-      "feedUrl": "https://www.doerfelverse.com/feeds/xmas08.xml",
-      "publisherGuid": "aead72bf-fd98-53ed-81c9-57306d880ecf",
-      "publisherUrl": "https://www.doerfelverse.com/feeds/doerfels-pubfeed.xml",
-      "imageUrl": "https://www.doerfelverse.com/tracks/xmas08/christmas08.png",
-      "feedId": "www-doerfelverse-com-feeds-xmas08-xml",
-      "lastUpdated": "2026-12-14T07:56:08.094Z"
+      "feedGuid": "79b38f23-e459-45d9-a10b-4ce52432de58",
+      "feedUrl": "https://www.doerfelverse.com/artists/middleseason/ep-reflexiones.xml",
+      "publisherGuid": "c642e00e-9f18-5d44-827c-5ac539716de4",
+      "publisherUrl": "https://www.doerfelverse.com/artists/middleseason/mspubfeed.xml",
+      "imageUrl": "https://www.doerfelverse.com/artists/middleseason/reflexiones-de-fin-de-ano.png",
+      "feedId": "www-doerfelverse-com-artists-middleseason-ep-reflexiones-xml",
+      "lastUpdated": "2026-12-14T07:56:42.909Z"
     }
   ],
   "count": 1,
-  "timestamp": "2026-12-14T07:56:08.117Z"
+  "timestamp": "2026-12-14T07:56:42.924Z"
 }

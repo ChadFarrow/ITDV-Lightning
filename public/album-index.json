@@ -1,7 +1,7 @@
 {
   "version": "1.0",
   "totalAlbums": 51,
-  "indexedAt": "2026-12-14T07:56:08.126Z",
+  "indexedAt": "2026-12-14T07:56:42.925Z",
   "index": {
     "disco swag - the album": {
       "title": "Disco Swag - The Album",
@@ -1283,44 +1283,36 @@
       "feedUrl": "https://www.doerfelverse.com/feeds/wrathodies.xml",
       "index": 49
     },
-    "how the doerfels stole christmas - classic recordings from 2008": {
-      "title": "How The Doerfels Stole Christmas - Classic Recordings from 2008",
-      "artist": "The Doerfels",
-      "coverArt": "https://www.doerfelverse.com/tracks/xmas08/christmas08.png",
-      "feedId": "www-doerfelverse-com-feeds-xmas08-xml",
-      "feedUrl": "https://www.doerfelverse.com/feeds/xmas08.xml",
+    "ep reflexiones de fin de año": {
+      "title": "EP Reflexiones de Fin de año",
+      "artist": "Middle Season",
+      "coverArt": "https://www.doerfelverse.com/artists/middleseason/reflexiones-de-fin-de-ano.png",
+      "feedId": "www-doerfelverse-com-artists-middleseason-ep-reflexiones-xml",
+      "feedUrl": "https://www.doerfelverse.com/artists/middleseason/ep-reflexiones.xml",
       "index": 50
     },
-    "how-the-doerfels-stole-christmas-classic-recordings-from-2008": {
-      "title": "How The Doerfels Stole Christmas - Classic Recordings from 2008",
-      "artist": "The Doerfels",
-      "coverArt": "https://www.doerfelverse.com/tracks/xmas08/christmas08.png",
-      "feedId": "www-doerfelverse-com-feeds-xmas08-xml",
-      "feedUrl": "https://www.doerfelverse.com/feeds/xmas08.xml",
+    "ep-reflexiones-de-fin-de-ao": {
+      "title": "EP Reflexiones de Fin de año",
+      "artist": "Middle Season",
+      "coverArt": "https://www.doerfelverse.com/artists/middleseason/reflexiones-de-fin-de-ano.png",
+      "feedId": "www-doerfelverse-com-artists-middleseason-ep-reflexiones-xml",
+      "feedUrl": "https://www.doerfelverse.com/artists/middleseason/ep-reflexiones.xml",
       "index": 50
     },
-    "how-the-doerfels-stole-christmas---classic-recordings-from-2008": {
-      "title": "How The Doerfels Stole Christmas - Classic Recordings from 2008",
-      "artist": "The Doerfels",
-      "coverArt": "https://www.doerfelverse.com/tracks/xmas08/christmas08.png",
-      "feedId": "www-doerfelverse-com-feeds-xmas08-xml",
-      "feedUrl": "https://www.doerfelverse.com/feeds/xmas08.xml",
+    "ep-reflexiones-de-fin-de-año": {
+      "title": "EP Reflexiones de Fin de año",
+      "artist": "Middle Season",
+      "coverArt": "https://www.doerfelverse.com/artists/middleseason/reflexiones-de-fin-de-ano.png",
+      "feedId": "www-doerfelverse-com-artists-middleseason-ep-reflexiones-xml",
+      "feedUrl": "https://www.doerfelverse.com/artists/middleseason/ep-reflexiones.xml",
       "index": 50
     },
-    "how-the-doerfels-stole-christmas": {
-      "title": "How The Doerfels Stole Christmas - Classic Recordings from 2008",
-      "artist": "The Doerfels",
-      "coverArt": "https://www.doerfelverse.com/tracks/xmas08/christmas08.png",
-      "feedId": "www-doerfelverse-com-feeds-xmas08-xml",
-      "feedUrl": "https://www.doerfelverse.com/feeds/xmas08.xml",
-      "index": 50
-    },
-    "www-doerfelverse-com-feeds-xmas08-xml": {
-      "title": "How The Doerfels Stole Christmas - Classic Recordings from 2008",
-      "artist": "The Doerfels",
-      "coverArt": "https://www.doerfelverse.com/tracks/xmas08/christmas08.png",
-      "feedId": "www-doerfelverse-com-feeds-xmas08-xml",
-      "feedUrl": "https://www.doerfelverse.com/feeds/xmas08.xml",
+    "www-doerfelverse-com-artists-middleseason-ep-reflexiones-xml": {
+      "title": "EP Reflexiones de Fin de año",
+      "artist": "Middle Season",
+      "coverArt": "https://www.doerfelverse.com/artists/middleseason/reflexiones-de-fin-de-ano.png",
+      "feedId": "www-doerfelverse-com-artists-middleseason-ep-reflexiones-xml",
+      "feedUrl": "https://www.doerfelverse.com/artists/middleseason/ep-reflexiones.xml",
       "index": 50
     }
   }
