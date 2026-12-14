@@ -572,8 +572,18 @@
       "status": "active",
       "addedAt": "2026-03-04T17:14:16.651Z",
       "lastUpdated": "2026-03-04T17:14:16.651Z"
+    },
+    {
+      "id": "www-doerfelverse-com-feeds-xmas08-xml",
+      "originalUrl": "https://www.doerfelverse.com/feeds/xmas08.xml",
+      "type": "album",
+      "title": "How The Doerfels Stole Christmas - Classic Recordings from 2008",
+      "priority": "extended",
+      "status": "active",
+      "addedAt": "2026-12-14T07:56:08.127Z",
+      "lastUpdated": "2026-12-14T07:56:08.127Z"
     }
   ],
-  "lastUpdated": "2026-04-19T21:33:31.882Z",
+  "lastUpdated": "2026-12-14T07:56:08.127Z",
   "version": 2
 }
