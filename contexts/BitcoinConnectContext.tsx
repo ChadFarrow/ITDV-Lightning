@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useState, useEffect, useCallback, ReactNode, useRef } from 'react';
 import { useLightning } from './LightningContext';
-import { safeLocalStorage } from '@/lib/safe-storage';
+import { currentConnectorType, isNwcServiceConnected, readSavedWallet } from '@/lib/bitcoin-connect-loader';
 
 interface BitcoinConnectContextType {
   isConnected: boolean;
@@ -52,34 +52,10 @@ export function BitcoinConnectProvider({ children }: { children: ReactNode }) {
       const weblnExists = !!(window as any).webln;
       const weblnEnabled = weblnExists && !!(window as any).webln?.enabled;
       
-      // Check Bitcoin Connect state - enhanced for AlbyGo detection
-      const bcConnected = safeLocalStorage.getItem('bc:connectorType');
-      let bcConfig = null;
-      let nwcConnected = safeLocalStorage.getItem('nwc_connection_string');
-
-      try {
-        const bcConfigRaw = safeLocalStorage.getItem('bc:config');
-        if (bcConfigRaw) {
-          // Clean up potential JSON formatting issues
-          const cleanConfigRaw = bcConfigRaw.trim();
-          if (cleanConfigRaw.startsWith('{') && cleanConfigRaw.endsWith('}')) {
-            bcConfig = JSON.parse(cleanConfigRaw);
-            // AlbyGo might store NWC URL in bc:config
-            if (bcConfig && bcConfig.nwcUrl && !nwcConnected) {
-              nwcConnected = bcConfig.nwcUrl;
-            }
-          } else {
-            console.warn('bc:config is not valid JSON format:', bcConfigRaw);
-            bcConfig = null;
-          }
-        }
-      } catch (error) {
-        console.warn('Failed to parse bc:config:', error, 'Raw value:', safeLocalStorage.getItem('bc:config'));
-        bcConfig = null;
-      }
-      
-      // Enhanced Bitcoin Connect detection - check for active connection state
-      const bcConnectorConnected = !!(bcConnected || (bcConfig && (bcConfig.connectorType || bcConfig.nwcUrl)));
+      // Bitcoin Connect state: the connector type of the saved or live wallet. The config itself
+      // (with the NWC URL) is encrypted at rest and never read here (docs/wallet-storage.md).
+      const bcConnectorType = currentConnectorType();
+      const bcConnectorConnected = !!bcConnectorType;
       
       // Additional check: if Bitcoin Connect library reports connected state
       // Check various possible Bitcoin Connect global objects
@@ -93,23 +69,12 @@ export function BitcoinConnectProvider({ children }: { children: ReactNode }) {
           // Check if there's an active wallet provider
           (window as any).bitcoinProvider ||
           // Check for Alby-specific indicators when connected through BC
-          ((window as any).webln?.enabled && bcConfig && bcConfig.connectorType)
+          ((window as any).webln?.enabled && bcConnectorType)
         );
       }
       
-      // Debug: Log all Bitcoin Connect related localStorage items
-      const storageKeys = safeLocalStorage.keys();
-      console.log('🔍 Bitcoin Connect localStorage debug:', {
-        bcConnectorType: bcConnected,
-        bcConfig: bcConfig,
-        nwcConnectionString: nwcConnected,
-        allLocalStorageKeys: storageKeys.filter(k => k.startsWith('bc') || k.includes('nwc') || k.includes('alby')),
-        allLocalStorageData: Object.fromEntries(
-          storageKeys
-            .filter(k => k.startsWith('bc') || k.includes('nwc') || k.includes('alby'))
-            .map(k => [k, safeLocalStorage.getItem(k)])
-        )
-      });
+      // Debug: the connector type only, never a config or a connection string
+      console.log('🔍 Bitcoin Connect state:', { bcConnectorType });
       
       // Try to enable WebLN if it exists but isn't enabled
       let weblnEnabledAfter = weblnEnabled;
@@ -128,22 +93,10 @@ export function BitcoinConnectProvider({ children }: { children: ReactNode }) {
         weblnEnabledAfter = weblnEnabled;
       }
       
-      // Check NWC service status without trying to import it here
-      // to avoid chunk loading issues
-      let nwcServiceConnected = false;
-      try {
-        // Only check if we have window and NWC connection
-        if (typeof window !== 'undefined' && nwcConnected) {
-          // Try to get the service if it's already loaded
-          const nwcService = (window as any).__nwcService;
-          if (nwcService && nwcService.isConnected) {
-            nwcServiceConnected = nwcService.isConnected();
-          }
-        }
-      } catch (error) {
-        console.warn('NWC service check failed:', error);
-        nwcServiceConnected = false;
-      }
+      // The NWC service reports its state to the loader, so this need not load it (or nostr-tools).
+      // A stored connection string alone no longer counts as connected: after a Bitcoin Connect
+      // disconnect the old plain `nwc_connection_string` stayed and showed a wallet that could not pay.
+      const nwcServiceConnected = isNwcServiceConnected();
       
       // More strict WebLN checks - methods must exist AND be enabled
       const hasWeblnMethods = weblnExists && (
@@ -155,7 +108,7 @@ export function BitcoinConnectProvider({ children }: { children: ReactNode }) {
       // Only consider WebLN "connected" if it's actually enabled, not just if methods exist
       const finalWeblnStatus = weblnEnabledAfter && hasWeblnMethods;
 
-      const anyConnection = finalWeblnStatus || bcConnectorConnected || bcLibraryConnected || nwcConnected || nwcServiceConnected;
+      const anyConnection = finalWeblnStatus || bcConnectorConnected || bcLibraryConnected || nwcServiceConnected;
 
       // Debug logging
       console.log('🔍 Connection check:', {
@@ -163,10 +116,8 @@ export function BitcoinConnectProvider({ children }: { children: ReactNode }) {
         weblnEnabled: weblnEnabledAfter, 
         hasWeblnMethods,
         finalWeblnStatus,
-        bcConnected: !!bcConnected,
         bcConnectorConnected,
         bcLibraryConnected,
-        nwcConnected: !!nwcConnected,
         nwcServiceConnected,
         anyConnection
       });
@@ -188,19 +139,22 @@ export function BitcoinConnectProvider({ children }: { children: ReactNode }) {
   }, [isLightningEnabled]);
 
   useEffect(() => {
-    // Optimistic: if bc:config exists in localStorage, assume connected immediately
-    const bcConfigRaw = safeLocalStorage.getItem('bc:config');
-    if (bcConfigRaw) {
-      try {
-        const config = JSON.parse(bcConfigRaw.trim());
-        if (config && (config.connectorType || config.nwcUrl)) {
+    let disposed = false;
+    // Optimistic: a saved wallet means connected. readSavedWallet also moves an old plain
+    // `bc:config` into the encrypted store, on every page. Then the initial check, then
+    // initialization is complete.
+    readSavedWallet()
+      .then((config) => {
+        if (disposed) return;
+        if (config) {
           setIsConnected(true);
+          startFastChecking();
         }
-      } catch { /* checkConnection will verify */ }
-    }
-
-    // Initial check — then mark initialization complete
-    checkConnection().finally(() => setIsInitializing(false));
+      })
+      .catch(() => { /* checkConnection will verify */ })
+      .finally(() => {
+        if (!disposed) checkConnection().finally(() => setIsInitializing(false));
+      });
     
     // Listen for Bitcoin Connect events
     const handleConnected = () => {
@@ -247,23 +201,11 @@ export function BitcoinConnectProvider({ children }: { children: ReactNode }) {
       console.log(`👂 Listening for event: ${eventName}`);
     });
     
-    // Listen for storage changes (in case BC updates localStorage from another tab/component)
+    // Listen for storage changes from another tab. The wallet config is no longer in localStorage
+    // (an old tab may still write it); the key alone triggers a re-check, its value is never read.
     const handleStorageChange = (e: StorageEvent) => {
       if (e.key && (e.key.startsWith('bc:') || e.key.includes('nwc') || e.key.includes('alby'))) {
-        console.log('🔄 Bitcoin Connect storage changed:', e.key, 'new value:', e.newValue);
-        
-        // If bc:config appears with connection data, force immediate connection
-        if (e.key === 'bc:config' && e.newValue) {
-          try {
-            const config = JSON.parse(e.newValue);
-            if (config && (config.connectorType || config.nwcUrl)) {
-              console.log('💡 INSTANT: bc:config detected with connection data - forcing immediate state');
-              setIsConnected(true);
-            }
-          } catch (error) {
-            console.log('Failed to parse bc:config:', error);
-          }
-        }
+        console.log('🔄 Bitcoin Connect storage changed:', e.key);
         
         // Auto-refresh: Check immediately, then again after a delay for storage changes
         checkConnection();
@@ -318,10 +260,9 @@ export function BitcoinConnectProvider({ children }: { children: ReactNode }) {
       if (fastCheckInterval) return; // Already checking
       console.log('🚀 Starting fast connection checking (BC in transitional state)');
       fastCheckInterval = setInterval(() => {
-        const bcConfigExists = safeLocalStorage.getItem('bc:config');
-        const alreadyConnected = !!(window as any).webln?.enabled ||
-          !!safeLocalStorage.getItem('bc:connectorType');
-        if (bcConfigExists && !alreadyConnected) {
+        const savedWallet = currentConnectorType() !== null;
+        const alreadyConnected = !!(window as any).webln?.enabled || isNwcServiceConnected();
+        if (savedWallet && !alreadyConnected) {
           checkConnection();
         } else {
           // Stop fast checking once connected or no BC config
@@ -334,12 +275,10 @@ export function BitcoinConnectProvider({ children }: { children: ReactNode }) {
       }, 1000); // Check every second when in transitional state
     };
     
-    // Start fast checking if BC config exists (interval self-stops once connected)
-    if (safeLocalStorage.getItem('bc:config')) {
-      startFastChecking();
-    }
+    // Fast checking starts once readSavedWallet finds a saved wallet (above); it self-stops.
 
     return () => {
+      disposed = true;
       window.removeEventListener('bc:connected', handleConnected);
       window.removeEventListener('bc:disconnected', handleDisconnected);
       window.removeEventListener('storage', handleStorageChange);

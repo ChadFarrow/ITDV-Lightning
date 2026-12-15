@@ -1,11 +1,13 @@
 'use client';
 
 import { useEffect, useState, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { Zap, Wallet, Loader2 } from 'lucide-react';
 import { useBitcoinConnect } from '@/contexts/BitcoinConnectContext';
 import { useBoostToNostr } from '@/hooks/useBoostToNostr';
 import { useLightning } from '@/contexts/LightningContext';
-import { safeLocalStorage } from '@/lib/safe-storage';
+import { currentConnectorConfig, loadBitcoinConnect } from '@/lib/bitcoin-connect-loader';
+import { walletSecrets } from '@/lib/wallet-secret-store';
 import { postToBoostBox } from '@/lib/boostbox-service';
 import {
   appNameOf,
@@ -25,14 +27,13 @@ declare global {
       'bc-balance': any;
     }
   }
-  interface Window {
-    bitcoinConnectInitialized?: boolean;
-  }
 }
 
 export function BitcoinConnectWallet() {
   const [mounted, setMounted] = useState(false);
   const [isConnected, setIsConnected] = useState(false);
+  const [modalOpen, setModalOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
   const { isLightningEnabled } = useLightning();
 
   useEffect(() => {
@@ -40,23 +41,19 @@ export function BitcoinConnectWallet() {
     if (!isLightningEnabled) {
       return;
     }
+    let disposed = false;
+    let cleanup: (() => void) | undefined;
     // Import Bitcoin Connect dynamically to avoid SSR issues
-    const loadBitcoinConnect = async () => {
+    const setUp = async () => {
       try {
-        const bc = await import('@getalby/bitcoin-connect');
-        
-        // Initialize Bitcoin Connect with basic configuration
-        if (bc.init && !window.bitcoinConnectInitialized) {
-          bc.init({
-            appName: 'ITDV Lightning',
-            // Remove filters to show all wallet types including browser extensions
-            showBalance: false, // Hide balance to keep UI clean
-            // Enable all connectors including NWC
-            filters: undefined
-          });
-          window.bitcoinConnectInitialized = true;
-          console.log('🔌 Bitcoin Connect initialized with NWC support');
-        }
+        // The loader configures Bitcoin Connect (all connectors, no balance, no plain
+        // localStorage copy) and restores the saved wallet: lib/bitcoin-connect-loader.ts.
+        const bc = await loadBitcoinConnect();
+        if (disposed) return;
+        // The home page renders this twice (phone and desktop header, one hidden), and the hint
+        // goes to document.body, so only the visible one shows it.
+        const offModalOpened = bc.onModalOpened(() => setModalOpen(rootRef.current?.offsetParent != null));
+        const offModalClosed = bc.onModalClosed(() => setModalOpen(false));
         
         setMounted(true);
         
@@ -126,7 +123,9 @@ export function BitcoinConnectWallet() {
         const hideInterval = setInterval(hideBalanceElements, 3000);
         hideBalanceElements(); // Run once initially
 
-        return () => {
+        cleanup = () => {
+          offModalOpened();
+          offModalClosed();
           window.removeEventListener('bc:connected', handleConnected);
           window.removeEventListener('bc:disconnected', handleDisconnected);
           clearInterval(hideInterval);
@@ -136,7 +135,11 @@ export function BitcoinConnectWallet() {
       }
     };
 
-    loadBitcoinConnect();
+    setUp();
+    return () => {
+      disposed = true;
+      cleanup?.();
+    };
   }, [isLightningEnabled]);
 
   // Don't render anything if Lightning is disabled
@@ -154,7 +157,7 @@ export function BitcoinConnectWallet() {
   }
 
   return (
-    <div className="flex items-center gap-2">
+    <div ref={rootRef} className="flex items-center gap-2">
       {/* Standard Bitcoin Connect button */}
       <bc-button 
         disable-balance="true"
@@ -167,7 +170,17 @@ export function BitcoinConnectWallet() {
           '--bc-balance-display': 'none',
         }}
       />
-      
+      {/* Security review 2026-12-15, item 7: the connect dialog had no word on limits. Shown above
+          the Bitcoin Connect dialog (its z-index is 21000) while it is open. */}
+      {modalOpen && typeof document !== 'undefined' && createPortal(
+        <p
+          role="note"
+          className="fixed top-[max(1rem,env(safe-area-inset-top))] inset-x-4 z-[21001] mx-auto max-w-md rounded-lg bg-gray-900/95 border border-yellow-500/40 px-4 py-2 text-center text-sm text-gray-100 shadow-lg pointer-events-none"
+        >
+          Tip: give this site a small budget in your wallet&apos;s connection settings. You can revoke the connection there at any time.
+        </p>,
+        document.body
+      )}
     </div>
   );
 }
@@ -244,16 +257,16 @@ export function BitcoinConnectPayment({
       return;
     }
     
-    const loadBitcoinConnect = async () => {
+    const setUp = async () => {
       try {
-        await import('@getalby/bitcoin-connect');
+        await loadBitcoinConnect();
         setMounted(true);
       } catch (error) {
         console.error('Failed to load Bitcoin Connect:', error);
       }
     };
 
-    loadBitcoinConnect();
+    setUp();
   }, [isLightningEnabled]);
 
   // Helper function to create Nostr boost notes after successful payments
@@ -393,28 +406,23 @@ export function BitcoinConnectPayment({
       const totalSplit = paymentsToMake.reduce((sum, r) => sum + r.split, 0);
       const results: any[] = [];
       
-      // Check Bitcoin Connect's preferred connection method
-      let bcConfig = null;
-      let bcConnectorType = null;
-      let nwcConnectionString = null;
-      
+      // Check Bitcoin Connect's preferred connection method. The config is Bitcoin Connect's live
+      // copy, or the saved one while it still restores: it is no longer in plain localStorage
+      // (`bc:config`), see docs/wallet-storage.md.
+      let bcConnectorType: string | null = null;
+      let nwcConnectionString: string | null = null;
       try {
-        const bcConfigRaw = safeLocalStorage.getItem('bc:config');
-        if (bcConfigRaw) {
-          bcConfig = JSON.parse(bcConfigRaw);
-          bcConnectorType = bcConfig.connectorType;
-          nwcConnectionString = bcConfig.nwcUrl;
-        }
+        const bc = await loadBitcoinConnect();
+        const bcConfig = bc.getConnectorConfig() ?? currentConnectorConfig();
+        bcConnectorType = bcConfig?.connectorType ?? null;
+        nwcConnectionString = bcConfig?.nwcUrl ?? null;
       } catch (error) {
-        console.warn('Failed to parse bc:config:', error);
+        console.warn('Failed to read the Bitcoin Connect config:', error);
       }
       
-      // Fallback to old method
-      if (!bcConnectorType) {
-        bcConnectorType = safeLocalStorage.getItem('bc:connectorType');
-      }
+      // Fallback: the app's own NWC string (encrypted; it was plain `nwc_connection_string`)
       if (!nwcConnectionString) {
-        nwcConnectionString = safeLocalStorage.getItem('nwc_connection_string');
+        nwcConnectionString = await walletSecrets.get('nwc');
       }
       
       console.log(`🔍 Bitcoin Connect state - connectorType: "${bcConnectorType}", NWC URL exists: ${!!nwcConnectionString}`);
