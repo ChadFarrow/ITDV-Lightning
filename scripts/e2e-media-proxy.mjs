@@ -12,7 +12,9 @@
 // because the phone layout is where non-GIF art goes through the image proxy. It watches every
 // /api/proxy-* response over CDP and fails on any status other than 200, 206 or 304, on a failed
 // load, on a media request that missed the proxy (a 404 from this site), or when the media does
-// not play. It quits with Browser.close, and deletes the profile.
+// not play. It also fails on any Content-Security-Policy violation (docs/csp.md): the player, hls.js
+// and its blob: worker, and the proxied media must all pass the page's policy. It quits with
+// Browser.close, and deletes the profile.
 
 import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -116,9 +118,19 @@ cdp.on((msg) => {
   }
 });
 
+// Every Content-Security-Policy violation (docs/csp.md), from Chrome's issues panel.
+const cspViolations = [];
+cdp.on((msg) => {
+  if (msg.method === 'Audits.issueAdded' && msg.params.issue.code === 'ContentSecurityPolicyIssue') {
+    const d = msg.params.issue.details.contentSecurityPolicyIssueDetails;
+    cspViolations.push(`${d.violatedDirective} blocked ${(d.blockedURL || d.contentSecurityPolicyViolationType).slice(0, 120)}`);
+  }
+});
+
 await cdp.send('Network.enable');
 await cdp.send('Page.enable');
 await cdp.send('Runtime.enable');
+await cdp.send('Audits.enable');
 await cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 3, mobile: true });
 await cdp.send('Emulation.setUserAgentOverride', {
   userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1',
@@ -252,6 +264,7 @@ try {
     check(r.bad.length === 0, `${v.label}: every proxy-video response 200/206 (bad: ${r.bad.map((b) => b.status + ' ' + (b.failed || '')).slice(0, 3).join(', ') || 'none'})`);
     check(siteMisses.length === 0, `${v.label}: no media request missed the proxy (${siteMisses.slice(0, 2).join(', ') || 'none'})`);
   }
+  check(cspViolations.length === 0, `no Content-Security-Policy violation${cspViolations.length ? `: ${[...new Set(cspViolations)].join('; ')}` : ''}`);
 } catch (error) {
   check(false, `test error: ${error.message}`);
 } finally {

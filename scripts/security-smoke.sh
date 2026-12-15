@@ -2,7 +2,7 @@
 # Security regression smoke test.
 #
 # Covers the vulnerabilities found in the August 2026 audit so they cannot come
-# back unnoticed. Every check asserts an exact HTTP status; the script exits
+# back unnoticed, and the page Content-Security-Policy (December 2026). Every check asserts an exact HTTP status; the script exits
 # non-zero on the first mismatch.
 #
 # Usage:
@@ -170,6 +170,18 @@ cf_seg="$(grep -v '^#' <<<"$cf_media" | grep -m1 .)"
 check 200 "Cloudflare init segment arrives through the proxy" "$BASE${cf_init:-/api/proxy-video}"
 check 200 "Cloudflare ../../ segment arrives through the proxy" "$BASE${cf_seg:-/api/proxy-video}"
 check_header "video/mp4*" "Cloudflare segment is video/mp4" content-type "$BASE${cf_seg:-/api/proxy-video}"
+
+echo "== pages carry an enforced Content-Security-Policy with a nonce (docs/csp.md)"
+check_header "*script-src 'self' 'nonce-*" "home page: enforced CSP, script-src with a nonce" content-security-policy "$BASE/"
+check_header "*frame-ancestors 'none'*" "home page: CSP frame-ancestors 'none'" content-security-policy "$BASE/"
+csp_home="$(curl -sS -o /dev/null -D - "$BASE/" | tr -d '\r' | grep -i '^content-security-policy:' | head -1)"
+csp_script="$(sed -n "s/.*script-src \([^;]*\).*/\1/p" <<<"$csp_home")"
+check_value "no" "home page: script-src has no 'unsafe-inline'" "$([[ "$csp_script" == *"'unsafe-inline'"* ]] && echo yes || echo no)"
+check_value "no" "home page: no Report-Only policy beside it" "$(curl -sS -o /dev/null -D - "$BASE/" | grep -qi '^content-security-policy-report-only:' && echo yes || echo no)"
+csp_n1="$(grep -o "'nonce-[^']*'" <<<"$csp_home")"
+csp_n2="$(curl -sS -o /dev/null -D - "$BASE/" | tr -d '\r' | grep -i '^content-security-policy:' | grep -o "'nonce-[^']*'")"
+check_value "yes" "home page: a fresh nonce on each request" "$([ -n "$csp_n1" ] && [ "$csp_n1" != "$csp_n2" ] && echo yes || echo no)"
+check_header "*'nonce-*" "album page: enforced CSP with a nonce" content-security-policy "$BASE/album/bloodshot-lies-the-album"
 
 echo
 echo "passed: $pass  failed: $fail"

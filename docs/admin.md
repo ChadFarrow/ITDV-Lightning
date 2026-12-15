@@ -21,6 +21,10 @@ into `app/page.tsx`. Handlers still call `isAuthenticatedRequest` themselves; th
 deliberate, so deleting the middleware degrades to the old per-route behaviour rather than opening
 everything. Never add a route under `/api/admin` that is meant to be public — put it elsewhere.
 
+Since 2026-12-15 the same middleware also sets the page Content-Security-Policy (`docs/csp.md`). The
+`/api/admin` branch stays first and unchanged; the page policy runs only for the other matched paths, and
+the matcher still lists `/api/admin/:path*` on its own. `scripts/check-csp.ts` pins the order.
+
 `lib/admin-auth.ts` is Web Crypto, not `node:crypto`, specifically so middleware (Edge) and route
 handlers (Node) share one implementation. Its functions are async as a result. Two things there are
 load-bearing: comparisons use a length-tolerant constant-time helper, because `crypto.timingSafeEqual`

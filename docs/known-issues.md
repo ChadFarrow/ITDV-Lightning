@@ -37,8 +37,14 @@ an environment change rather than just code, so don't treat them as fresh discov
 - **Rate limits are per-instance.** Both `/api/admin/simple-auth` and `/api/nostr/publish` count
   attempts in a module-level `Map`, so a distributed caller gets the limit *per serverless instance*.
   They raise the cost of guessing; they are not a hard stop. A durable limit needs Vercel KV or similar.
-- **No Content-Security-Policy.** Deliberately not added blind — a real CSP has to be iterated against
-  a preview deploy or it will break Bitcoin Connect and the relay websockets.
+- **The Lightning Node Connect connector does not work** (found 2026-12-15, before the CSP). In the
+  Bitcoin Connect dialog it asks for a pairing phrase, then fails with "LNC is not available": the
+  dynamic `import("@lightninglabs/lnc-web")` in the bundle gives a module whose `default` is not a
+  constructor. A fix also needs `'wasm-unsafe-eval'` in `script-src` (`docs/csp.md`).
+- **The Content-Security-Policy allows any `https:` and `wss:` host for `connect-src`** (since
+  2026-12-15, `docs/csp.md`). Wallets name their own relays and boosts reach any LNURL host, so a list
+  would break payments. The policy stops injected script from running; it does not stop a script that
+  already runs from sending data out.
 - **`data/optimized-images` is ~143MB of committed GIFs**, and `.git` is ~199MB. Every clone and CI
   checkout pays for it. Moving these to Bunny would be a real win but requires rewriting history.
 - **Three admin routes were deleted** as unreferenced and dangerous: `add-to-hardcoded` (wrote caller
