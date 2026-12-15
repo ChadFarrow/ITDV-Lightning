@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { headers } from 'next/headers'
 import { Inter } from 'next/font/google'
 import './globals.css'
 import ServiceWorkerRegistration from '@/components/ServiceWorkerRegistration'
@@ -67,11 +68,15 @@ export const viewport = {
   viewportFit: 'cover',
 }
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode
 }) {
+  // The CSP nonce of this request (middleware.ts, docs/csp.md). Reading headers() also makes every page
+  // render per request, which the nonce needs: a page built once at build time has no nonce on its
+  // scripts, and the policy would block them.
+  const nonce = (await headers()).get('x-nonce') ?? undefined
   return (
     <html lang="en">
       <head>
@@ -95,6 +100,7 @@ export default function RootLayout({
         {/* Global Error Handler Script */}
         <script
           async
+          nonce={nonce}
           suppressHydrationWarning
           dangerouslySetInnerHTML={{
             __html: `

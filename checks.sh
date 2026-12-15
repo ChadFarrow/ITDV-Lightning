@@ -45,7 +45,11 @@
 #                  unset), and relay-publish (node --experimental-strip-types).
 #                  Each FAILS on a non-zero exit, on no "passed" line, and on any
 #                  SKIP line that is not in the allowed list below.
-#  13. dates       scripts/backfill-album-dates.ts on COPIES in a temp folder (it
+#  13. csp         scripts/check-csp.ts, same rules: the page Content-Security-
+#                  Policy of lib/csp.ts, Next's middleware matcher compiled from
+#                  the config, the /api/admin guard first, the nonce in
+#                  app/layout.tsx (docs/csp.md).
+#  14. dates       scripts/backfill-album-dates.ts on COPIES in a temp folder (it
 #                  writes the cache files, and build-album-index.js writes next to
 #                  itself): its extractor assertions, and then the three cache
 #                  files must equal the tracked ones (album-index.json without
@@ -56,10 +60,10 @@
 #                  not list fails this step ("unexpected matches") on every PR
 #                  and on main's CI, until a PR verifies the year and adds it
 #                  there (or sets originalReleaseYear in data/feeds.json).
-#  14. shell       bash -n on this branch's checks.sh and scripts/security-smoke.sh.
-#  15. clean       the worktree's git status (ignored files too, not node_modules)
+#  15. shell       bash -n on this branch's checks.sh and scripts/security-smoke.sh.
+#  16. clean       the worktree's git status (ignored files too, not node_modules)
 #                  is the same after the steps as before: no check may write here.
-# Steps 2-15 all run even when one fails, so one gate round shows every failure.
+# Steps 2-16 all run even when one fails, so one gate round shows every failure.
 #
 # The allowed skips. Each needs DNS or the internet, which this file blocks on
 # macOS. Where the network is blocked (below), each of them MUST be printed: a
@@ -329,6 +333,9 @@ for c in boost-messages boostr-notes streams hls-rewrite user-agent feed-fetch f
 done
 step relay-publish bash "$tmp/check.sh" relay-publish "$blocked" "$tmp/report.js" "$tmp/relay-publish.out" \
   node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-relay-publish.mjs
+# csp: the page Content-Security-Policy (docs/csp.md): lib/csp.ts, the middleware matcher and order, and
+# the nonce in app/layout.tsx. Same rules as the check scripts of steps 4-12.
+step csp bash "$tmp/check.sh" csp "$blocked" "$tmp/report.js" "$tmp/csp.out" "$TSX" scripts/check-csp.ts
 step dates bash "$tmp/dates.sh" "$tmp/dates"
 step shell bash -c 'bash -n checks.sh && bash -n scripts/security-smoke.sh && echo "bash -n: checks.sh, scripts/security-smoke.sh"'
 

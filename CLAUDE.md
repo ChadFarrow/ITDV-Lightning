@@ -49,6 +49,7 @@ The architecture notes are in `docs/`, one doc per area. They hold the reasons b
 | Doc | Read before touching |
 |---|---|
 | [`docs/album-data.md`](docs/album-data.md) | `public/static-albums.json`, `public/albums-static-cached.json` and `public/album-index.json` (one set: never edit one alone; rebuild the index with `node scripts/build-album-index.js`), `data/feeds.json` (`trackFilter`, `isPrivate`, `originalReleaseYear`), the readers `app/album/[id]/page.tsx` and `app/api/albums-static-cached/route.ts`, `lib/album-index.ts` (`createSlug`, `buildAlbumIndex`; keep `scripts/build-album-index.js` in lockstep), `lib/album-date.ts` (`extractAlbumDate`, `getDisplayYear`, `resolveOriginalRelease`; no lookbehind or other post-ES5 regex), `scripts/feed-overrides.ts` (`loadOriginalReleaseOverrides`), every cache writer (`scripts/regenerate-static-cache-direct.ts`, `scripts/reparse-affected.ts`, `scripts/reparse-them.ts`, `scripts/backfill-album-dates.ts`, `app/api/admin/manage-feeds/route.ts`, the live-parse fallback in `app/api/album/[id]/route.ts`), the `trackFilter` in `lib/rss-parser.ts`, and any code that shows an album year. Never fix a year in `public/static-albums.json` (use `originalReleaseYear`); never write `new Date(album.releaseDate).getFullYear()` inline; never add a title-string heuristic to the parser |
+| [`docs/csp.md`](docs/csp.md) | `lib/csp.ts` (the page Content-Security-Policy), the page part of `middleware.ts` (the nonce, the matcher; the `/api/admin` guard stays first), the nonce in `app/layout.tsx` (its `headers()` call makes every page render per request: never force a page static), any new inline script, third-party script, font, iframe or connection host, `scripts/check-csp.ts`, `scripts/e2e-csp.mjs`. Never add `'unsafe-inline'`, `'unsafe-eval'`, a host or a scheme to `script-src`; never add a Report-Only header beside it |
 | [`docs/admin.md`](docs/admin.md) | `middleware.ts`, `lib/admin-auth.ts` (Web Crypto, not `node:crypto`; the length-tolerant constant-time compare), `lib/github.ts` (`commitFiles`), every route under `app/api/admin/`, and any new admin route or admin handler that writes `data/*.json` or `public/*.json`. Never add a public route under `/api/admin`; on Vercel never write with a raw `fs.writeFileSync` (use the `IS_VERCEL` + `commitFiles` pattern) |
 | [`docs/media-proxies.md`](docs/media-proxies.md) | `app/api/proxy-image/route.ts`, `app/api/proxy-audio/route.ts`, `app/api/proxy-video/route.ts`, `app/api/og-image/route.ts` (always re-encodes to PNG), `lib/proxy-guard.ts` (`validateProxyTarget`, `fetchProxyTarget`, `MEDIA_LIMITS`, `capStream`, `isAllowedMediaType`, `hardeningHeadersFor`), `lib/hls-rewrite.ts`, the address list in `lib/safe-fetch.ts` (shared with the feed parser), `scripts/check-media-proxy.ts`, `scripts/check-hls-rewrite.ts`, `scripts/security-smoke.sh`, and any route that fetches a URL from a caller and serves it from this origin. Never call a plain `fetch` in a proxy route; never add an address rule to `lib/proxy-guard.ts` (take it from the recipe); never put a guard message in a response. Every proxy route checks `isAllowedMediaType` on the final response and sends `nosniff` |
 | [`docs/feed-fetch.md`](docs/feed-fetch.md) | `lib/feed-fetch.ts` (`fetchUntrustedText`, `fetchUntrustedJson`), `lib/rss-parser.ts` (`parseAlbumFeed`, `parsePublisherFeedInfo`, `parsePublisherFeed`, `fetchFeedXml`, `firstChildElement`; server only, so a client file only uses `import type` from it), `lib/safe-fetch.ts` and `lib/capped-body.ts` (byte-identical to the PC20-Nostr recipe: never edit them here), `lib/podcast-index.ts`, `data/rss-cache/`, `scripts/check-feed-fetch.ts`, and any new fetch of a URL that a caller or a feed names. Do not restore `/api/podcastindex` or `/api/fetch-rss` |
@@ -60,7 +61,7 @@ The architecture notes are in `docs/`, one doc per area. They hold the reasons b
 | [`docs/boosts-page.md`](docs/boosts-page.md) | `app/boosts/page.tsx`, `components/StreamsTab.tsx`, `lib/boostr-note.ts` (`parseBoostrNote`; change it together with boostbox's `->note-content`), `lib/boost-dedupe.ts` (`sameBoost`, `isHelipadStream`), `lib/itdv-feeds.ts`, `lib/helipad-storage.ts`, `lib/stream-records.ts`, `app/api/helipad-webhook/route.ts`, `app/api/helipad-boosts/route.ts`, `app/api/streams/route.ts`, `POSTGRES_URL`, `HELIPAD_AUTH_TOKEN`, `BOOSTBOT_WEBHOOK_TOKEN`, the localStorage keys `boosts_cache_v3` and `boosts_tab_v1`, `scripts/check-boostr-notes.ts`, `scripts/check-streams.ts`. Never render a Boostr note's `r` tag; never log a webhook body |
 | [`docs/react-hooks.md`](docs/react-hooks.md) | Every file in `contexts/` and `hooks/`, any `useEffect`, `useCallback` or `useMemo` dependency list (in `utils/` too), `.eslintrc.json` (`react-hooks/exhaustive-deps` is an error), `components/CDNImage.tsx` (timer handles are refs), `loadAlbumsData` and the bootstrap effect in `app/page.tsx`, `app/publisher/[name]/PublisherDetailClient.tsx`, `boostsRef` in `app/boosts/page.tsx`. A function in the `AudioContext` value is a `useCallback` that reads only refs and setState; never add a blanket disable; declare a callback above every dependency array that names it |
 | [`docs/player.md`](docs/player.md) | `contexts/VideoContext.tsx`, `components/VideoPlayer.tsx` (`externalIsPlaying`), `components/GlobalNowPlayingBar.tsx`, the global shuffle in `app/page.tsx`, and chapter tracks (`videoUrl` + `startTime` + `endTime`) |
-| [`docs/known-issues.md`](docs/known-issues.md) | Read before you report a finding as new: the old site Nostr key, `/api/albums` (`app/api/albums/route.ts`), `lib/db.ts`, `/api/admin/ensure-feed`, the per-instance rate limits, the missing Content-Security-Policy, `data/optimized-images`, the stub routes under `app/api/admin/feeds/`, `components/AdminPanel.tsx`, and the boost gaps of 2026-11-16 (`payKeysend` in `lib/nwc-service.ts`, the NWC fallback in `components/BitcoinConnect.tsx`, `deduplicateBoosts` in `lib/boost-dedupe.ts`). Never restore `add-to-hardcoded`, `clear-feeds` or `migrate-feeds`; never wire a new caller to `/api/albums` |
+| [`docs/known-issues.md`](docs/known-issues.md) | Read before you report a finding as new: the old site Nostr key, `/api/albums` (`app/api/albums/route.ts`), `lib/db.ts`, `/api/admin/ensure-feed`, the per-instance rate limits, the broad `connect-src` of the Content-Security-Policy, the broken Lightning Node Connect connector, `data/optimized-images`, the stub routes under `app/api/admin/feeds/`, `components/AdminPanel.tsx`, and the boost gaps of 2026-11-16 (`payKeysend` in `lib/nwc-service.ts`, the NWC fallback in `components/BitcoinConnect.tsx`, `deduplicateBoosts` in `lib/boost-dedupe.ts`). Never restore `add-to-hardcoded`, `clear-feeds` or `migrate-feeds`; never wire a new caller to `/api/albums` |
 
 ## Task Master AI Instructions
 **Import Task Master's development workflow commands and guidelines, treat as if import is in the main CLAUDE.md file.**
@@ -81,7 +82,7 @@ ADMIN_PASSWORD=<anything> npm run dev         # without it every admin route 401
 npx tsc --noEmit                              # fastest correctness check
 npm run build                                 # also runs lint; the only full type gate
 npx next lint                                 # should report zero warnings — keep it there
-ADMIN_PASSWORD=<same> ./scripts/security-smoke.sh   # 55 checks, needs dev (or next start) running
+ADMIN_PASSWORD=<same> ./scripts/security-smoke.sh   # 61 checks, needs dev (or next start) running
 npx tsx scripts/backfill-album-dates.ts       # asserts the date extractor still agrees
 npx tsx scripts/check-boost-messages.ts       # boost records, LNURL comment, note text, publish route
 npx tsx scripts/check-boostr-notes.ts         # /boosts: Boostr Bot note reader, card dedupe
@@ -89,10 +90,12 @@ npx tsx scripts/check-streams.ts              # Streams tab: record kind, ITDV f
 npx tsx scripts/check-feed-fetch.ts           # feed fetch: private-address guard, time/size limits, channel scoping
 npx tsx scripts/check-media-proxy.ts          # media proxies: address guard, redirects, time/size limits, media type, HLS chain
 npx tsx scripts/check-hls-rewrite.ts          # HLS playlist rewrite: every link form, keys, CRLF, exact query round trip
+npx tsx scripts/check-csp.ts                  # page CSP: the policy, the nonce, the middleware matcher and order, the layout nonce
 npx tsx scripts/check-user-agent.ts           # the one User-Agent: form, version, link; no other UA literal
 npx tsx scripts/check-feed-validator.ts       # /feed-validator tag list: no repeat, only podcast-namespace tags, parents
 node --experimental-strip-types scripts/check-relay-publish.mjs   # relay publish: OKs, timeouts, the upgrade's User-Agent
-node scripts/e2e-media-proxy.mjs <base-url>   # browser: proxied art, the big GIF, two tracks, 3 Cloudflare videos play (needs internet)
+node scripts/e2e-media-proxy.mjs <base-url>   # browser: proxied art, the big GIF, two tracks, 3 Cloudflare videos play, no CSP violation (needs internet)
+node scripts/e2e-csp.mjs <base-url>           # browser: CSP header, a blocked control, every page, the wallet dialog, a fake NWC boost over wss: (docs/csp.md)
 STREAMS_TEST_DB=1 npx tsx scripts/check-streams-store.ts   # Helipad store, on a LOCAL database
 STREAMS_TEST_DB=1 npx tsx scripts/check-webhook.ts         # webhook tokens, filter, 503s, log lines (local DB)
 node scripts/e2e-boosts-streams.mjs <base-url> # browser test of both tabs (local DB + dev; see its header)
@@ -129,7 +132,7 @@ Node 24, node_modules against the lockfile, `tsc --noEmit` (tsbuildinfo in a tem
 --max-warnings 0 --no-cache`, the same for `contexts/`, `hooks/` and `utils/` (see "Hook
 dependency arrays"), the nine offline check scripts of the list above (boost-messages,
 boostr-notes, streams, hls-rewrite, user-agent, feed-fetch, feed-validator, media-proxy with its ~30 s
-timeout cases, relay-publish), `backfill-album-dates.ts` on copies in a temp folder (its extractor assertions, then the
+timeout cases, relay-publish), the CSP pin `check-csp.ts`, `backfill-album-dates.ts` on copies in a temp folder (its extractor assertions, then the
 three cache files must equal the tracked ones), `bash -n`, and a check that no step wrote into the worktree
 (`next lint` writes `next-env.d.ts`; the lint step removes it again). About 40 s, warm or on a fresh
 worktree. On macOS it blocks outbound traffic **and DNS** with `sandbox-exec`, and it unsets every secret,
@@ -193,7 +196,7 @@ pair is in git history only (vibe-kit `global.md`).
     "components/{AlbumCard,BitcoinConnect,NowPlayingScreen,AdminPanel,AddRSSFeed,ServiceWorkerRegistration}.tsx",
     "contexts/{AudioContext,BitcoinConnectContext,LightningContext}.tsx",
     "lib/webln-service.ts", "lib/boostbox-service.ts", "lib/boostbox-guard.ts", "lib/feature-flags.ts",
-    "lib/relay-publish.ts", "lib/boostr-note.ts",
+    "lib/relay-publish.ts", "lib/boostr-note.ts", "lib/csp.ts",
     "lib/helipad-storage.ts", "lib/stream-records.ts", "lib/db.ts",
     "lib/github.ts", "lib/podcast-index.ts", "lib/rate-limiter.ts", "lib/server-log.ts", "lib/safe-storage.ts",
     "lib/capped-body.ts", "lib/hls-rewrite.ts", "lib/user-agent.js", "lib/podroll-*.ts",
@@ -229,7 +232,7 @@ pair is in git history only (vibe-kit `global.md`).
 3. Check CDN integration
 4. Validate RSS feed parsing
 5. Test audio playback across different scenarios
-6. After touching auth, the media proxies, or `/api/optimized-images`, run `scripts/security-smoke.sh`
+6. After touching auth, the media proxies, `/api/optimized-images` or the CSP, run `scripts/security-smoke.sh`
 
 ## Performance Requirements
 1. Fast initial page load
