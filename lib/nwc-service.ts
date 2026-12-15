@@ -7,7 +7,7 @@ import {
   type Event,
   type EventTemplate
 } from 'nostr-tools';
-import { safeLocalStorage } from '@/lib/safe-storage';
+import { onWalletDisconnected, setNwcServiceConnected } from '@/lib/bitcoin-connect-loader';
 
 export interface NWCConnection {
   relay: string;
@@ -177,14 +177,14 @@ export class NWCService {
       }
       
       console.log('✅ Connected to NWC wallet:', info);
-      
-      // Store the connection string for future use
-      if (typeof window !== 'undefined') {
-        safeLocalStorage.setItem('nwc_connection_string', connectionString);
-      }
+      // No copy is stored here. This used to write the string to plain localStorage
+      // (`nwc_connection_string`); the caller that persists one uses the encrypted store
+      // (lib/wallet-secret-store.ts, docs/wallet-storage.md).
+      setNwcServiceConnected(true);
     } catch (error) {
       this.connection = null;
       this.relays = [];
+      setNwcServiceConnected(false);
       console.error('❌ Connection failed:', error);
       throw error;
     }
@@ -194,10 +194,13 @@ export class NWCService {
    * Disconnect from wallet
    */
   disconnect(): void {
+    // Close the relays before the list is emptied (this closed an empty list before).
+    this.pool.close(this.relays);
     this.connection = null;
     this.relays = [];
     this.isCashuWallet = false;
-    this.pool.close(this.relays);
+    this.connectionCache.clear();
+    setNwcServiceConnected(false);
   }
 
   /**
@@ -546,11 +549,12 @@ let nwcService: NWCService | null = null;
 
 export function getNWCService(): NWCService {
   if (!nwcService) {
-    nwcService = new NWCService();
-    // Store global reference for context checking
-    if (typeof window !== 'undefined') {
-      (window as any).__nwcService = nwcService;
-    }
+    const service = new NWCService();
+    nwcService = service;
+    // No window global: one (`window.__nwcService`) handed the live connection, secret included,
+    // to every script on the page. The context reads isNwcServiceConnected() instead, and a
+    // wallet disconnect in Bitcoin Connect drops this connection too.
+    onWalletDisconnected(() => service.disconnect());
   }
   return nwcService;
 }

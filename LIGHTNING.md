@@ -68,7 +68,7 @@ NWC (Nostr Wallet Connect) is defined in [NIP-47](https://github.com/nostr-proto
 
 - All communication is end-to-end encrypted using Nostr's NIP-04
 - Connection strings should be kept private
-- Wallet connections are stored in browser localStorage
+- Wallet connections are stored encrypted in IndexedDB, never in localStorage (docs/wallet-storage.md)
 
 ## Testing
 

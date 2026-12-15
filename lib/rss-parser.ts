@@ -2,6 +2,7 @@ import { AppError, ErrorCodes, withRetry, createErrorLogger } from './error-util
 import { RSSCache } from './rss-cache';
 import { extractAlbumDate, AlbumDateInfo } from './album-date';
 import { fetchUntrustedText, fetchUntrustedJson, FeedFetchError } from './feed-fetch';
+import { httpUrlOrUndefined } from './http-url';
 
 export interface RSSTrack {
   title: string;
@@ -930,7 +931,9 @@ export class RSSParser {
 
       allFundingElements.forEach((fundingElement: unknown) => {
         const element = fundingElement as Element;
-        const url = element.getAttribute('url') || element.textContent?.trim();
+        // http(s) only: the album page renders it as a link (lib/http-url.ts). Checked after the
+        // textContent fallback, so neither form can carry `javascript:`.
+        const url = httpUrlOrUndefined(element.getAttribute('url') || element.textContent?.trim());
         const message = element.textContent?.trim() || element.getAttribute('message');
 
         // Deduplicate by URL - only add if we haven't seen this URL before
