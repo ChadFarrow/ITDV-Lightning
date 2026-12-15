@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, Search, Plus, ExternalLink, AlertCircle } from 'lucide-react';
+import { httpUrlOrUndefined } from '@/lib/http-url';
 
 interface DiscoveredFeed {
   url: string;
@@ -254,7 +255,7 @@ export default function DiscoverPodrollPage() {
                           </div>
                           <div className="flex items-center gap-2">
                             <a
-                              href={feed.url}
+                              href={httpUrlOrUndefined(feed.url)}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="text-xs text-blue-400 hover:text-blue-300 flex items-center gap-1"

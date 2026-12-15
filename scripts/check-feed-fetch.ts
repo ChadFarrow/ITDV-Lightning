@@ -525,6 +525,23 @@ async function section6() {
   FEEDS['/channel-guid.xml'] = feedXml('<podcast:guid>channel-guid</podcast:guid>', item('One'));
   const e = await parse(`${PUBLIC}/channel-guid.xml`);
   e?.feedGuid === 'channel-guid' ? ok('channel podcast:guid is read') : fail(`channel guid read as ${e?.feedGuid}`);
+
+  // podcast:funding links (security review 2026-12-15, IT-2): the album page renders each one as
+  // <a href>, and React 18 does not block `javascript:`. Only http and https pass, in the url
+  // attribute and in the text fallback, in any case and with leading space.
+  FEEDS['/funding.xml'] = feedXml(`
+    <podcast:funding url="https://example.com/support">Support</podcast:funding>
+    <podcast:funding url="http://example.com/tip">Tip</podcast:funding>
+    <podcast:funding url="javascript:alert(document.cookie)">Click</podcast:funding>
+    <podcast:funding url="  JavaScript:alert(1)">Upper</podcast:funding>
+    <podcast:funding url="data:text/html,&lt;script&gt;alert(1)&lt;/script&gt;">Data</podcast:funding>
+    <podcast:funding>javascript:alert(2)</podcast:funding>
+    <podcast:funding url="/relative/path">Relative</podcast:funding>`, item('One'));
+  const f = await parse(`${PUBLIC}/funding.xml`);
+  const fundingUrls = (f?.funding ?? []).map((x) => x.url);
+  JSON.stringify(fundingUrls) === JSON.stringify(['https://example.com/support', 'http://example.com/tip'])
+    ? ok('podcast:funding keeps http(s) links only: javascript:, data:, a text fallback and a relative path are dropped')
+    : fail(`podcast:funding links kept: ${JSON.stringify(fundingUrls)}`);
   globalThis.fetch = realFetch;
 }
 

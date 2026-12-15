@@ -1,5 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { getNWCService, type NWCConnection } from '@/lib/nwc-service';
+import { walletSecrets } from '@/lib/wallet-secret-store';
+import { NWC_PLAIN_KEY, readSavedWallet } from '@/lib/bitcoin-connect-loader';
 import { safeLocalStorage } from '@/lib/safe-storage';
 
 interface UseNWCReturn {
@@ -15,8 +17,6 @@ interface UseNWCReturn {
   refreshBalance: () => Promise<void>;
   payKeysend: (pubkey: string, amount: number, description?: string) => Promise<{ success: boolean; preimage?: string; error?: string }>;
 }
-
-const NWC_STORAGE_KEY = 'nwc_connection_string';
 
 export function useNWC(): UseNWCReturn {
   const [isConnected, setIsConnected] = useState(false);
@@ -42,13 +42,19 @@ export function useNWC(): UseNWCReturn {
     return () => clearInterval(interval);
   }, [nwcService, isConnected]);
 
-  // Load saved connection on mount
+  // Load saved connection on mount. The string is encrypted at rest (lib/wallet-secret-store.ts);
+  // readSavedWallet first moves an old plain `nwc_connection_string` there.
   useEffect(() => {
-    const savedConnection = safeLocalStorage.getItem(NWC_STORAGE_KEY);
-    if (savedConnection) {
-      console.log('🔄 Auto-connecting with saved connection...');
-      connect(savedConnection);
-    }
+    let cancelled = false;
+    readSavedWallet()
+      .then(() => walletSecrets.get('nwc'))
+      .then((savedConnection) => {
+        if (savedConnection && !cancelled) {
+          console.log('🔄 Auto-connecting with saved connection...');
+          connect(savedConnection);
+        }
+      });
+    return () => { cancelled = true; };
     // Mount-only on purpose: connect changes with isConnected (connect -> refreshBalance), so listing it reconnects the wallet after every connect and every drop.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -83,8 +89,8 @@ export function useNWC(): UseNWCReturn {
       setIsConnected(true);
       console.log('✅ NWC wallet connected successfully');
       
-      // Save to localStorage
-      safeLocalStorage.setItem(NWC_STORAGE_KEY, connString);
+      // Save it encrypted, never as plain text
+      await walletSecrets.put('nwc', connString);
       
       // Fetch initial balance
       await refreshBalance();
@@ -105,8 +111,10 @@ export function useNWC(): UseNWCReturn {
     setBalance(null);
     setError(null);
     
-    // Remove from localStorage
-    safeLocalStorage.removeItem(NWC_STORAGE_KEY);
+    // Remove the stored copy
+    void walletSecrets.clear('nwc');
+    // A plain copy that the store could not take in (no IndexedDB or WebCrypto) goes too.
+    safeLocalStorage.removeItem(NWC_PLAIN_KEY);
   }, [nwcService]);
 
   const payInvoice = useCallback(async (invoice: string) => {
