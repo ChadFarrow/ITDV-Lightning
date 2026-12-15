@@ -1,7 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { getNWCService, type NWCConnection } from '@/lib/nwc-service';
 import { walletSecrets } from '@/lib/wallet-secret-store';
-import { readSavedWallet } from '@/lib/bitcoin-connect-loader';
+import { NWC_PLAIN_KEY, readSavedWallet } from '@/lib/bitcoin-connect-loader';
+import { safeLocalStorage } from '@/lib/safe-storage';
 
 interface UseNWCReturn {
   isConnected: boolean;
@@ -112,6 +113,8 @@ export function useNWC(): UseNWCReturn {
     
     // Remove the stored copy
     void walletSecrets.clear('nwc');
+    // A plain copy that the store could not take in (no IndexedDB or WebCrypto) goes too.
+    safeLocalStorage.removeItem(NWC_PLAIN_KEY);
   }, [nwcService]);
 
   const payInvoice = useCallback(async (invoice: string) => {

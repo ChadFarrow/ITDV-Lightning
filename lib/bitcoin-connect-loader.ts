@@ -99,6 +99,11 @@ async function boot(): Promise<BitcoinConnect> {
     appName: 'ITDV Lightning',
     showBalance: false,
     persistConnection: false,
+    // init() connects from a `#?nwc=` link unless a connect already runs. The library's own boot
+    // restore used to start first and so blocked it; this loader restores after init(). Without
+    // this, a link from anyone could replace a returning user's saved wallet: the faster connect
+    // wins and onConnected saves it. A link works only when no wallet is saved (disconnect first).
+    autoConnect: config === null,
   });
   let modalOpen = false;
   bc.onModalOpened(() => { modalOpen = true; });
@@ -125,6 +130,10 @@ async function boot(): Promise<BitcoinConnect> {
     void walletSecrets.clear('bc-config');
     // The app's NWC copy of the same URL: the user disconnected, so it goes too.
     void walletSecrets.clear('nwc');
+    // A plain copy that the store could not take in (no IndexedDB or WebCrypto) goes too. The
+    // library removes its own bc:config.
+    safeLocalStorage.removeItem(NWC_PLAIN_KEY);
+    safeLocalStorage.removeItem(BC_PLAIN_KEY);
     disconnectListeners.forEach((listener) => listener());
     window.dispatchEvent(new Event('bc:disconnected'));
   });

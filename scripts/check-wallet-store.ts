@@ -130,6 +130,41 @@ async function main() {
     equal(await store.get('nwc'), null, 'throwing: get fails softly to null');
   }
 
+  // A backend that never answers: every call gives up after the time limit, like no storage.
+  {
+    const hanging: SecretBackend = {
+      get: () => new Promise(() => {}),
+      put: () => new Promise(() => {}),
+      delete: () => new Promise(() => {}),
+    };
+    const store = createSecretStore(() => hanging, undefined, 50);
+    const t0 = Date.now();
+    equal(await store.get('bc-config'), null, 'hanging: get gives up and returns null');
+    equal(await store.put('nwc', NWC), false, 'hanging: put gives up softly');
+    equal(store.isEphemeral('nwc'), true, 'hanging: the value is kept in memory for this page load');
+    equal(await store.get('nwc'), NWC, 'hanging: get returns the memory copy');
+    await store.clear('nwc');
+    equal(await store.get('nwc'), null, 'hanging: clear drops the memory copy');
+    check(Date.now() - t0 < 2000, 'hanging: each call stops at the time limit');
+  }
+
+  // A clear right after a put (a disconnect right after a connect) wins, even while the put awaits.
+  {
+    const { map, backend } = memoryBackend();
+    const slow: SecretBackend = {
+      ...backend,
+      put: async (k, v) => { await new Promise((r) => setTimeout(r, 30)); await backend.put(k, v); },
+    };
+    const store = createSecretStore(() => slow);
+    const put = store.put('bc-config', BC_CONFIG); // not awaited, as onConnected does
+    const clear = store.clear('bc-config');
+    equal(await put, true, 'order: the put completes');
+    await clear;
+    equal(map.has('bc-config'), false, 'order: the later clear removed the stored config');
+    equal(await store.get('bc-config'), null, 'order: nothing comes back at the next read');
+    equal(await createSecretStore(() => backend).get('bc-config'), null, 'order: nor at the next page load');
+  }
+
   // Migration: verify, then delete the plain copy.
   {
     const { backend } = memoryBackend();
@@ -188,7 +223,12 @@ async function main() {
   const SRC = ['app', 'components', 'contexts', 'hooks', 'lib', 'utils'];
   // Hits in comments do not count ("path:line:  // ...").
   const code = (hits: string) => hits.split('\n').filter((l) => l && !/^[^:]+:\d+:\s*(\/\/|\*|\/\*)/.test(l)).join('\n');
-  equal(code(grep(`setItem\\(\\s*['"](bc:config|nwc_connection_string)['"]`, ...SRC)), '', 'pin: no code writes a wallet secret to localStorage');
+  equal(code(grep(`setItem\\(\\s*(['"](bc:config|nwc_connection_string)['"]|BC_PLAIN_KEY|NWC_PLAIN_KEY)`, ...SRC)), '',
+    'pin: no code writes a wallet secret to localStorage (by name or by its constant)');
+  check(/httpUrlOrUndefined\(funding\.url\)/.test(grep(`httpUrlOrUndefined`, 'app/album/[[]id]/AlbumDetailClient.tsx')),
+    'pin: the album page renders funding links through httpUrlOrUndefined (a cache from before the parser check)');
+  check(/autoConnect:\s*config === null/.test(grep(`autoConnect`, 'lib/bitcoin-connect-loader.ts')),
+    'pin: a #?nwc= link cannot replace a saved wallet (autoConnect only with no saved config)');
   equal(code(grep(`__nwcService`, ...SRC)), '', 'pin: no window global for the NWC service');
   const imports = code(grep(`['"]@getalby/bitcoin-connect['"]`, ...SRC)).split('\n').filter(Boolean)
     .filter((line) => !/^lib\/bitcoin-connect-loader\.ts:/.test(line));

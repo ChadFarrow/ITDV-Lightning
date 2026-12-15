@@ -37,6 +37,16 @@ const DB_NAME = 'itdv-wallet';
 const DB_VERSION = 1;
 const STORE = 'secrets';
 
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('Secret storage timed out')), ms);
+    promise.then(
+      (value) => { clearTimeout(timer); resolve(value); },
+      (error) => { clearTimeout(timer); reject(error); },
+    );
+  });
+}
+
 function request<T>(req: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
     req.onsuccess = () => resolve(req.result);
@@ -91,16 +101,33 @@ export interface SecretStore {
 export function createSecretStore(
   getBackend: () => SecretBackend | null,
   subtle: SubtleCrypto | undefined = globalThis.crypto?.subtle,
+  timeoutMs = 5000,
 ): SecretStore {
   // Session-only fallback when IndexedDB or WebCrypto is not usable (some private modes). Never a
   // plain persistent copy: that would undo the point of this module.
   const memory = new Map<SecretSlot, string>();
   let keyPromise: Promise<CryptoKey> | null = null;
 
+  // Each backend call has a time limit. A storage that hangs (rather than fails) must not hold
+  // the wallet restore, and the context's "Connecting" state, for ever: it fails like no storage.
   const backend = (): SecretBackend => {
     const b = getBackend();
     if (!b || !subtle) throw new Error('No secret backend');
-    return b;
+    return {
+      get: (key) => withTimeout(b.get(key), timeoutMs),
+      put: (key, value) => withTimeout(b.put(key, value), timeoutMs),
+      delete: (key) => withTimeout(b.delete(key), timeoutMs),
+    };
+  };
+
+  // put, get and clear of one slot run in call order. A disconnect right after a connect calls
+  // clear while the put still awaits IndexedDB; out of order, the put would land last and bring
+  // the disconnected wallet back at the next load.
+  const queues = new Map<SecretSlot, Promise<unknown>>();
+  const inOrder = <T>(slot: SecretSlot, op: () => Promise<T>): Promise<T> => {
+    const next = (queues.get(slot) ?? Promise.resolve()).then(op, op);
+    queues.set(slot, next.catch(() => undefined));
+    return next;
   };
 
   // The wrap key, made once per origin. `extractable: false` is the point: never relax it.
@@ -131,7 +158,7 @@ export function createSecretStore(
   };
 
   return {
-    async put(slot, value) {
+    put: (slot, value) => inOrder(slot, async () => {
       memory.set(slot, value);
       try {
         const b = backend();
@@ -150,24 +177,26 @@ export function createSecretStore(
         keyPromise = null;
         return false;
       }
-    },
-    async get(slot) {
+    }),
+    get: (slot) => inOrder(slot, async () => {
       const inMemory = memory.get(slot);
       if (inMemory !== undefined) return inMemory;
       try {
-        return await decrypt(backend(), slot);
+        // The key on disk, not a cached one: another tab may have made the first key at the same
+        // moment, and the value on disk is under the key on disk.
+        return await decrypt(backend(), slot, true);
       } catch {
         return null;
       }
-    },
-    async clear(slot) {
+    }),
+    clear: (slot) => inOrder(slot, async () => {
       memory.delete(slot);
       try {
         await backend().delete(slot);
       } catch {
         /* nothing stored, or storage is gone: nothing to clear */
       }
-    },
+    }),
     isEphemeral: (slot) => memory.has(slot),
   };
 }

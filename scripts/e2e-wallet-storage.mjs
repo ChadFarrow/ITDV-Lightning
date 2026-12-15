@@ -14,7 +14,8 @@
 //   3. the dialog shows the budget and revoke hint (desktop and phone width), and a disconnect there
 //      deletes both stored secrets;
 //   4. a new connect (the `#nwc=` link) is stored encrypted, never in plain text, and survives a reload;
-//   5. an old tab writes a plain `bc:config` again: the next load moves the newer value in;
+//   5. an old tab writes a plain `bc:config` again: the next load moves the newer value in; then a
+//      `#?nwc=` link from someone else does not replace the saved wallet;
 //   6. with --pay: an album boost takes the NWC path with the decrypted URL (the fake wallet receives
 //      pay_keysend from the stored key and refuses it). Nothing leaves this machine but page loads.
 // It collects console errors and Content-Security-Policy violations and prints them. Chrome runs muted
@@ -272,13 +273,19 @@ async function main() {
     check(await evaluate(`document.querySelectorAll('p[role=note]').length`) === 1, 'dialog: exactly one hint (the hidden header copy shows none)');
     const hintBox = await evaluate(`(() => { const r = document.querySelector('p[role=note]').getBoundingClientRect(); return { top: r.top, left: r.left, right: r.right, width: innerWidth }; })()`);
     check(hintBox.top >= 0 && hintBox.left >= 0 && hintBox.right <= hintBox.width, `dialog: the hint is inside the viewport (${JSON.stringify(hintBox)})`);
-    await screenshot(join(process.env.E2E_SHOTS || tmpdir(), 'wallet-hint-desktop.png'));
+    await screenshot(join(process.env.E2E_SHOTS || tmpdir(), 'home-connected-desktop.png'));
     const clicked = await evaluate(`(() => { ${DEEP}; const els = deep(document, (e) => /^\\s*Disconnect\\s*$/i.test(e.textContent || '') && e.children.length === 0); const el = els[0]; if (!el) return false; (el.closest('button') || el).click(); return true; })()`);
     check(clicked, 'dialog: the first open after a page load shows Disconnect (not the self-closing "Connected!" page), and it was clicked');
     await waitFor(`(${READ_STORE}).then((s) => !s.bcPlain && !s.nwcPlain)`, 'both secrets to be deleted');
     const store3 = await evaluate(READ_STORE);
     check(store3.bcPlain === null && store3.nwcPlain === null, 'disconnect: both stored secrets are deleted');
     check(await waitFor(`!document.querySelector('p[role=note]')`, 'the hint to go', 5000), 'disconnect: the hint goes with the dialog');
+
+    // No wallet: the dialog shows the connector list, with the hint (desktop, then phone width).
+    await navigate(`${BASE}/`);
+    await sleep(1500);
+    check(await openDialog(), 'no wallet: the hint shows above the connector list');
+    await screenshot(join(process.env.E2E_SHOTS || tmpdir(), 'home-desktop.png'));
 
     // Phone width: the hint fits, no horizontal overflow.
     await setViewport(390, 844, true);
@@ -287,7 +294,7 @@ async function main() {
     if (await openDialog()) {
       const m = await evaluate(`(() => { const r = document.querySelector('p[role=note]').getBoundingClientRect(); return { left: r.left, right: r.right, vw: innerWidth, sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }; })()`);
       check(m.left >= 0 && m.right <= m.vw && m.sw <= m.cw, `phone: the hint fits and the page does not overflow (${JSON.stringify(m)})`);
-      await screenshot(join(process.env.E2E_SHOTS || tmpdir(), 'wallet-hint-phone.png'));
+      await screenshot(join(process.env.E2E_SHOTS || tmpdir(), 'home-phone.png'));
     } else {
       check(false, 'phone: the dialog opened with the hint');
     }
@@ -314,6 +321,16 @@ async function main() {
     const store5 = await evaluate(READ_STORE);
     check(store5.bcPlain && JSON.parse(store5.bcPlain).nwcUrl === third.url, 'oldTab: the newer plain value replaced the stored one');
     check(await waitForNode(() => relaySaw(third.pubkey), 'the relay to see the third key'), 'oldTab: and it connects');
+
+    // 5b. With a saved wallet, a #?nwc= link from someone else must not replace it (security review,
+    // round 1: init() ran before the restore, so the link raced it and the faster connect was saved).
+    const other = newConnection();
+    await navigate(`${BASE}/manifest.json`);
+    await navigate(`${BASE}/#?nwc=${encodeURIComponent(other.url)}`);
+    await sleep(5000);
+    check(!relaySaw(other.pubkey), 'link: a #?nwc= link does not connect while a wallet is saved');
+    const store5b = await evaluate(READ_STORE);
+    check(store5b.bcPlain && JSON.parse(store5b.bcPlain).nwcUrl === third.url, 'link: the saved wallet is unchanged');
 
     // 6. The payment path reads the decrypted URL (the fake wallet refuses every payment).
     if (PAY) {

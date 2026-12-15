@@ -17,6 +17,7 @@ import dynamic from 'next/dynamic';
 import confetti from 'canvas-confetti';
 import PerformanceMonitor from '@/components/PerformanceMonitor';
 import { safeLocalStorage } from '@/lib/safe-storage';
+import { httpUrlOrUndefined } from '@/lib/http-url';
 import { noteTitle } from '@/lib/boost-to-nostr-service';
 
 // Dynamic import for ControlsBar
@@ -1157,12 +1158,18 @@ export default function AlbumDetailClient({ albumTitle, initialAlbum }: AlbumDet
                   )}
                 </div>
 
-                {/* Funding Information - Support This Artist */}
-                {album.funding && album.funding.length > 0 && (
+                {/* Funding Information - Support This Artist. http(s) links only, also from a cache
+                    written before the parser checked the scheme (docs/wallet-storage.md, IT-2). */}
+                {(() => {
+                  const fundingLinks = (album.funding ?? []).flatMap((funding) => {
+                    const url = httpUrlOrUndefined(funding.url);
+                    return url ? [{ ...funding, url }] : [];
+                  });
+                  return fundingLinks.length > 0 && (
                   <div className="mb-8">
                     <h3 className="text-lg font-semibold mb-3 text-white text-center lg:text-left">Support This Artist</h3>
                     <div className="flex flex-wrap justify-center lg:justify-start gap-3">
-                      {album.funding.map((funding, index) => (
+                      {fundingLinks.map((funding, index) => (
                         <a
                           key={index}
                           href={funding.url}
@@ -1175,7 +1182,8 @@ export default function AlbumDetailClient({ albumTitle, initialAlbum }: AlbumDet
                       ))}
                     </div>
                   </div>
-                )}
+                  );
+                })()}
 
 
               </div>

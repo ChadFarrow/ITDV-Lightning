@@ -67,7 +67,7 @@ export class NWCService {
    * Parse NWC connection string (nostr+walletconnect://...)
    */
   parseConnectionString(connectionString: string): NWCConnection {
-    console.log('🔍 Parsing connection string:', connectionString.substring(0, 50) + '...');
+    console.log('🔍 Parsing connection string');
     
     // Check cache first (valid for 10 minutes)
     const cached = this.connectionCache.get(connectionString);
@@ -102,7 +102,7 @@ export class NWCService {
     console.log('🔍 Parsed params:', { 
       relay, 
       allRelays: relays,
-      secret: secret ? secret.substring(0, 10) + '...' : null, 
+      hasSecret: !!secret, // never log any part of the secret
       walletPubkey: walletPubkey ? walletPubkey.substring(0, 10) + '...' : null 
     });
     

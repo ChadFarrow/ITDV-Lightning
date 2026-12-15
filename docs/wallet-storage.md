@@ -40,9 +40,16 @@ call). So `lib/bitcoin-connect-loader.ts` is the only place that loads it, in th
    tab or a cached old chunk can write a plain value again, and a plain value found at load is newer, so
    it replaces the stored one. An unparsable `bc:config` is deleted (the library's boot throws on it).
 2. `import('@getalby/bitcoin-connect')`: its boot finds no `bc:config`.
-3. `init({ appName: 'ITDV Lightning', showBalance: false, persistConnection: false })`: the library never
-   writes `bc:config` again.
+3. `init({ appName: 'ITDV Lightning', showBalance: false, persistConnection: false, autoConnect:
+   savedConfig === null })`: the library never writes `bc:config` again.
 4. `connect(savedConfig)`.
+
+**A `#?nwc=` link never replaces a saved wallet** (security review of PR #35, round 1). `init()` connects
+from a `#?nwc=` link in the URL unless `autoConnect` is false or a connect already runs. The library's boot
+restore used to start first and so blocked the link; this loader restores after `init()`, so the link raced
+the restore, and the faster connect was saved. Anyone could send a link that put their wallet service in
+front of a listener's boosts. So a link connects only when no wallet is saved: disconnect first. Pins:
+`autoConnect: config === null` in `scripts/check-wallet-store.ts`, and the `link:` case in the browser test.
 
 It saves the config on every connect (`onConnected` + `getConnectorConfig()`, which also covers the
 `#nwc=` auto-connect) and clears both keys only on a disconnect (`onDisconnected`). The library's own
@@ -59,7 +66,11 @@ Rules:
   `isNwcServiceConnected()` instead.
 - No IndexedDB or WebCrypto (some private modes): a value stays in memory for the page load
   (`isEphemeral`), and an old plain copy stays where it was, so the user stays connected. Nothing new is
-  ever written in plain text.
+  ever written in plain text. A disconnect deletes such a plain copy too.
+- Each storage call has a 5 s limit: a storage that hangs fails like no storage, so the restore and the
+  context's "Connecting" state cannot wait for ever.
+- `put`, `get` and `clear` of one slot run in call order. `onConnected` does not await its `put`, so a
+  disconnect right after a connect would otherwise let the put land last and bring the wallet back.
 
 ## The context and the payment path
 
@@ -87,7 +98,8 @@ so only the visible one shows the hint (`offsetParent`).
 `lib/http-url.ts` `httpUrlOrUndefined`: http and https only, with `new URL().protocol`, after the
 textContent fallback. `lib/rss-parser.ts` applies it to `podcast:funding`, which the album page renders
 as a link (React 18 does not block `javascript:` in `href`). The value is kept as written, so the cache
-files do not change. The promo tracks' `website` link (`components/NowPlayingScreen.tsx`) is a constant
+files do not change. The album page applies it again when it renders the links (a cache written before
+the parser check), and so does the admin discover page for Podcast Index feed links. The promo tracks' `website` link (`components/NowPlayingScreen.tsx`) is a constant
 in `app/page.tsx`, not feed data. Boost note links were already http(s) only (`lib/boost-note.ts`,
 `lib/boostr-note.ts`). Pin: the funding case in `scripts/check-feed-fetch.ts`.
 
@@ -98,11 +110,12 @@ listener must connect again. Fix forward instead.
 
 ## Tests
 
-- `npx tsx scripts/check-wallet-store.ts` (checks.sh runs it): the store with an in-memory backend, the
-  migration, `parseConnectorConfig`, `httpUrlOrUndefined`, and the source pins.
-- The browser test (rule 10), against `npm run build && npm start`, headless Chrome with `--mute-audio`:
-  seed a plain `bc:config` with a throwaway NWC string (a fresh random key, a relay that answers), load
-  the page, and check that `localStorage` no longer holds it, that IndexedDB `itdv-wallet` holds `{iv,
-  ct}` that is not the string, that the wallet shows connected, and that it is still connected after a
-  reload. Then disconnect in the dialog and check that both keys are gone. Never use a real wallet's
-  string, and make no payment.
+- `npx tsx scripts/check-wallet-store.ts` (checks.sh runs it): the store with an in-memory backend (also a
+  hanging one and a slow one), the migration, `parseConnectorConfig`, `httpUrlOrUndefined`, and the source
+  pins.
+- The browser test (rule 10): `node scripts/e2e-wallet-storage.mjs <base-url> --pay` against `npm run
+  build && npm start`. It runs a fake NWC relay and wallet in its own process (throwaway keys; it refuses
+  every payment), so it needs no real wallet and makes no payment. It covers the migration, a reload, the
+  dialog hint at both widths, a disconnect, a `#nwc=` connect, an old tab's plain value, a link while a
+  wallet is saved, and an album boost on the NWC path. It prints console errors and CSP violations. Never
+  use a real wallet's string.
