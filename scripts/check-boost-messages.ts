@@ -3,10 +3,11 @@
 //   npx tsx scripts/check-boost-messages.ts
 //
 // It covers the keysend records (lib/boostagram.ts, the auto boost in
-// utils/payment-utils.ts), the Nostr note text (lib/boost-to-nostr-service.ts),
+// utils/payment-utils.ts), the LNURL comment (lib/lnurl-service.ts), the Nostr note text
+// (lib/boost-to-nostr-service.ts),
 // /api/nostr/publish end to end, and the BoostBox store: lib/boostbox-service.ts, the
 // /api/boostbox route and lib/boostbox-guard.ts. Nothing leaves this process: the
-// route's relay sockets, the auto boost's wallet and tardbox are fakes.
+// route's relay sockets, the LNURL payees, the auto boost's wallet and tardbox are fakes.
 
 import { generateSecretKey, getPublicKey, nip19, verifyEvent, type Event } from 'nostr-tools';
 import {
@@ -112,6 +113,75 @@ const trackBoost: BoostMetadata = {
   equal(comment, 'Boost for "Sing For You" by The Doerfels from rev.hodl: great track', 'LNURL comment');
   check(comment.indexOf('Boost for', 1) === -1, 'the comment says "Boost for" once');
   equal(buildLnurlComment('Boost for X by Y'), 'Boost for X by Y', 'comment without metadata');
+}
+
+// --- LNURL comment against commentAllowed (LUD-12, lib/lnurl-service.ts) -------------
+// wavlake@wavlake.com, the 10% row of the Wavlake feeds, sends no commentAllowed. Each
+// fake payee here refuses a comment it does not take, as a strict server may.
+async function checkLnurlComment() {
+  const { LNURLService, fitLnurlComment } = await import('../lib/lnurl-service');
+  const text = buildLnurlComment('Boost for "Sing For You" by The Doerfels', trackBoost);
+  const link = 'https://example.com/a/long/path';
+
+  for (const none of [undefined, null, 0, -1, 0.5, NaN, '255', true]) {
+    equal(fitLnurlComment(text, none), undefined, `commentAllowed ${JSON.stringify(none)}: no comment`);
+  }
+  equal(fitLnurlComment(undefined, 255), undefined, 'no text: no comment');
+  equal(fitLnurlComment('', 255), undefined, 'empty text: no comment');
+  equal(fitLnurlComment(text, 255), text, 'large enough: the whole comment');
+  equal(fitLnurlComment(text, text.length), text, 'exactly the length: the whole comment');
+  equal(fitLnurlComment(text, 9), 'Boost for', 'smaller than the text: cut at the limit');
+  equal(fitLnurlComment(`look ${link} now`, 5 + link.length), `look ${link}`, 'a link that ends at the limit stays');
+  equal(fitLnurlComment(`look ${link} now`, 4 + link.length), 'look', 'a link one character too long is left out');
+  equal(fitLnurlComment(`look ${link} now`, 8), 'look', 'a cut inside "https://" leaves the link out');
+  equal(fitLnurlComment(`a ${link} b ${link}`, 10 + link.length), `a ${link} b`, 'only the link at the limit is left out');
+  equal(fitLnurlComment(link, 10), undefined, 'only a link, and it does not fit: no comment');
+
+  const realFetch = globalThis.fetch;
+  const asked: URL[] = [];
+  const payees: Record<string, unknown> = { artist: 255, wavlake: undefined, zero: 0, short: 20 };
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    const url = new URL(String(input));
+    const name = url.pathname.split('/').pop() as string;
+    const json = (value: unknown) => new Response(JSON.stringify(value), { status: 200 });
+    if (url.pathname.startsWith('/.well-known/lnurlp/')) {
+      return json({
+        tag: 'payRequest', callback: `https://pay.example/cb/${name}`, minSendable: 1000, maxSendable: 1e9,
+        metadata: '[]', allowsNostr: true, commentAllowed: payees[name],
+      });
+    }
+    asked.push(url);
+    const comment = url.searchParams.get('comment');
+    if (comment !== null && comment.length > (Number(payees[name]) || 0)) {
+      return json({ status: 'ERROR', reason: 'LNURL-pay destination does not support comments' });
+    }
+    return json({ pr: `invoice-${name}-${url.searchParams.get('amount')}` });
+  }) as typeof fetch;
+
+  const want: Record<string, string | null> = { artist: text, wavlake: null, zero: null, short: 'Boost for "Sing For' };
+  const names = Object.keys(want);
+  const zapRequest = { kind: 9734, content: text };
+  try {
+    // Both callers, all rows of a split at once: no row stops or changes another one.
+    for (const path of ['payment', 'zap'] as const) {
+      asked.length = 0;
+      const invoices = await Promise.all(names.map((name, i) => {
+        const msats = (i + 1) * 10_000;
+        return path === 'payment'
+          ? LNURLService.getPaymentInvoice(`${name}@pay.example`, msats, text)
+          : LNURLService.getZapInvoice(`${name}@pay.example`, msats, zapRequest, text);
+      }));
+      equal(asked.length, names.length, `${path}: one invoice request per row`);
+      names.forEach((name, i) => {
+        const url = asked.filter((u) => u.pathname === `/cb/${name}`)[0];
+        equal(invoices[i], `invoice-${name}-${(i + 1) * 10_000}`, `${path} ${name}: an invoice for the full amount`);
+        equal(url.searchParams.get('comment'), want[name], `${path} ${name}: the comment it takes`);
+        equal(url.searchParams.get('nostr'), path === 'zap' ? JSON.stringify(zapRequest) : null, `${path} ${name}: the zap request does not change`);
+      });
+    }
+  } finally {
+    globalThis.fetch = realFetch;
+  }
 }
 
 // --- Auto boost keysend (utils/payment-utils.ts) ----------------------------------
@@ -453,6 +523,7 @@ async function checkBoostBox() {
 }
 
 (async () => {
+  await checkLnurlComment();
   await checkAutoBoost();
   await checkPublishRoute();
   await checkBoostBox();
