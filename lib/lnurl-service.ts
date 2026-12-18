@@ -1,4 +1,5 @@
 import { bech32 } from 'bech32';
+import { invoiceMsats } from './lnurl-invoice';
 
 /**
  * LNURL Service for handling Lightning Network URL protocols
@@ -54,6 +55,73 @@ export class LNURLService {
   private static readonly CACHE_DURATION = 5 * 60 * 1000; // 5 minutes
 
   /**
+   * How long a payee's server may take for one answer, body included. There is no invoice
+   * before the answer, so a row that runs out of time was not paid. Tests make it shorter.
+   */
+  static timeoutMs = 15_000;
+
+  /** GET a payee's JSON within `timeoutMs`. Every LNURL request goes through here. */
+  private static async fetchJson(url: string, failure: string): Promise<any> {
+    // Not AbortSignal.timeout: Safari has it only since version 16.
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), this.timeoutMs);
+    try {
+      const response = await fetch(url, { signal: controller.signal });
+      if (!response.ok) {
+        throw new Error(`${failure}: ${response.statusText}`);
+      }
+      return await response.json();
+    } catch (error) {
+      if (controller.signal.aborted) {
+        throw new Error('The payee did not answer in time, so it was not paid');
+      }
+      throw error;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /**
+   * Ask the payee for an invoice, and refuse one that is not for exactly this amount. Every
+   * LNURL invoice comes from here, so no wallet (WebLN, NWC or zap) gets an unchecked one:
+   * a payee's server could ask for more sats, and a wallet with a budget pays with no prompt.
+   */
+  private static async fetchInvoice(
+    metadata: LNURLResponse,
+    amountMillisats: number,
+    comment?: string,
+    zapRequest?: string
+  ): Promise<LNURLInvoiceResponse> {
+    const callbackUrl = new URL(metadata.callback);
+    callbackUrl.searchParams.set('amount', amountMillisats.toString());
+
+    // Add zap request for NIP-57
+    if (metadata.allowsNostr && zapRequest) {
+      callbackUrl.searchParams.set('nostr', zapRequest);
+    }
+
+    // Add the comment only as far as the service takes one
+    const fitted = fitLnurlComment(comment, metadata.commentAllowed);
+    if (fitted) {
+      callbackUrl.searchParams.set('comment', fitted);
+    }
+
+    const data = await this.fetchJson(callbackUrl.toString(), 'Failed to get invoice');
+    if (!data.pr) {
+      throw new Error('Invalid invoice response: missing pr field');
+    }
+
+    const msats = invoiceMsats(data.pr);
+    if (msats === null) {
+      throw new Error('The payee sent an invoice that has no amount or cannot be read, so it was not paid');
+    }
+    if (msats !== amountMillisats) {
+      throw new Error(`The payee sent an invoice for a different amount (${msats / 1000} sats, not ${amountMillisats / 1000}), so it was not paid`);
+    }
+    return data as LNURLInvoiceResponse;
+  }
+
+  /**
    * Decode an LNURL or Lightning Address
    */
   static decodeLNURL(lnurlOrAddress: string): string {
@@ -89,13 +157,8 @@ export class LNURLService {
 
     try {
       console.log(`🔄 Fetching fresh LNURL metadata for ${url}`);
-      const response = await fetch(url);
-      if (!response.ok) {
-        throw new Error(`Failed to fetch LNURL metadata: ${response.statusText}`);
-      }
+      const data = await this.fetchJson(url, 'Failed to fetch LNURL metadata');
 
-      const data = await response.json();
-      
       // Validate required fields
       if (!data.callback || data.minSendable === undefined || data.maxSendable === undefined) {
         throw new Error('Invalid LNURL response: missing required fields');
@@ -127,34 +190,8 @@ export class LNURLService {
       );
     }
 
-    // Build callback URL with parameters
-    const callbackUrl = new URL(lnurlMetadata.callback);
-    callbackUrl.searchParams.set('amount', amountMillisats.toString());
-    
-    // Add zap request for NIP-57
-    if (lnurlMetadata.allowsNostr && zapRequest) {
-      callbackUrl.searchParams.set('nostr', zapRequest);
-    }
-
-    // Add the comment only as far as the service takes one
-    const fitted = fitLnurlComment(comment, lnurlMetadata.commentAllowed);
-    if (fitted) {
-      callbackUrl.searchParams.set('comment', fitted);
-    }
-
     try {
-      const response = await fetch(callbackUrl.toString());
-      if (!response.ok) {
-        throw new Error(`Failed to get invoice: ${response.statusText}`);
-      }
-
-      const data = await response.json();
-      
-      if (!data.pr) {
-        throw new Error('Invalid invoice response: missing pr field');
-      }
-
-      return data as LNURLInvoiceResponse;
+      return await this.fetchInvoice(lnurlMetadata, amountMillisats, comment, zapRequest);
     } catch (error) {
       console.error('Error requesting invoice:', error);
       throw error;
@@ -213,27 +250,9 @@ export class LNURLService {
       const metadata = await this.fetchLNURLMetadata(url);
       
       // 3. Request invoice without zap request (simple payment)
-      const callbackUrl = new URL(metadata.callback);
-      callbackUrl.searchParams.set('amount', amountMillisats.toString());
-      
-      // Add the comment only as far as the service takes one
-      const fitted = fitLnurlComment(comment, metadata.commentAllowed);
-      if (fitted) {
-        callbackUrl.searchParams.set('comment', fitted);
-      }
+      const invoiceResponse = await this.fetchInvoice(metadata, amountMillisats, comment);
 
-      const response = await fetch(callbackUrl.toString());
-      if (!response.ok) {
-        throw new Error(`Failed to get invoice: ${response.statusText}`);
-      }
-
-      const data = await response.json();
-      
-      if (!data.pr) {
-        throw new Error('Invalid invoice response: missing pr field');
-      }
-
-      return data.pr;
+      return invoiceResponse.pr;
     } catch (error) {
       console.error('Failed to get payment invoice:', error);
       throw error;

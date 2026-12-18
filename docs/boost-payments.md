@@ -22,6 +22,13 @@ and the reason; read it before you add, rename or drop a field. In short:
   for the payment and the zap request. Missing, 0 or not a positive number means **no comment at all**, not
   "no limit": the code once sent the whole text there, and wavlake@wavlake.com (the 10% row of the Wavlake
   feeds) sends no `commentAllowed`, so a strict service can refuse that row. A cut never goes through a link.
+- Every LNURL invoice comes from `fetchInvoice` in `lib/lnurl-service.ts`, for WebLN, NWC and the zap. It
+  refuses an invoice that is not for exactly the amount asked for, has no amount or cannot be read
+  (`invoiceMsats` in `lib/lnurl-invoice.ts`; LUD-06): a payee's server could ask for more, and a wallet with a
+  budget pays with no prompt. Never hand a wallet an LNURL invoice from another place.
+- Each LNURL request has a time limit (`LNURLService.timeoutMs`, 15 s, body included). That is safe because
+  a row with no invoice was not paid. **The wait for the wallet has no limit, on purpose:** a wallet that does
+  not answer may still have paid, so a retry could pay twice.
 
 `npx tsx scripts/check-boost-messages.ts` asserts the records, the LNURL comment, the note text and the
 publish route (with fake relays and a throwaway key). Run it after you touch any of these files.
