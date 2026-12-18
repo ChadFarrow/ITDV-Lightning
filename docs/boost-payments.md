@@ -18,7 +18,10 @@ and the reason; read it before you add, rename or drop a field. In short:
 - WebLN `keysend({ customRecords })` takes **text** values; the wallet encodes them. NWC `pay_keysend`
   takes hex, through `toHexTlvRecords`. The auto boost once put hex into WebLN, so receivers got hex text.
 - A Lightning-address split is paid through LNURL-pay. `buildLnurlComment` adds the sender and the
-  message, and `lib/lnurl-service.ts` cuts the comment to the LUD-12 `commentAllowed` length.
+  message, and `fitLnurlComment` in `lib/lnurl-service.ts` fits it to the payee's `commentAllowed` (LUD-12)
+  for the payment and the zap request. Missing, 0 or not a positive number means **no comment at all**, not
+  "no limit": the code once sent the whole text there, and wavlake@wavlake.com (the 10% row of the Wavlake
+  feeds) sends no `commentAllowed`, so a strict service can refuse that row. A cut never goes through a link.
 
 `npx tsx scripts/check-boost-messages.ts` asserts the records, the LNURL comment, the note text and the
 publish route (with fake relays and a throwaway key). Run it after you touch any of these files.

@@ -13,7 +13,7 @@ export interface LNURLResponse {
   tag: string;
   allowsNostr?: boolean;
   nostrPubkey?: string;
-  commentAllowed?: number; // LUD-12: the longest comment the service accepts
+  commentAllowed?: number; // LUD-12: the longest comment the service accepts; missing or 0 = none
 }
 
 export interface LNURLInvoiceResponse {
@@ -23,6 +23,29 @@ export interface LNURLInvoiceResponse {
     message?: string;
   };
   routes?: any[];
+}
+
+/**
+ * The comment this payee takes, or undefined for none (LUD-12). Every `comment` parameter
+ * this app sends comes from here.
+ *
+ * `commentAllowed` missing, 0 or not a positive number means that no comment may be sent,
+ * and a service may refuse the whole payment over one: wavlake@wavlake.com, the 10% row of
+ * the Wavlake feeds, sends no `commentAllowed`. A longer text is cut at the limit, but
+ * never inside a link: the cut then goes before the link, because half a link is dead.
+ */
+export function fitLnurlComment(comment: string | undefined, commentAllowed: unknown): string | undefined {
+  if (!comment || typeof commentAllowed !== 'number' || !(commentAllowed > 0)) return undefined;
+  if (comment.length <= commentAllowed) return comment;
+
+  let end = Math.floor(commentAllowed);
+  const links = /https?:\/\/\S+/gi;
+  let link = links.exec(comment);
+  while (link && link.index < end) {
+    if (link.index + link[0].length > end) end = link.index;
+    link = links.exec(comment);
+  }
+  return comment.slice(0, end).replace(/\s+$/, '') || undefined;
 }
 
 export class LNURLService {
@@ -113,9 +136,10 @@ export class LNURLService {
       callbackUrl.searchParams.set('nostr', zapRequest);
     }
 
-    // Add comment if provided and supported
-    if (comment) {
-      callbackUrl.searchParams.set('comment', comment);
+    // Add the comment only as far as the service takes one
+    const fitted = fitLnurlComment(comment, lnurlMetadata.commentAllowed);
+    if (fitted) {
+      callbackUrl.searchParams.set('comment', fitted);
     }
 
     try {
@@ -192,16 +216,12 @@ export class LNURLService {
       const callbackUrl = new URL(metadata.callback);
       callbackUrl.searchParams.set('amount', amountMillisats.toString());
       
-      if (comment) {
-        // A comment longer than commentAllowed can make the service refuse the
-        // invoice (LUD-12), so cut it to fit when the service states a limit.
-        const limit = metadata.commentAllowed;
-        const fitted = typeof limit === 'number' && limit > 0 && comment.length > limit
-          ? comment.slice(0, limit)
-          : comment;
+      // Add the comment only as far as the service takes one
+      const fitted = fitLnurlComment(comment, metadata.commentAllowed);
+      if (fitted) {
         callbackUrl.searchParams.set('comment', fitted);
       }
-      
+
       const response = await fetch(callbackUrl.toString());
       if (!response.ok) {
         throw new Error(`Failed to get invoice: ${response.statusText}`);
