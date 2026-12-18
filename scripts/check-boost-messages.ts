@@ -5,7 +5,8 @@
 // It covers the keysend records (lib/boostagram.ts, the auto boost in
 // utils/payment-utils.ts), the LNURL comment, invoice amount and time limit
 // (lib/lnurl-service.ts, lib/lnurl-invoice.ts), the Nostr note text
-// (lib/boost-to-nostr-service.ts), /api/nostr/publish end to end, and the BoostBox store:
+// (lib/boost-to-nostr-service.ts), what the listener reads about a row with no confirmed
+// payment (lib/boost-problems.ts), /api/nostr/publish end to end, and the BoostBox store:
 // lib/boostbox-service.ts, the /api/boostbox route and lib/boostbox-guard.ts. Nothing
 // leaves this process: the route's relay sockets, the LNURL payees, the auto boost's
 // wallet and tardbox are fakes.
@@ -25,6 +26,7 @@ import {
 } from '../lib/boostagram';
 import { BoostToNostrService, noteTitle, type TrackMetadata } from '../lib/boost-to-nostr-service';
 import { boostSentence, parseBoostNote } from '../lib/boost-note';
+import { boostProblemText } from '../lib/boost-problems';
 
 let checks = 0;
 function fail(message: string): never {
@@ -57,6 +59,32 @@ const trackBoost: BoostMetadata = {
   podcastFeedGuid: 'b2a87a4c-86f0-5194-9eb3-dcba42ce0695',
   feedUrl: 'https://www.doerfelverse.com/feeds/disco-swag-album.xml',
 };
+
+// --- What the listener reads about a row with no confirmed payment (lib/boost-problems.ts) ---
+{
+  const maybePaid = 'The wallet did not answer, so this may be paid. Look in the wallet before you send it again';
+  equal(
+    boostProblemText(2, [{ name: 'Wavlake', reason: 'The payee did not answer in time, so it was not paid' }]),
+    'Boost sent, but 1 of 3 payments had a problem. Wavlake: The payee did not answer in time, so it was not paid.',
+    'one row of three: its name and its reason',
+  );
+  equal(
+    boostProblemText(0, [{ name: 'A', reason: 'User rejected' }, { name: 'B', reason: 'User rejected.' }, { name: 'A', reason: 'User rejected' }]),
+    'No payment of this boost was confirmed. A, B: User rejected.',
+    'rows with one reason share a sentence, and a name shows once',
+  );
+  equal(
+    boostProblemText(1, [{ name: 'A', reason: 'no route' }, { name: 'B', reason: '' }]),
+    'Boost sent, but 2 of 3 payments had a problem. A: no route. B: Unknown error.',
+    'each reason has its own sentence, and an empty one still says something',
+  );
+  for (const paid of [0, 1]) {
+    const text = boostProblemText(paid, [{ name: 'constructor', reason: maybePaid }]);
+    check(text.endsWith(`constructor: ${maybePaid}.`), 'the reason of a row that may be paid stays whole');
+    check(!/not paid|failed/i.test(text), 'a row that may be paid is never called failed or not paid');
+  }
+  check(boostProblemText(0, [{ name: 'A', reason: 'constructor' }]).endsWith('A: constructor.'), 'a reason that is an Object key');
+}
 
 // --- TLV 7629169 -----------------------------------------------------------------
 {

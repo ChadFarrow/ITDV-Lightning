@@ -45,14 +45,18 @@ function ToastItem({ toast, onDismiss }: ToastProps) {
   }, [toast.id, toast.duration, onDismiss]);
   
   return (
-    <div className="flex items-center gap-3 bg-gray-900 text-white p-4 rounded-lg shadow-lg min-w-[300px] max-w-md">
+    <div
+      role={toast.type === 'error' || toast.type === 'warning' ? 'alert' : 'status'}
+      className="flex items-center gap-3 bg-gray-900 text-white p-4 rounded-lg shadow-lg min-w-[300px] max-w-md"
+    >
       <div className={`p-1 rounded ${styles[toast.type]}`}>
         <Icon className="h-5 w-5" />
       </div>
-      <p className="flex-1 text-sm">{toast.message}</p>
+      <p className="flex-1 min-w-0 break-words text-sm">{toast.message}</p>
       <button
         onClick={() => onDismiss(toast.id)}
-        className="text-gray-400 hover:text-white transition-colors"
+        aria-label="Close"
+        className="p-2 -m-2 text-gray-400 hover:text-white transition-colors"
       >
         <X className="h-4 w-4" />
       </button>
@@ -79,7 +83,8 @@ export function ToastContainer() {
   if (toasts.length === 0) return null;
   
   return (
-    <div className="fixed bottom-4 right-4 z-50 space-y-2">
+    // Above every boost window: the one of Now Playing is at z-[110]
+    <div className="fixed bottom-4 right-4 z-[120] max-w-[calc(100vw-2rem)] space-y-2">
       {toasts.map(toast => (
         <ToastItem key={toast.id} toast={toast} onDismiss={dismissToast} />
       ))}

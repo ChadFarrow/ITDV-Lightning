@@ -9,6 +9,8 @@ import { useLightning } from '@/contexts/LightningContext';
 import { currentConnectorConfig, loadBitcoinConnect } from '@/lib/bitcoin-connect-loader';
 import { walletSecrets } from '@/lib/wallet-secret-store';
 import { postToBoostBox } from '@/lib/boostbox-service';
+import { boostProblemText, type BoostProblem } from '@/lib/boost-problems';
+import { toast } from '@/components/Toast';
 import {
   appNameOf,
   buildBoostRecords,
@@ -198,7 +200,9 @@ export function BitcoinConnectPayment({
 }: {
   amount?: number;
   description?: string;
-  onSuccess?: (response: any) => void;
+  /** `problem`: some rows have no confirmed payment. This component already shows the text. */
+  onSuccess?: (response: any, problem?: string) => void;
+  /** This component already shows the error. */
   onError?: (error: string) => void;
   className?: string;
   recipient?: string;
@@ -405,6 +409,17 @@ export function BitcoinConnectPayment({
       // Calculate total split value for proportional payments
       const totalSplit = paymentsToMake.reduce((sum, r) => sum + r.split, 0);
       const results: any[] = [];
+      const problems: BoostProblem[] = [];
+      const problemOf = (row: { name?: string; address: string }, error: unknown): BoostProblem => ({
+        name: row.name || row.address,
+        reason: error instanceof Error ? error.message : String(error),
+      });
+      // The payments are done: tell the listener about each row with no confirmed payment
+      const reportSuccess = () => {
+        const problem = problems.length > 0 ? boostProblemText(results.length, problems) : undefined;
+        if (problem) toast.warning(problem, 0); // 0: it stays until the listener closes it
+        onSuccess?.(results, problem);
+      };
       
       // Check Bitcoin Connect's preferred connection method. The config is Bitcoin Connect's live
       // copy, or the saved one while it still restores: it is no longer in plain localStorage
@@ -581,20 +596,17 @@ export function BitcoinConnectPayment({
             }
             
             if (response.error) {
-              console.error(`❌ NWC payment to ${recipientData.name || recipientData.address} failed:`, response.error);
-              throw new Error(`Payment to ${recipientData.name || recipientData.address} failed: ${response.error}`);
+              throw new Error(response.error);
             } else {
               console.log(`✅ NWC payment to ${recipientData.name || recipientData.address} successful:`, response);
               return { recipient: recipientData.name || recipientData.address, amount: recipientAmount, response };
             }
           } catch (paymentError) {
-            console.error(`❌ NWC payment to ${recipientData.name || recipientData.address} threw error:`, paymentError);
-            throw new Error(`Payment to ${recipientData.name || recipientData.address} error: ${paymentError instanceof Error ? paymentError.message : String(paymentError)}`);
+            console.error(`❌ NWC payment to ${recipientData.name || recipientData.address} failed:`, paymentError);
+            throw paymentError;
           }
         });
         
-        const errors: string[] = [];
-
         // Process all payments in parallel for maximum speed
         console.log('⚡ Processing direct payments in parallel');
 
@@ -604,20 +616,15 @@ export function BitcoinConnectPayment({
           if (result.status === 'fulfilled' && result.value) {
             results.push(result.value);
           } else if (result.status === 'rejected') {
-            const errorMsg = result.reason.message || String(result.reason);
-            errors.push(errorMsg);
+            problems.push(problemOf(paymentsToMake[index], result.reason));
           }
         });
-
-        if (errors.length > 0) {
-          console.error('❌ Direct payments had errors:', errors);
-        }
 
         // Report NWC results
         if (results.length > 0) {
           console.log(`✅ Bitcoin Connect NWC payments - ${results.length}/${paymentsToMake.length} successful:`, results);
-          if (errors.length > 0) {
-            console.warn(`⚠️ Some NWC payments failed:`, errors);
+          if (problems.length > 0) {
+            console.warn(`⚠️ Some NWC payments failed:`, problems);
           }
 
           // Create Nostr boost note if boosts are enabled and we have successful payments
@@ -629,10 +636,10 @@ export function BitcoinConnectPayment({
             }
           }
 
-          onSuccess?.(results);
-        } else if (errors.length > 0) {
-          console.error('❌ All NWC payments failed:', errors);
-          throw new Error(`All NWC payments failed: ${errors.join(', ')}`);
+          reportSuccess();
+        } else if (problems.length > 0) {
+          console.error('❌ All NWC payments failed:', problems);
+          throw new Error(boostProblemText(0, problems));
         }
         
       } else if (weblnAvailable && webln.keysend) {
@@ -729,28 +736,27 @@ export function BitcoinConnectPayment({
               throw new Error(`Unknown recipient type for ${recipientData.address}`);
             }
           } catch (paymentError) {
-            console.error(`❌ Payment to ${recipientData.name || recipientData.address} threw error:`, paymentError);
-            throw new Error(`Payment to ${recipientData.name || recipientData.address} error: ${paymentError instanceof Error ? paymentError.message : String(paymentError)}`);
+            console.error(`❌ Payment to ${recipientData.name || recipientData.address} failed:`, paymentError);
+            throw paymentError;
           }
         });
         
         // Wait for all payments to complete (in parallel)
         const paymentResults = await Promise.allSettled(paymentPromises);
-        const errors: string[] = [];
         
         paymentResults.forEach((result, index) => {
           if (result.status === 'fulfilled' && result.value) {
             results.push(result.value);
           } else if (result.status === 'rejected') {
-            errors.push(result.reason.message || String(result.reason));
+            problems.push(problemOf(paymentsToMake[index], result.reason));
           }
         });
         
         // Report results
         if (results.length > 0) {
           console.log(`✅ Bitcoin Connect WebLN payments - ${results.length}/${paymentsToMake.length} successful:`, results);
-          if (errors.length > 0) {
-            console.warn(`⚠️ Some payments failed:`, errors);
+          if (problems.length > 0) {
+            console.warn(`⚠️ Some payments failed:`, problems);
           }
           
           // Create Nostr boost note if boosts are enabled and we have successful payments
@@ -762,10 +768,10 @@ export function BitcoinConnectPayment({
             }
           }
           
-          onSuccess?.(results);
-        } else if (errors.length > 0) {
-          console.error('❌ All payments failed:', errors);
-          throw new Error(`All payments failed: ${errors.join(', ')}`);
+          reportSuccess();
+        } else if (problems.length > 0) {
+          console.error('❌ All payments failed:', problems);
+          throw new Error(boostProblemText(0, problems));
         }
       } else {
         // Fallback: Use NWC service for real payments
@@ -776,8 +782,6 @@ export function BitcoinConnectPayment({
         const nwcService = getNWCService();
         
         if (nwcService.isConnected()) {
-          const errors: string[] = [];
-          
           for (const recipientData of paymentsToMake) {
             // Calculate proportional amount based on split
             const recipientAmount = Math.floor((amount * recipientData.split) / totalSplit);
@@ -815,14 +819,14 @@ export function BitcoinConnectPayment({
                 
                 if (response.error) {
                   console.error(`❌ Payment to ${recipientData.name || recipientData.address} failed:`, response.error);
-                  errors.push(`Payment to ${recipientData.name || recipientData.address} failed: ${response.error}`);
+                  problems.push(problemOf(recipientData, response.error));
                 } else {
                   console.log(`✅ Payment to ${recipientData.name || recipientData.address} successful:`, response);
                   results.push({ recipient: recipientData.name || recipientData.address, amount: recipientAmount, response });
                 }
               } catch (paymentError) {
                 console.error(`❌ Payment to ${recipientData.name || recipientData.address} threw error:`, paymentError);
-                errors.push(`Payment to ${recipientData.name || recipientData.address} error: ${paymentError instanceof Error ? paymentError.message : String(paymentError)}`);
+                problems.push(problemOf(recipientData, paymentError));
               }
             } else {
               console.log(`⏭️ Skipping ${recipientData.name || recipientData.address} - calculated amount is 0 sats`);
@@ -832,8 +836,8 @@ export function BitcoinConnectPayment({
           // Report results
           if (results.length > 0) {
             console.log(`✅ Bitcoin Connect NWC payments - ${results.length}/${paymentsToMake.length} successful:`, results);
-            if (errors.length > 0) {
-              console.warn(`⚠️ Some payments failed:`, errors);
+            if (problems.length > 0) {
+              console.warn(`⚠️ Some payments failed:`, problems);
             }
             
             // Create Nostr boost note if boosts are enabled and we have successful payments
@@ -845,10 +849,10 @@ export function BitcoinConnectPayment({
               }
             }
             
-            onSuccess?.(results);
-          } else if (errors.length > 0) {
-            console.error('❌ All payments failed:', errors);
-            throw new Error(`All payments failed: ${errors.join(', ')}`);
+            reportSuccess();
+          } else if (problems.length > 0) {
+            console.error('❌ All payments failed:', problems);
+            throw new Error(boostProblemText(0, problems));
           }
         } else {
           throw new Error('No wallet connection available');
@@ -857,7 +861,9 @@ export function BitcoinConnectPayment({
       
     } catch (error) {
       console.error('Payment failed:', error);
-      onError?.(error instanceof Error ? error.message : 'Payment failed');
+      const message = error instanceof Error ? error.message : 'Payment failed';
+      toast.error(message, 0); // 0: it stays until the listener closes it
+      onError?.(message);
     } finally {
       // Reset processing flag and loading state
       console.log('🔓 Payment processing completed - guard is released');
