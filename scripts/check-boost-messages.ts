@@ -4,8 +4,8 @@
 //
 // It covers the keysend records (lib/boostagram.ts, the auto boost in
 // utils/payment-utils.ts), the LNURL comment, invoice amount and time limit
-// (lib/lnurl-service.ts, lib/lnurl-invoice.ts), the Nostr note text
-// (lib/boost-to-nostr-service.ts), /api/nostr/publish end to end, and the BoostBox store:
+// (lib/lnurl-service.ts, lib/lnurl-invoice.ts), an NWC payment with no answer
+// (lib/nwc-service.ts), the Nostr note text (lib/boost-to-nostr-service.ts), /api/nostr/publish end to end, and the BoostBox store:
 // lib/boostbox-service.ts, the /api/boostbox route and lib/boostbox-guard.ts. Nothing
 // leaves this process: the route's relay sockets, the LNURL payees, the auto boost's
 // wallet and tardbox are fakes.
@@ -280,6 +280,73 @@ async function checkLnurlInvoice() {
     console.error = realError;
     LNURLService.timeoutMs = realLimit;
     globalThis.fetch = realFetch;
+  }
+}
+
+// --- NWC: a payment that the wallet does not answer (lib/nwc-service.ts) ---------------
+// No answer does not mean "not paid". The app asks the wallet with lookup_invoice before it
+// says that a row failed, or the listener taps again and pays twice.
+async function checkNwcUnanswered() {
+  const { createHash } = await import('node:crypto');
+  const { NWCService } = await import('../lib/nwc-service');
+  type Reply = { result?: unknown; error?: { code: string; message: string } };
+  const NONE = null; // the wallet does not answer
+  const settled: Reply = { result: { type: 'outgoing', state: 'settled', settled_at: 1, preimage: 'aa' } };
+  // Alby Hub knows a keysend's preimage from the start, so a preimage alone proves nothing.
+  const pending: Reply = { result: { type: 'outgoing', state: 'pending', preimage: 'aa' } };
+  const failed: Reply = { result: { type: 'outgoing', state: 'failed' } };
+  const notFound: Reply = { error: { code: 'NOT_FOUND', message: 'not found' } };
+  type Want = 'paid' | 'failed' | 'unknown';
+  const cases: Array<[string, Reply | null, Array<Reply | null>, Want, number]> = [
+    ['answer: paid', { result: { preimage: 'aa' } }, [], 'paid', 0],
+    ['answer: an error', { error: { code: 'INSUFFICIENT_BALANCE', message: 'no sats' } }, [], 'failed', 0],
+    ['no answer, then settled', NONE, [settled], 'paid', 1],
+    ['no answer, settled with no state (it is optional)', NONE, [{ result: { settled_at: 1 } }], 'paid', 1],
+    ['no answer, still on its way, then settled', NONE, [pending, pending, settled], 'paid', 3],
+    ['no answer, still on its way, then failed', NONE, [pending, failed], 'failed', 2],
+    ['no answer, on its way for too long', NONE, Array(20).fill(pending), 'unknown', 5],
+    ['no answer, then failed', NONE, [failed], 'failed', 1],
+    ['no answer, not found', NONE, [notFound], 'unknown', 1],
+    ['no answer, no state', NONE, [{ result: {} }], 'unknown', 1],
+    ['no answer, then silent', NONE, [NONE], 'unknown', 1],
+  ];
+  const realPause = NWCService.lookupPauseMs;
+  const realError = console.error; // the failed rows log their reason; it is expected here
+  NWCService.lookupPauseMs = 0;
+  console.error = () => {};
+  try {
+    const invoice = invoiceFor(50_000);
+    const preimages: string[] = [];
+    for (const [name, answer, lookups, want, asked] of cases) {
+      for (const method of ['pay_invoice', 'pay_keysend'] as const) {
+        const nwc = new NWCService();
+        const sent: Array<{ method: string; params: Record<string, string> }> = [];
+        const queue = lookups.slice();
+        (nwc as any).sendNWCRequest = async (called: string, params: Record<string, string>, timeoutMs?: number) => {
+          sent.push({ method: called, params });
+          check((called === 'lookup_invoice') === (timeoutMs !== undefined), `${called}: only a lookup has the short limit`);
+          const reply = called === 'lookup_invoice' ? queue.shift() : answer;
+          if (!reply) throw new Error('No response from wallet');
+          return reply;
+        };
+        const result = method === 'pay_invoice' ? await nwc.payInvoice(invoice) : await nwc.payKeysend('02' + 'a'.repeat(64), 50, []);
+        const got: Want = result.unknown ? 'unknown' : result.error ? 'failed' : 'paid';
+        equal(got, want, `${method}, ${name}`);
+        check((want === 'paid') === !result.error, `${method}, ${name}: only a paid row has no error`);
+        if (want === 'unknown') check(/may be paid/.test(result.error!), `${method}, ${name}: the message does not say "failed"`);
+        equal(sent.filter((r) => r.method === method).length, 1, `${method}, ${name}: the app asks for the payment once`);
+        const looked = sent.filter((r) => r.method === 'lookup_invoice');
+        equal(looked.length, asked, `${method}, ${name}: lookups`);
+        const key = method === 'pay_invoice' ? { invoice } : { payment_hash: createHash('sha256').update(Buffer.from(String(sent[0].params.preimage), 'hex')).digest('hex') };
+        for (const r of looked) equal(JSON.stringify(r.params), JSON.stringify(key), `${method}, ${name}: the lookup names this payment`);
+        if (method === 'pay_keysend') preimages.push(sent[0].params.preimage);
+      }
+    }
+    check(preimages.every((p) => /^[0-9a-f]{64}$/.test(p)), 'each keysend has a 32-byte hex preimage');
+    equal(new Set(preimages).size, cases.length, 'each keysend has its own preimage');
+  } finally {
+    console.error = realError;
+    NWCService.lookupPauseMs = realPause;
   }
 }
 
@@ -624,6 +691,7 @@ async function checkBoostBox() {
 (async () => {
   await checkLnurlComment();
   await checkLnurlInvoice();
+  await checkNwcUnanswered();
   await checkAutoBoost();
   await checkPublishRoute();
   await checkBoostBox();
