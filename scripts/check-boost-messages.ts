@@ -3,12 +3,14 @@
 //   npx tsx scripts/check-boost-messages.ts
 //
 // It covers the keysend records (lib/boostagram.ts, the auto boost in
-// utils/payment-utils.ts), the LNURL comment (lib/lnurl-service.ts), the Nostr note text
-// (lib/boost-to-nostr-service.ts),
-// /api/nostr/publish end to end, and the BoostBox store: lib/boostbox-service.ts, the
-// /api/boostbox route and lib/boostbox-guard.ts. Nothing leaves this process: the
-// route's relay sockets, the LNURL payees, the auto boost's wallet and tardbox are fakes.
+// utils/payment-utils.ts), the LNURL comment, invoice amount and time limit
+// (lib/lnurl-service.ts, lib/lnurl-invoice.ts), the Nostr note text
+// (lib/boost-to-nostr-service.ts), /api/nostr/publish end to end, and the BoostBox store:
+// lib/boostbox-service.ts, the /api/boostbox route and lib/boostbox-guard.ts. Nothing
+// leaves this process: the route's relay sockets, the LNURL payees, the auto boost's
+// wallet and tardbox are fakes.
 
+import { bech32 } from 'bech32';
 import { generateSecretKey, getPublicKey, nip19, verifyEvent, type Event } from 'nostr-tools';
 import {
   buildBoostagram,
@@ -26,7 +28,7 @@ import { boostSentence, parseBoostNote } from '../lib/boost-note';
 
 let checks = 0;
 function fail(message: string): never {
-  console.error(`❌ ${message}`);
+  process.stderr.write(`❌ ${message}\n`); // not console.error: a check can mute that one
   process.exit(1);
 }
 function check(condition: unknown, message: string) {
@@ -115,6 +117,11 @@ const trackBoost: BoostMetadata = {
   equal(buildLnurlComment('Boost for X by Y'), 'Boost for X by Y', 'comment without metadata');
 }
 
+// A BOLT11 invoice with this prefix and a real checksum. The data part is filler: the app
+// reads only the prefix, and the (fake) wallet reads nothing.
+const bolt11 = (prefix: string, seed = 7) => bech32.encode(prefix, Array.from({ length: 300 }, (_, i) => (i * seed) % 32), 2000);
+const invoiceFor = (msats: number, seed?: number) => bolt11(`lnbc${msats * 10}p`, seed);
+
 // --- LNURL comment against commentAllowed (LUD-12, lib/lnurl-service.ts) -------------
 // wavlake@wavlake.com, the 10% row of the Wavlake feeds, sends no commentAllowed. Each
 // fake payee here refuses a comment it does not take, as a strict server may.
@@ -155,7 +162,7 @@ async function checkLnurlComment() {
     if (comment !== null && comment.length > (Number(payees[name]) || 0)) {
       return json({ status: 'ERROR', reason: 'LNURL-pay destination does not support comments' });
     }
-    return json({ pr: `invoice-${name}-${url.searchParams.get('amount')}` });
+    return json({ pr: invoiceFor(Number(url.searchParams.get('amount')), name.length) });
   }) as typeof fetch;
 
   const want: Record<string, string | null> = { artist: text, wavlake: null, zero: null, short: 'Boost for "Sing For' };
@@ -174,12 +181,104 @@ async function checkLnurlComment() {
       equal(asked.length, names.length, `${path}: one invoice request per row`);
       names.forEach((name, i) => {
         const url = asked.filter((u) => u.pathname === `/cb/${name}`)[0];
-        equal(invoices[i], `invoice-${name}-${(i + 1) * 10_000}`, `${path} ${name}: an invoice for the full amount`);
+        equal(invoices[i], invoiceFor((i + 1) * 10_000, name.length), `${path} ${name}: an invoice for the full amount`);
         equal(url.searchParams.get('comment'), want[name], `${path} ${name}: the comment it takes`);
         equal(url.searchParams.get('nostr'), path === 'zap' ? JSON.stringify(zapRequest) : null, `${path} ${name}: the zap request does not change`);
       });
     }
   } finally {
+    globalThis.fetch = realFetch;
+  }
+}
+
+// --- LNURL invoice amount and time limit (lib/lnurl-invoice.ts, lib/lnurl-service.ts) ----
+// LUD-06: the app must check that the invoice is for the amount it asked for. A payee that
+// sends another invoice, or never answers, loses its own row only.
+async function checkLnurlInvoice() {
+  const { LNURLService } = await import('../lib/lnurl-service');
+  const { invoiceMsats } = await import('../lib/lnurl-invoice');
+  const { NWCService } = await import('../lib/nwc-service');
+
+  // A real 20u invoice, from light-bolt11-decoder's own tests.
+  const real = 'lnbc20u1p3y0x3hpp5743k2g0fsqqxj7n8qzuhns5gmkk4djeejk3wkp64ppevgekvc0jsdqcve5kzar2v9nr5gpqd4hkuetesp5ez2g297jduwc20t6lmqlsg3man0vf2jfd8ar9fh8fhn2g8yttfkqxqy9gcqcqzys9qrsgqrzjqtx3k77yrrav9hye7zar2rtqlfkytl094dsp0ms5majzth6gt7ca6uhdkxl983uywgqqqqlgqqqvx5qqjqrzjqd98kxkpyw0l9tyy8r8q57k7zpy9zjmh6sez752wj6gcumqnj3yxzhdsmg6qq56utgqqqqqqqqqqqeqqjq7jd56882gtxhrjm03c93aacyfy306m4fq0tskf83c0nmet8zc2lxyyg3saz8x6vwcp26xnrlagf9semau3qm2glysp7sv95693fphvsp54l567';
+  equal(invoiceMsats(real), 2_000_000, 'a real 20u invoice');
+  equal(invoiceMsats(real.toUpperCase()), 2_000_000, 'upper case, as in a QR code');
+  const amounts: Array<[string, number]> = [['lnbc1', 1e11], ['lnbc20m', 2e9], ['lnbc2500u', 250_000_000], ['lnbc10n', 1000], ['lnbc10p', 1]];
+  for (const [prefix, msats] of amounts) equal(invoiceMsats(bolt11(prefix)), msats, `${prefix} in msats`);
+  check(/^lnbc1/.test(bolt11('lnbc')), 'in an invoice with no amount, the 1 is the separator');
+  equal(invoiceMsats(bolt11('lnbc')), null, 'no amount is not "1"');
+  const unreadable: unknown[] = [
+    undefined, null, 42, {}, '', 'hello', real.slice(0, -1) + '8', real.slice(0, 60), bolt11('lnbc25p'), bolt11('lnbc020u'),
+    bolt11('lnbc20x'), bolt11('lntb20u'), bolt11('lnbcrt20u'), bolt11('lnurl'), bolt11(`lnbc${'9'.repeat(20)}`),
+  ];
+  for (const bad of unreadable) equal(invoiceMsats(bad), null, `unreadable: ${String(bad).slice(0, 24)}`);
+
+  const SILENT = 'silent'; // answers never: the request ends only when the app aborts it
+  const rows: Record<string, { pr?: unknown; error?: RegExp }> = {
+    right: { pr: invoiceFor(50_000) },
+    higher: { pr: invoiceFor(50_001), error: /different amount/ },
+    double: { pr: invoiceFor(100_000), error: /different amount/ },
+    lower: { pr: invoiceFor(49_999), error: /different amount/ },
+    noamount: { pr: bolt11('lnbc'), error: /no amount or cannot be read/ },
+    unreadable: { pr: 'lnbc500n1notaninvoice', error: /no amount or cannot be read/ },
+    notext: { pr: { a: 1 }, error: /no amount or cannot be read/ },
+    noinvoice: { pr: SILENT, error: /did not answer in time/ },
+    nodata: { error: /did not answer in time/ },
+    slowbody: { pr: invoiceFor(50_000), error: /did not answer in time/ },
+    right2: { pr: invoiceFor(50_000, 5) },
+  };
+  const realFetch = globalThis.fetch;
+  const realLimit = LNURLService.timeoutMs;
+  check(realLimit >= 10_000 && realLimit <= 30_000, 'the real time limit gives a slow payee a fair time');
+  const never = (signal?: AbortSignal | null) => new Promise<never>((_, reject) => {
+    signal?.addEventListener('abort', () => reject(signal.reason));
+  });
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(String(input));
+    const name = url.pathname.split('/').pop() as string;
+    if (url.pathname.startsWith('/.well-known/lnurlp/')) {
+      if (name === 'nodata') return never(init?.signal);
+      return new Response(JSON.stringify({ tag: 'payRequest', callback: `https://pay2.example/cb/${name}`, minSendable: 1000, maxSendable: 1e9, metadata: '[]', allowsNostr: true }));
+    }
+    if (name === 'slowbody') return { ok: true, json: () => never(init?.signal) } as unknown as Response;
+    return rows[name].pr === SILENT ? never(init?.signal) : new Response(JSON.stringify({ pr: rows[name].pr }));
+  }) as typeof fetch;
+  LNURLService.timeoutMs = 100;
+
+  const names = Object.keys(rows);
+  const realError = console.error; // each refused row logs its reason; it is expected here
+  console.error = () => {};
+  try {
+    const paid: string[] = [];
+    const nwc = new NWCService();
+    nwc.payInvoice = async (invoice: string) => { paid.push(invoice); return { preimage: '00' }; };
+    const routes: Record<string, (address: string) => Promise<unknown>> = {
+      payment: (a) => LNURLService.getPaymentInvoice(a, 50_000, 'hi'),
+      zap: (a) => LNURLService.getZapInvoice(a, 50_000, { kind: 9734 }, 'hi'),
+      nwc: async (a) => {
+        const result = await nwc.payLightningAddress(a, 50, 'hi');
+        if (result.error) throw new Error(result.error);
+        return rows[a.split('@')[0]].pr;
+      },
+    };
+    for (const route of Object.keys(routes)) {
+      const results = await Promise.race([
+        Promise.allSettled(names.map((name) => routes[route](`${name}@pay2.example`))),
+        new Promise<never>((_, reject) => setTimeout(() => reject(new Error(`${route}: a row hangs`)), 5000)),
+      ]);
+      results.forEach((result, i) => {
+        const { pr, error } = rows[names[i]];
+        if (!error) {
+          equal(result.status === 'fulfilled' && result.value, pr, `${route} ${names[i]}: the invoice goes to the wallet`);
+        } else {
+          check(result.status === 'rejected' && error.test(result.reason.message), `${route} ${names[i]}: refused with a plain message (${result.status === 'rejected' ? result.reason.message : 'not refused'})`);
+        }
+      });
+    }
+    equal(paid.sort().join(), [rows.right.pr, rows.right2.pr].sort().join(), 'NWC pays the two right invoices, once each, and no other');
+  } finally {
+    console.error = realError;
+    LNURLService.timeoutMs = realLimit;
     globalThis.fetch = realFetch;
   }
 }
@@ -524,6 +623,7 @@ async function checkBoostBox() {
 
 (async () => {
   await checkLnurlComment();
+  await checkLnurlInvoice();
   await checkAutoBoost();
   await checkPublishRoute();
   await checkBoostBox();
