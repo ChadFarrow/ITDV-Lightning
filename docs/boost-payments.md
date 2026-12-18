@@ -22,6 +22,12 @@ and the reason; read it before you add, rename or drop a field. In short:
   for the payment and the zap request. Missing, 0 or not a positive number means **no comment at all**, not
   "no limit": the code once sent the whole text there, and wavlake@wavlake.com (the 10% row of the Wavlake
   feeds) sends no `commentAllowed`, so a strict service can refuse that row. A cut never goes through a link.
+- **The listener hears about each row with no confirmed payment.** `BitcoinConnectPayment` collects them in all
+  three payment routes and shows `boostProblemText` (`lib/boost-problems.ts`) in a toast that stays until the
+  listener closes it, also when other rows were paid. The component shows it, not the page: until 2026-12-18 the
+  album page and Now Playing only wrote to the console, which production removes. So a page's `onError` must not
+  show the error again, and its `onSuccess` gets `problem` so that it does not say "sent successfully" beside it.
+  The text never says "not paid" by itself: a wallet that did not answer may have paid, and only the reason knows.
 - Every LNURL invoice comes from `fetchInvoice` in `lib/lnurl-service.ts`, for WebLN, NWC and the zap. It
   refuses an invoice that is not for exactly the amount asked for, has no amount or cannot be read
   (`invoiceMsats` in `lib/lnurl-invoice.ts`; LUD-06): a payee's server could ask for more, and a wallet with a
