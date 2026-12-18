@@ -171,7 +171,7 @@ export default function HomePage() {
   }, []);
   
   // Handle boost success
-  const handleBoostSuccess = (response: any) => {
+  const handleBoostSuccess = (response: any, problem?: string) => {
     setShowBoostModal(false);
     setBoostMessage(''); // Clear the message input after successful boost
     
@@ -198,15 +198,11 @@ export default function HomePage() {
       // Canvas-based confetti may be blocked by privacy browsers (e.g., DuckDuckGo)
     }
 
-    toast.success('⚡ Boost sent successfully!');
-  };
-  
-  const handleBoostError = (error: string) => {
-    toast.error('Failed to send boost');
+    if (!problem) toast.success('⚡ Boost sent successfully!');
   };
   
   // Handle video boost success
-  const handleVideoBoostSuccess = (response: any) => {
+  const handleVideoBoostSuccess = (response: any, problem?: string) => {
     setShowVideoBoostModal(false);
     setVideoBoostMessage('');
     
@@ -251,11 +247,7 @@ export default function HomePage() {
       // Canvas-based confetti may be blocked by privacy browsers (e.g., DuckDuckGo)
     }
 
-    toast.success('⚡ Boost sent successfully!');
-  };
-  
-  const handleVideoBoostError = (error: string) => {
-    toast.error('Failed to send boost');
+    if (!problem) toast.success('⚡ Boost sent successfully!');
   };
   
   // Static background state
@@ -1963,7 +1955,6 @@ export default function HomePage() {
                 amount={boostAmount}
                 description={`Boost for ${selectedAlbum.title} by ${selectedAlbum.artist}`}
                 onSuccess={handleBoostSuccess}
-                onError={handleBoostError}
                 className="w-full !mt-6"
                 recipients={(() => {
                   // Special case: Autumn Rust uses specific recipients for all boosts
@@ -2428,7 +2419,6 @@ export default function HomePage() {
                   return artist ? ` by ${artist}` : '';
                 })()}`}
                 onSuccess={handleVideoBoostSuccess}
-                onError={handleVideoBoostError}
                 className="w-full !mt-6"
                 recipients={(() => {
                   const video = currentVideo || selectedVideoTrack;
