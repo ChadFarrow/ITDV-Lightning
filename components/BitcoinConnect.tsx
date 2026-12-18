@@ -9,7 +9,7 @@ import { useLightning } from '@/contexts/LightningContext';
 import { currentConnectorConfig, loadBitcoinConnect } from '@/lib/bitcoin-connect-loader';
 import { walletSecrets } from '@/lib/wallet-secret-store';
 import { postToBoostBox } from '@/lib/boostbox-service';
-import { boostProblemText, type BoostProblem } from '@/lib/boost-problems';
+import { boostProblemOf, boostProblemText, type BoostProblem } from '@/lib/boost-problems';
 import { toast } from '@/components/Toast';
 import {
   appNameOf,
@@ -410,10 +410,6 @@ export function BitcoinConnectPayment({
       const totalSplit = paymentsToMake.reduce((sum, r) => sum + r.split, 0);
       const results: any[] = [];
       const problems: BoostProblem[] = [];
-      const problemOf = (row: { name?: string; address: string }, error: unknown): BoostProblem => ({
-        name: row.name || row.address,
-        reason: error instanceof Error ? error.message : String(error),
-      });
       // The payments are done: tell the listener about each row with no confirmed payment
       const reportSuccess = () => {
         const problem = problems.length > 0 ? boostProblemText(results.length, problems) : undefined;
@@ -616,7 +612,7 @@ export function BitcoinConnectPayment({
           if (result.status === 'fulfilled' && result.value) {
             results.push(result.value);
           } else if (result.status === 'rejected') {
-            problems.push(problemOf(paymentsToMake[index], result.reason));
+            problems.push(boostProblemOf(paymentsToMake[index], result.reason));
           }
         });
 
@@ -748,7 +744,7 @@ export function BitcoinConnectPayment({
           if (result.status === 'fulfilled' && result.value) {
             results.push(result.value);
           } else if (result.status === 'rejected') {
-            problems.push(problemOf(paymentsToMake[index], result.reason));
+            problems.push(boostProblemOf(paymentsToMake[index], result.reason));
           }
         });
         
@@ -819,14 +815,14 @@ export function BitcoinConnectPayment({
                 
                 if (response.error) {
                   console.error(`❌ Payment to ${recipientData.name || recipientData.address} failed:`, response.error);
-                  problems.push(problemOf(recipientData, response.error));
+                  problems.push(boostProblemOf(recipientData, response.error));
                 } else {
                   console.log(`✅ Payment to ${recipientData.name || recipientData.address} successful:`, response);
                   results.push({ recipient: recipientData.name || recipientData.address, amount: recipientAmount, response });
                 }
               } catch (paymentError) {
                 console.error(`❌ Payment to ${recipientData.name || recipientData.address} threw error:`, paymentError);
-                problems.push(problemOf(recipientData, paymentError));
+                problems.push(boostProblemOf(recipientData, paymentError));
               }
             } else {
               console.log(`⏭️ Skipping ${recipientData.name || recipientData.address} - calculated amount is 0 sats`);

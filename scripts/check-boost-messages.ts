@@ -27,7 +27,7 @@ import {
 } from '../lib/boostagram';
 import { BoostToNostrService, noteTitle, type TrackMetadata } from '../lib/boost-to-nostr-service';
 import { boostSentence, parseBoostNote } from '../lib/boost-note';
-import { boostProblemText } from '../lib/boost-problems';
+import { boostProblemOf, boostProblemText } from '../lib/boost-problems';
 
 let checks = 0;
 function fail(message: string): never {
@@ -85,6 +85,24 @@ const trackBoost: BoostMetadata = {
     check(!/not paid|failed/i.test(text), 'a row that may be paid is never called failed or not paid');
   }
   check(boostProblemText(0, [{ name: 'A', reason: 'constructor' }]).endsWith('A: constructor.'), 'a reason that is an Object key');
+
+  const row = { name: 'Wavlake', address: 'wavlake@wavlake.com' };
+  for (const [error, reason] of [
+    [new Error('no route'), 'no route'],
+    ['no route', 'no route'],
+    [{ message: 'no route' }, 'no route'], // a wallet can reject with a plain object
+    [{ code: 1 }, ''],
+    [undefined, ''],
+    [null, ''],
+  ] as Array<[unknown, string]>) {
+    equal(boostProblemOf(row, error).reason, reason, `the reason of ${JSON.stringify(error)}`);
+  }
+  equal(boostProblemOf(row, 'x').name, 'Wavlake', 'the row has the name of the recipient');
+  equal(boostProblemOf({ address: row.address }, 'x').name, row.address, 'a recipient with no name has its address');
+  equal(boostProblemOf(row, maybePaid).reason, maybePaid, 'the reason of a row that may be paid is not cut');
+  // Both come from a feed, a payee or a wallet, and the toast stays on the page.
+  const long = boostProblemOf({ name: 'n'.repeat(5000), address: 'a' }, 'r'.repeat(5000));
+  equal(`${long.name.length} ${long.reason.length}`, '60 200', 'a long name and a long reason are cut');
 }
 
 // --- TLV 7629169 -----------------------------------------------------------------
