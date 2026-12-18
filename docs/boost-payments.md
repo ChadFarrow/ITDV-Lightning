@@ -34,8 +34,13 @@ and the reason; read it before you add, rename or drop a field. In short:
   budget pays with no prompt. Never hand a wallet an LNURL invoice from another place.
 - Each LNURL request has a time limit (`LNURLService.timeoutMs`, 15 s, body included). That is safe because
   a row with no invoice was not paid. **The wait for the wallet is another case:** a wallet that does not
-  answer may still have paid, so a retry could pay twice. WebLN has no limit there, on purpose. NWC does: after
-  20 s (15 s for Cashu) `lib/nwc-service.ts` reports the row as failed, although it may be paid.
+  answer may still have paid, so a retry could pay twice. WebLN has no limit there, on purpose. NWC has one:
+  20 s (15 s for Cashu).
+- **After an NWC payment with no answer, `afterPaymentError` in `lib/nwc-service.ts` asks the wallet** with
+  `lookup_invoice`, and asks again every 5 s while the payment is `pending` (5 times at most). Settled: the row
+  is paid. Failed: the row failed. Anything else: the answer has `unknown: true`, and the message says that it
+  may be paid. Never call such a row "not paid", and never send its payment again. A keysend has no invoice, so
+  the app sends its own random `preimage` and looks up its hash. A preimage in a lookup does not prove a payment.
 
 `npx tsx scripts/check-boost-messages.ts` asserts the records, the LNURL comment, the note text and the
 publish route (with fake relays and a throwaway key). Run it after you touch any of these files.

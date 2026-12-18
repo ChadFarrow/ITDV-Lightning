@@ -26,7 +26,17 @@ export interface PaymentRequest {
 export interface PaymentResponse {
   preimage?: string;
   error?: string;
+  /** With `error`: the wallet never said if it paid, so the sats may be gone. */
+  unknown?: boolean;
 }
+
+/** What sendNWCRequest throws when the wallet gives no answer in time. */
+const NO_RESPONSE = 'No response from wallet';
+
+const toHex = (bytes: Uint8Array) => Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+
+/** NIP-47 wants one of the two. */
+type LookupKey = { invoice: string } | { payment_hash: string };
 
 export interface BalanceResponse {
   balance?: number;
@@ -41,6 +51,12 @@ export class NWCService {
   private lastConnectionAttempt: number = 0;
   private isCashuWallet: boolean = false;
   private connectionCache: Map<string, { connection: NWCConnection, timestamp: number }> = new Map();
+
+  /** The pause between two lookups of a payment that is still on its way. Tests set it to 0. */
+  static lookupPauseMs = 5000;
+  private static readonly MAX_LOOKUPS = 5;
+  /** A lookup only reads, so a wallet that is there answers fast. A payment gets 20 s. */
+  private static readonly LOOKUP_TIMEOUT_MS = 8000;
 
   constructor() {
     this.pool = new SimplePool();
@@ -220,7 +236,7 @@ export class NWCService {
   /**
    * Send NWC request
    */
-  private async sendNWCRequest(method: string, params: any = {}): Promise<any> {
+  private async sendNWCRequest(method: string, params: any = {}, timeoutMs?: number): Promise<any> {
     if (!this.connection) {
       throw new Error('Not connected to wallet');
     }
@@ -248,10 +264,10 @@ export class NWCService {
     const event = finalizeEvent(eventTemplate, this.connection.secret);
 
     // Send event and wait for response
-    const response = await this.waitForResponse(event);
+    const response = await this.waitForResponse(event, timeoutMs);
     
     if (!response) {
-      throw new Error('No response from wallet');
+      throw new Error(NO_RESPONSE);
     }
 
     // Decrypt response
@@ -267,7 +283,7 @@ export class NWCService {
   /**
    * Wait for NWC response
    */
-  private async waitForResponse(requestEvent: Event): Promise<Event | null> {
+  private async waitForResponse(requestEvent: Event, timeoutMs?: number): Promise<Event | null> {
     if (!this.connection) return null;
 
     return new Promise((resolve) => {
@@ -325,7 +341,7 @@ export class NWCService {
       });
 
       // Aggressive timeout optimization for bridge operations
-      const timeout = this.isCashuWallet ? 15000 : 20000; // Further reduced for faster bridge processing
+      const timeout = timeoutMs ?? (this.isCashuWallet ? 15000 : 20000); // Further reduced for faster bridge processing
       setTimeout(() => {
         if (!responseReceived) {
           sub.close();
@@ -364,6 +380,30 @@ export class NWCService {
   }
 
   /**
+   * The result of a payment request that threw. With no answer from the wallet, the payment
+   * may still have gone out, or be on its way: ask the wallet before the row counts as
+   * failed, because a listener who taps again would pay twice.
+   */
+  private async afterPaymentError(error: unknown, payment: () => Promise<LookupKey>): Promise<PaymentResponse> {
+    const message = error instanceof Error ? error.message : 'Unknown error';
+    if (message !== NO_RESPONSE) return { error: message };
+
+    try {
+      const key = await payment();
+      for (let tries = 1; tries <= NWCService.MAX_LOOKUPS; tries++) {
+        const { state, preimage } = await this.lookupInvoice(key);
+        if (state === 'settled') return { preimage };
+        if (state === 'failed') return { error: 'The wallet could not send this payment' };
+        if (state !== 'pending' || tries === NWCService.MAX_LOOKUPS) break;
+        await new Promise((resolve) => setTimeout(resolve, NWCService.lookupPauseMs));
+      }
+    } catch (lookupError) {
+      console.warn('NWC lookup failed:', lookupError);
+    }
+    return { unknown: true, error: 'The wallet did not answer, so this may be paid. Look in the wallet before you send it again' };
+  }
+
+  /**
    * Pay a Lightning invoice
    */
   async payInvoice(invoice: string): Promise<PaymentResponse> {
@@ -378,7 +418,7 @@ export class NWCService {
         preimage: response.result?.preimage
       };
     } catch (error) {
-      return { error: error instanceof Error ? error.message : 'Unknown error' };
+      return this.afterPaymentError(error, async () => ({ invoice }));
     }
   }
 
@@ -440,6 +480,9 @@ export class NWCService {
       return { error: 'Keysend payments are not supported by Cashu wallets. Please use Lightning addresses or invoices instead.' };
     }
 
+    // Our own preimage (the wallet makes one otherwise), so that its hash can look this payment up
+    const preimage = crypto.getRandomValues(new Uint8Array(32));
+
     try {
       // Convert sats to msats for NWC (if not already in msats)
       const amountMsats = amount < 1000000 ? amount * 1000 : amount;
@@ -447,7 +490,8 @@ export class NWCService {
       // Only include TLV records if they are provided and not empty
       const paymentParams: any = {
         pubkey,
-        amount: amountMsats
+        amount: amountMsats,
+        preimage: toHex(preimage)
       };
       
       if (tlvRecords && tlvRecords.length > 0) {
@@ -503,29 +547,27 @@ export class NWCService {
       };
     } catch (error) {
       console.error('💥 Keysend payment exception:', error);
-      return { error: error instanceof Error ? error.message : 'Unknown error' };
+      return this.afterPaymentError(error, async () => ({
+        payment_hash: toHex(new Uint8Array(await crypto.subtle.digest('SHA-256', preimage)))
+      }));
     }
   }
 
   /**
-   * Look up invoice status
+   * Look up an invoice or a payment (NIP-47 lookup_invoice). `state` is optional there, so
+   * `settled_at` counts too. A preimage does not: a wallet knows that of a keysend from the start.
    */
-  async lookupInvoice(invoice: string, paymentHash?: string): Promise<{ settled?: boolean; paid?: boolean; error?: string }> {
+  async lookupInvoice(key: LookupKey): Promise<{ state?: string; preimage?: string; error?: string }> {
     try {
-      const params: any = { invoice };
-      if (paymentHash) {
-        params.payment_hash = paymentHash;
-      }
-      
-      const response = await this.sendNWCRequest('lookup_invoice', params);
+      const response = await this.sendNWCRequest('lookup_invoice', key, NWCService.LOOKUP_TIMEOUT_MS);
       
       if (response.error) {
         return { error: response.error.message || response.error };
       }
       
       return {
-        settled: response.result?.settled,
-        paid: response.result?.paid
+        state: response.result?.settled_at ? 'settled' : response.result?.state,
+        preimage: response.result?.preimage
       };
     } catch (error) {
       return { error: error instanceof Error ? error.message : 'Unknown error' };
