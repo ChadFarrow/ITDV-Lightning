@@ -27,8 +27,9 @@ and the reason; read it before you add, rename or drop a field. In short:
   (`invoiceMsats` in `lib/lnurl-invoice.ts`; LUD-06): a payee's server could ask for more, and a wallet with a
   budget pays with no prompt. Never hand a wallet an LNURL invoice from another place.
 - Each LNURL request has a time limit (`LNURLService.timeoutMs`, 15 s, body included). That is safe because
-  a row with no invoice was not paid. **The wait for the wallet has no limit, on purpose:** a wallet that does
-  not answer may still have paid, so a retry could pay twice.
+  a row with no invoice was not paid. **The wait for the wallet is another case:** a wallet that does not
+  answer may still have paid, so a retry could pay twice. WebLN has no limit there, on purpose. NWC does: after
+  20 s (15 s for Cashu) `lib/nwc-service.ts` reports the row as failed, although it may be paid.
 
 `npx tsx scripts/check-boost-messages.ts` asserts the records, the LNURL comment, the note text and the
 publish route (with fake relays and a throwaway key). Run it after you touch any of these files.
