@@ -17069,41 +17069,56 @@
           "value": {
             "type": "lightning",
             "method": "keysend",
+            "suggested": "0.00000005000",
             "recipients": [
               {
                 "type": "node",
-                "address": "030a58b8653d32b99200a2334cfe913e51dc7d155aa0116c176657a4f1722677a3",
-                "split": 5,
-                "name": "Music Side Project",
+                "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+                "split": 90,
+                "name": "Jdog",
                 "customKey": "696969",
-                "customValue": "UzrnTK2oEHR55gw7Djmb",
+                "customValue": "10",
                 "fee": false
               },
               {
-                "type": "node",
-                "address": "030a58b8653d32b99200a2334cfe913e51dc7d155aa0116c176657a4f1722677a3",
-                "split": 95,
-                "name": "Jdog",
-                "customKey": "696969",
-                "customValue": "Dy3qUapDdowiVWTaAYKU",
+                "type": "lnaddress",
+                "address": "steven@getalby.com",
+                "split": 5,
+                "name": "Sovereign Feeds",
+                "fee": false
+              },
+              {
+                "type": "lnaddress",
+                "address": "thisisjdog@founatain.fm",
+                "split": 5,
+                "name": "thisisjdog@fountain.fm",
                 "fee": false
               }
             ]
           },
           "paymentRecipients": [
             {
-              "address": "030a58b8653d32b99200a2334cfe913e51dc7d155aa0116c176657a4f1722677a3",
-              "split": 5,
-              "name": "Music Side Project",
-              "fee": false,
-              "type": "node"
-            },
-            {
-              "address": "030a58b8653d32b99200a2334cfe913e51dc7d155aa0116c176657a4f1722677a3",
-              "split": 95,
+              "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+              "split": 90,
               "name": "Jdog",
               "fee": false,
-              "type": "node"
+              "type": "node",
+              "customKey": "696969",
+              "customValue": "10"
+            },
+            {
+              "address": "steven@getalby.com",
+              "split": 5,
+              "name": "Sovereign Feeds",
+              "fee": false,
+              "type": "lnaddress"
+            },
+            {
+              "address": "thisisjdog@founatain.fm",
+              "split": 5,
+              "name": "thisisjdog@fountain.fm",
+              "fee": false,
+              "type": "lnaddress"
             }
           ],
           "guid": "849fa935-bf48-49c6-89e8-5d5b8dd024a2",
@@ -17120,57 +17135,74 @@
           "value": {
             "type": "lightning",
             "method": "keysend",
+            "suggested": "0.00000005000",
             "recipients": [
               {
                 "type": "node",
-                "address": "030a58b8653d32b99200a2334cfe913e51dc7d155aa0116c176657a4f1722677a3",
-                "split": 5,
-                "name": "Music Side Project",
-                "customKey": "696969",
-                "customValue": "UzrnTK2oEHR55gw7Djmb",
-                "fee": false
-              },
-              {
-                "type": "node",
-                "address": "030a58b8653d32b99200a2334cfe913e51dc7d155aa0116c176657a4f1722677a3",
+                "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
                 "split": 48,
                 "name": "Jdog",
                 "customKey": "696969",
-                "customValue": "Dy3qUapDdowiVWTaAYKU",
+                "customValue": "10",
                 "fee": false
               },
               {
                 "type": "node",
-                "address": "030a58b8653d32b99200a2334cfe913e51dc7d155aa0116c176657a4f1722677a3",
-                "split": 47,
+                "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+                "split": 42,
                 "name": "Sir TJ The Wrathful",
                 "customKey": "696969",
-                "customValue": "886uBnkbFpYuEXd1uOab",
+                "customValue": "1",
+                "fee": false
+              },
+              {
+                "type": "lnaddress",
+                "address": "steven@getalby.com",
+                "split": 5,
+                "name": "Sovereign Feeds",
+                "fee": false
+              },
+              {
+                "type": "lnaddress",
+                "address": "thisisjdog@fountain.fm",
+                "split": 5,
+                "name": "thisisjdog@fountain.fm",
                 "fee": false
               }
             ]
           },
           "paymentRecipients": [
             {
-              "address": "030a58b8653d32b99200a2334cfe913e51dc7d155aa0116c176657a4f1722677a3",
-              "split": 5,
-              "name": "Music Side Project",
-              "fee": false,
-              "type": "node"
-            },
-            {
-              "address": "030a58b8653d32b99200a2334cfe913e51dc7d155aa0116c176657a4f1722677a3",
+              "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
               "split": 48,
               "name": "Jdog",
               "fee": false,
-              "type": "node"
+              "type": "node",
+              "customKey": "696969",
+              "customValue": "10"
             },
             {
-              "address": "030a58b8653d32b99200a2334cfe913e51dc7d155aa0116c176657a4f1722677a3",
-              "split": 47,
+              "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+              "split": 42,
               "name": "Sir TJ The Wrathful",
               "fee": false,
-              "type": "node"
+              "type": "node",
+              "customKey": "696969",
+              "customValue": "1"
+            },
+            {
+              "address": "steven@getalby.com",
+              "split": 5,
+              "name": "Sovereign Feeds",
+              "fee": false,
+              "type": "lnaddress"
+            },
+            {
+              "address": "thisisjdog@fountain.fm",
+              "split": 5,
+              "name": "thisisjdog@fountain.fm",
+              "fee": false,
+              "type": "lnaddress"
             }
           ],
           "guid": "2390c03c-b54b-4805-a682-8eedb478315c",
@@ -17187,41 +17219,42 @@
           "value": {
             "type": "lightning",
             "method": "keysend",
+            "suggested": "0.00000005000",
             "recipients": [
               {
                 "type": "node",
-                "address": "030a58b8653d32b99200a2334cfe913e51dc7d155aa0116c176657a4f1722677a3",
-                "split": 5,
-                "name": "Music Side Project",
+                "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+                "split": 90,
+                "name": "Jdog",
                 "customKey": "696969",
-                "customValue": "UzrnTK2oEHR55gw7Djmb",
+                "customValue": "10",
                 "fee": false
               },
               {
-                "type": "node",
-                "address": "030a58b8653d32b99200a2334cfe913e51dc7d155aa0116c176657a4f1722677a3",
-                "split": 95,
-                "name": "Jdog",
-                "customKey": "696969",
-                "customValue": "Dy3qUapDdowiVWTaAYKU",
+                "type": "lnaddress",
+                "address": "steven@getalby.com",
+                "split": 5,
+                "name": "Sovereign Feeds",
                 "fee": false
               }
             ]
           },
           "paymentRecipients": [
             {
-              "address": "030a58b8653d32b99200a2334cfe913e51dc7d155aa0116c176657a4f1722677a3",
-              "split": 5,
-              "name": "Music Side Project",
-              "fee": false,
-              "type": "node"
-            },
-            {
-              "address": "030a58b8653d32b99200a2334cfe913e51dc7d155aa0116c176657a4f1722677a3",
-              "split": 95,
+              "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+              "split": 90,
               "name": "Jdog",
               "fee": false,
-              "type": "node"
+              "type": "node",
+              "customKey": "696969",
+              "customValue": "10"
+            },
+            {
+              "address": "steven@getalby.com",
+              "split": 5,
+              "name": "Sovereign Feeds",
+              "fee": false,
+              "type": "lnaddress"
             }
           ],
           "guid": "7fb5edf5-a091-47dc-98ca-3ab4f5f90e0f",
@@ -17238,41 +17271,56 @@
           "value": {
             "type": "lightning",
             "method": "keysend",
+            "suggested": "0.00000005000",
             "recipients": [
               {
                 "type": "node",
-                "address": "030a58b8653d32b99200a2334cfe913e51dc7d155aa0116c176657a4f1722677a3",
-                "split": 5,
-                "name": "Music Side Project",
+                "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+                "split": 90,
+                "name": "Jdog",
                 "customKey": "696969",
-                "customValue": "UzrnTK2oEHR55gw7Djmb",
+                "customValue": "10",
                 "fee": false
               },
               {
-                "type": "node",
-                "address": "030a58b8653d32b99200a2334cfe913e51dc7d155aa0116c176657a4f1722677a3",
-                "split": 95,
-                "name": "Jdog",
-                "customKey": "696969",
-                "customValue": "Dy3qUapDdowiVWTaAYKU",
+                "type": "lnaddress",
+                "address": "steven@getalby.com",
+                "split": 5,
+                "name": "Sovereign Feeds",
+                "fee": false
+              },
+              {
+                "type": "lnaddress",
+                "address": "thisisjdog@fountain.fm",
+                "split": 5,
+                "name": "thisisjdog@fountain.fm",
                 "fee": false
               }
             ]
           },
           "paymentRecipients": [
             {
-              "address": "030a58b8653d32b99200a2334cfe913e51dc7d155aa0116c176657a4f1722677a3",
-              "split": 5,
-              "name": "Music Side Project",
-              "fee": false,
-              "type": "node"
-            },
-            {
-              "address": "030a58b8653d32b99200a2334cfe913e51dc7d155aa0116c176657a4f1722677a3",
-              "split": 95,
+              "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+              "split": 90,
               "name": "Jdog",
               "fee": false,
-              "type": "node"
+              "type": "node",
+              "customKey": "696969",
+              "customValue": "10"
+            },
+            {
+              "address": "steven@getalby.com",
+              "split": 5,
+              "name": "Sovereign Feeds",
+              "fee": false,
+              "type": "lnaddress"
+            },
+            {
+              "address": "thisisjdog@fountain.fm",
+              "split": 5,
+              "name": "thisisjdog@fountain.fm",
+              "fee": false,
+              "type": "lnaddress"
             }
           ],
           "guid": "660c8516-ba38-480a-9ce7-e70a17427842",
@@ -17289,41 +17337,56 @@
           "value": {
             "type": "lightning",
             "method": "keysend",
+            "suggested": "0.00000005000",
             "recipients": [
               {
                 "type": "node",
-                "address": "030a58b8653d32b99200a2334cfe913e51dc7d155aa0116c176657a4f1722677a3",
-                "split": 5,
-                "name": "Music Side Project",
+                "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+                "split": 90,
+                "name": "Jdog",
                 "customKey": "696969",
-                "customValue": "UzrnTK2oEHR55gw7Djmb",
+                "customValue": "10",
                 "fee": false
               },
               {
-                "type": "node",
-                "address": "030a58b8653d32b99200a2334cfe913e51dc7d155aa0116c176657a4f1722677a3",
-                "split": 95,
-                "name": "Jdog",
-                "customKey": "696969",
-                "customValue": "Dy3qUapDdowiVWTaAYKU",
+                "type": "lnaddress",
+                "address": "steven@getalby.com",
+                "split": 5,
+                "name": "Sovereign Feeds",
+                "fee": false
+              },
+              {
+                "type": "lnaddress",
+                "address": "thisisjdog@fountain.fm",
+                "split": 5,
+                "name": "thisisjdog@fountain.fm",
                 "fee": false
               }
             ]
           },
           "paymentRecipients": [
             {
-              "address": "030a58b8653d32b99200a2334cfe913e51dc7d155aa0116c176657a4f1722677a3",
-              "split": 5,
-              "name": "Music Side Project",
-              "fee": false,
-              "type": "node"
-            },
-            {
-              "address": "030a58b8653d32b99200a2334cfe913e51dc7d155aa0116c176657a4f1722677a3",
-              "split": 95,
+              "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+              "split": 90,
               "name": "Jdog",
               "fee": false,
-              "type": "node"
+              "type": "node",
+              "customKey": "696969",
+              "customValue": "10"
+            },
+            {
+              "address": "steven@getalby.com",
+              "split": 5,
+              "name": "Sovereign Feeds",
+              "fee": false,
+              "type": "lnaddress"
+            },
+            {
+              "address": "thisisjdog@fountain.fm",
+              "split": 5,
+              "name": "thisisjdog@fountain.fm",
+              "fee": false,
+              "type": "lnaddress"
             }
           ],
           "guid": "caad3f52-ea66-4576-a2f5-671429f7cf65",
@@ -17340,41 +17403,56 @@
           "value": {
             "type": "lightning",
             "method": "keysend",
+            "suggested": "0.00000005000",
             "recipients": [
               {
                 "type": "node",
-                "address": "030a58b8653d32b99200a2334cfe913e51dc7d155aa0116c176657a4f1722677a3",
-                "split": 5,
-                "name": "Music Side Project",
+                "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+                "split": 90,
+                "name": "Jdog",
                 "customKey": "696969",
-                "customValue": "UzrnTK2oEHR55gw7Djmb",
+                "customValue": "10",
                 "fee": false
               },
               {
-                "type": "node",
-                "address": "030a58b8653d32b99200a2334cfe913e51dc7d155aa0116c176657a4f1722677a3",
-                "split": 95,
-                "name": "Jdog",
-                "customKey": "696969",
-                "customValue": "Dy3qUapDdowiVWTaAYKU",
+                "type": "lnaddress",
+                "address": "steven@getalby.com",
+                "split": 5,
+                "name": "Sovereign Feeds",
+                "fee": false
+              },
+              {
+                "type": "lnaddress",
+                "address": "thisisjdog@fountain.fm",
+                "split": 5,
+                "name": "thisisjdog@fountain.fm",
                 "fee": false
               }
             ]
           },
           "paymentRecipients": [
             {
-              "address": "030a58b8653d32b99200a2334cfe913e51dc7d155aa0116c176657a4f1722677a3",
-              "split": 5,
-              "name": "Music Side Project",
-              "fee": false,
-              "type": "node"
-            },
-            {
-              "address": "030a58b8653d32b99200a2334cfe913e51dc7d155aa0116c176657a4f1722677a3",
-              "split": 95,
+              "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+              "split": 90,
               "name": "Jdog",
               "fee": false,
-              "type": "node"
+              "type": "node",
+              "customKey": "696969",
+              "customValue": "10"
+            },
+            {
+              "address": "steven@getalby.com",
+              "split": 5,
+              "name": "Sovereign Feeds",
+              "fee": false,
+              "type": "lnaddress"
+            },
+            {
+              "address": "thisisjdog@fountain.fm",
+              "split": 5,
+              "name": "thisisjdog@fountain.fm",
+              "fee": false,
+              "type": "lnaddress"
             }
           ],
           "guid": "a5ee7d8a-aef3-4c18-a2ef-cd9386fd41ec",
@@ -17390,20 +17468,25 @@
         "recipients": [
           {
             "type": "node",
-            "address": "030a58b8653d32b99200a2334cfe913e51dc7d155aa0116c176657a4f1722677a3",
-            "split": 5,
-            "name": "Music Side Project",
+            "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+            "split": 90,
+            "name": "Jdog",
             "customKey": "696969",
-            "customValue": "UzrnTK2oEHR55gw7Djmb",
+            "customValue": "10",
             "fee": false
           },
           {
-            "type": "node",
-            "address": "030a58b8653d32b99200a2334cfe913e51dc7d155aa0116c176657a4f1722677a3",
-            "split": 95,
-            "name": "Jdog",
-            "customKey": "696969",
-            "customValue": "Dy3qUapDdowiVWTaAYKU",
+            "type": "lnaddress",
+            "address": "steven@getalby.com",
+            "split": 5,
+            "name": "Sovereign Feeds",
+            "fee": false
+          },
+          {
+            "type": "lnaddress",
+            "address": "thisisjdog@fountain.fm",
+            "split": 5,
+            "name": "thisisjdog@fountain.fm",
             "fee": false
           }
         ]
@@ -17417,18 +17500,27 @@
       "explicit": false,
       "paymentRecipients": [
         {
-          "address": "030a58b8653d32b99200a2334cfe913e51dc7d155aa0116c176657a4f1722677a3",
-          "split": 5,
-          "name": "Music Side Project",
-          "fee": false,
-          "type": "node"
-        },
-        {
-          "address": "030a58b8653d32b99200a2334cfe913e51dc7d155aa0116c176657a4f1722677a3",
-          "split": 95,
+          "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+          "split": 90,
           "name": "Jdog",
           "fee": false,
-          "type": "node"
+          "type": "node",
+          "customKey": "696969",
+          "customValue": "10"
+        },
+        {
+          "address": "steven@getalby.com",
+          "split": 5,
+          "name": "Sovereign Feeds",
+          "fee": false,
+          "type": "lnaddress"
+        },
+        {
+          "address": "thisisjdog@fountain.fm",
+          "split": 5,
+          "name": "thisisjdog@fountain.fm",
+          "fee": false,
+          "type": "lnaddress"
         }
       ],
       "feedGuid": "a599fabe-6b73-58f3-88b8-a7b78a2976b5",
@@ -18872,121 +18964,38 @@
           "value": {
             "type": "lightning",
             "method": "keysend",
+            "suggested": "0.00000005000",
             "recipients": [
               {
                 "type": "node",
-                "address": "030a58b8653d32b99200a2334cfe913e51dc7d155aa0116c176657a4f1722677a3",
+                "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+                "split": 95,
+                "name": "The Doerfels",
+                "fee": false
+              },
+              {
+                "type": "lnaddress",
+                "address": "steven@getalby.com",
                 "split": 5,
-                "name": "Music Side Project",
-                "customKey": "696969",
-                "customValue": "UzrnTK2oEHR55gw7Djmb",
-                "fee": false
-              },
-              {
-                "type": "node",
-                "address": "030a58b8653d32b99200a2334cfe913e51dc7d155aa0116c176657a4f1722677a3",
-                "split": 18,
-                "name": "Sir TJ The Wrathful",
-                "customKey": "696969",
-                "customValue": "886uBnkbFpYuEXd1uOab",
-                "fee": false
-              },
-              {
-                "type": "node",
-                "address": "030a58b8653d32b99200a2334cfe913e51dc7d155aa0116c176657a4f1722677a3",
-                "split": 18,
-                "name": "Shredward",
-                "customKey": "696969",
-                "customValue": "d4G9PK4Gagz2LZFccT09",
-                "fee": false
-              },
-              {
-                "type": "node",
-                "address": "030a58b8653d32b99200a2334cfe913e51dc7d155aa0116c176657a4f1722677a3",
-                "split": 18,
-                "name": "Ben Doerfel",
-                "customKey": "696969",
-                "customValue": "1D3hPH6QLBEKo1qTSLgO",
-                "fee": false
-              },
-              {
-                "type": "node",
-                "address": "030a58b8653d32b99200a2334cfe913e51dc7d155aa0116c176657a4f1722677a3",
-                "split": 18,
-                "name": "Kurtisdrums",
-                "customKey": "696969",
-                "customValue": "dmwYrTrInLs9SEzpC8Vz",
-                "fee": false
-              },
-              {
-                "type": "node",
-                "address": "030a58b8653d32b99200a2334cfe913e51dc7d155aa0116c176657a4f1722677a3",
-                "split": 17,
-                "name": "Kim Doerfel",
-                "customKey": "696969",
-                "customValue": "ACPLdFLVGMTdtui4rllc",
-                "fee": false
-              },
-              {
-                "type": "node",
-                "address": "030a58b8653d32b99200a2334cfe913e51dc7d155aa0116c176657a4f1722677a3",
-                "split": 6,
-                "name": "Joey Doerfel",
-                "customKey": "696969",
-                "customValue": "tLHNBqbQ0D4cjhIUVibk",
+                "name": "Sovereign Feeds",
                 "fee": false
               }
             ]
           },
           "paymentRecipients": [
             {
-              "address": "030a58b8653d32b99200a2334cfe913e51dc7d155aa0116c176657a4f1722677a3",
+              "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+              "split": 95,
+              "name": "The Doerfels",
+              "fee": false,
+              "type": "node"
+            },
+            {
+              "address": "steven@getalby.com",
               "split": 5,
-              "name": "Music Side Project",
+              "name": "Sovereign Feeds",
               "fee": false,
-              "type": "node"
-            },
-            {
-              "address": "030a58b8653d32b99200a2334cfe913e51dc7d155aa0116c176657a4f1722677a3",
-              "split": 18,
-              "name": "Sir TJ The Wrathful",
-              "fee": false,
-              "type": "node"
-            },
-            {
-              "address": "030a58b8653d32b99200a2334cfe913e51dc7d155aa0116c176657a4f1722677a3",
-              "split": 18,
-              "name": "Shredward",
-              "fee": false,
-              "type": "node"
-            },
-            {
-              "address": "030a58b8653d32b99200a2334cfe913e51dc7d155aa0116c176657a4f1722677a3",
-              "split": 18,
-              "name": "Ben Doerfel",
-              "fee": false,
-              "type": "node"
-            },
-            {
-              "address": "030a58b8653d32b99200a2334cfe913e51dc7d155aa0116c176657a4f1722677a3",
-              "split": 18,
-              "name": "Kurtisdrums",
-              "fee": false,
-              "type": "node"
-            },
-            {
-              "address": "030a58b8653d32b99200a2334cfe913e51dc7d155aa0116c176657a4f1722677a3",
-              "split": 17,
-              "name": "Kim Doerfel",
-              "fee": false,
-              "type": "node"
-            },
-            {
-              "address": "030a58b8653d32b99200a2334cfe913e51dc7d155aa0116c176657a4f1722677a3",
-              "split": 6,
-              "name": "Joey Doerfel",
-              "fee": false,
-              "type": "node"
+              "type": "lnaddress"
             }
           ],
           "guid": "b8c2544f-88ec-4cc2-a30f-98d3e4c25aea",
@@ -19002,65 +19011,16 @@
         "recipients": [
           {
             "type": "node",
-            "address": "030a58b8653d32b99200a2334cfe913e51dc7d155aa0116c176657a4f1722677a3",
+            "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+            "split": 95,
+            "name": "The Doerfels",
+            "fee": false
+          },
+          {
+            "type": "lnaddress",
+            "address": "steven@getalby.com",
             "split": 5,
-            "name": "Music Side Project",
-            "customKey": "696969",
-            "customValue": "UzrnTK2oEHR55gw7Djmb",
-            "fee": false
-          },
-          {
-            "type": "node",
-            "address": "030a58b8653d32b99200a2334cfe913e51dc7d155aa0116c176657a4f1722677a3",
-            "split": 18,
-            "name": "Sir TJ The Wrathful",
-            "customKey": "696969",
-            "customValue": "886uBnkbFpYuEXd1uOab",
-            "fee": false
-          },
-          {
-            "type": "node",
-            "address": "030a58b8653d32b99200a2334cfe913e51dc7d155aa0116c176657a4f1722677a3",
-            "split": 18,
-            "name": "Shredward",
-            "customKey": "696969",
-            "customValue": "d4G9PK4Gagz2LZFccT09",
-            "fee": false
-          },
-          {
-            "type": "node",
-            "address": "030a58b8653d32b99200a2334cfe913e51dc7d155aa0116c176657a4f1722677a3",
-            "split": 18,
-            "name": "Ben Doerfel",
-            "customKey": "696969",
-            "customValue": "1D3hPH6QLBEKo1qTSLgO",
-            "fee": false
-          },
-          {
-            "type": "node",
-            "address": "030a58b8653d32b99200a2334cfe913e51dc7d155aa0116c176657a4f1722677a3",
-            "split": 18,
-            "name": "Kurtisdrums",
-            "customKey": "696969",
-            "customValue": "dmwYrTrInLs9SEzpC8Vz",
-            "fee": false
-          },
-          {
-            "type": "node",
-            "address": "030a58b8653d32b99200a2334cfe913e51dc7d155aa0116c176657a4f1722677a3",
-            "split": 17,
-            "name": "Kim Doerfel",
-            "customKey": "696969",
-            "customValue": "ACPLdFLVGMTdtui4rllc",
-            "fee": false
-          },
-          {
-            "type": "node",
-            "address": "030a58b8653d32b99200a2334cfe913e51dc7d155aa0116c176657a4f1722677a3",
-            "split": 6,
-            "name": "Joey Doerfel",
-            "customKey": "696969",
-            "customValue": "tLHNBqbQ0D4cjhIUVibk",
+            "name": "Sovereign Feeds",
             "fee": false
           }
         ]
@@ -19074,53 +19034,18 @@
       "explicit": false,
       "paymentRecipients": [
         {
-          "address": "030a58b8653d32b99200a2334cfe913e51dc7d155aa0116c176657a4f1722677a3",
+          "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+          "split": 95,
+          "name": "The Doerfels",
+          "fee": false,
+          "type": "node"
+        },
+        {
+          "address": "steven@getalby.com",
           "split": 5,
-          "name": "Music Side Project",
+          "name": "Sovereign Feeds",
           "fee": false,
-          "type": "node"
-        },
-        {
-          "address": "030a58b8653d32b99200a2334cfe913e51dc7d155aa0116c176657a4f1722677a3",
-          "split": 18,
-          "name": "Sir TJ The Wrathful",
-          "fee": false,
-          "type": "node"
-        },
-        {
-          "address": "030a58b8653d32b99200a2334cfe913e51dc7d155aa0116c176657a4f1722677a3",
-          "split": 18,
-          "name": "Shredward",
-          "fee": false,
-          "type": "node"
-        },
-        {
-          "address": "030a58b8653d32b99200a2334cfe913e51dc7d155aa0116c176657a4f1722677a3",
-          "split": 18,
-          "name": "Ben Doerfel",
-          "fee": false,
-          "type": "node"
-        },
-        {
-          "address": "030a58b8653d32b99200a2334cfe913e51dc7d155aa0116c176657a4f1722677a3",
-          "split": 18,
-          "name": "Kurtisdrums",
-          "fee": false,
-          "type": "node"
-        },
-        {
-          "address": "030a58b8653d32b99200a2334cfe913e51dc7d155aa0116c176657a4f1722677a3",
-          "split": 17,
-          "name": "Kim Doerfel",
-          "fee": false,
-          "type": "node"
-        },
-        {
-          "address": "030a58b8653d32b99200a2334cfe913e51dc7d155aa0116c176657a4f1722677a3",
-          "split": 6,
-          "name": "Joey Doerfel",
-          "fee": false,
-          "type": "node"
+          "type": "lnaddress"
         }
       ],
       "feedGuid": "94c8a0bf-f76e-5f8c-ba1d-c0c15a642271",
@@ -20633,9 +20558,9 @@
               },
               {
                 "type": "lnaddress",
-                "address": "eagerheron90@zeusnuts.com",
+                "address": "chadf@cake.cash",
                 "split": 15,
-                "name": "Zeus Cashu",
+                "name": "Cake",
                 "fee": false
               },
               {
@@ -20667,8 +20592,8 @@
                 "fee": false
               },
               {
-                "type": "node",
-                "address": "03ae9f91a0cb8ff43840e3c322c4c61f019d8c1c3cea15a25cfc425ac605e61a4a",
+                "type": "lnaddress",
+                "address": "podcastindex@getalby.com",
                 "split": 5,
                 "name": "Podcast Index",
                 "fee": false
@@ -20677,7 +20602,65 @@
           },
           "guid": "66043d2a-15fb-49eb-8549-9fef1b3f2bb6",
           "feedGuid": "9fe51a32-e08d-5ab7-9540-22a25c6bc2bf",
-          "imageUrl": "https://raw.githubusercontent.com/ChadFarrow/lnurl-test-feed/main/episode-image.jpg"
+          "imageUrl": "https://raw.githubusercontent.com/ChadFarrow/lnurl-test-feed/main/episode-image.jpg",
+          "paymentRecipients": [
+            {
+              "address": "chadf@getalby.com",
+              "split": 20,
+              "name": "Alby",
+              "fee": false,
+              "type": "lnaddress"
+            },
+            {
+              "address": "chadf@strike.me",
+              "split": 15,
+              "name": "Strike",
+              "fee": false,
+              "type": "lnaddress"
+            },
+            {
+              "address": "chadf@cake.cash",
+              "split": 15,
+              "name": "Cake",
+              "fee": false,
+              "type": "lnaddress"
+            },
+            {
+              "address": "cobaltfly1@primal.net",
+              "split": 15,
+              "name": "Primal",
+              "fee": false,
+              "type": "lnaddress"
+            },
+            {
+              "address": "chadf@fountain.fm",
+              "split": 10,
+              "name": "Fountain",
+              "fee": false,
+              "type": "lnaddress"
+            },
+            {
+              "address": "032870511bfa0309bab3ca1832ead69eed848a4abddbc4d50e55bb2157f9525e51",
+              "split": 15,
+              "name": "My Node",
+              "fee": false,
+              "type": "node"
+            },
+            {
+              "address": "03ecb3ee55ba6324d40bea174de096dc9134cb35d990235723b37ae9b5c49f4f53",
+              "split": 5,
+              "name": "The Wolf",
+              "fee": false,
+              "type": "node"
+            },
+            {
+              "address": "podcastindex@getalby.com",
+              "split": 5,
+              "name": "Podcast Index",
+              "fee": false,
+              "type": "lnaddress"
+            }
+          ]
         },
         {
           "title": "LNURL Test Episode 2 for the V4V Roundtable",
@@ -20741,8 +20724,8 @@
                 "fee": false
               },
               {
-                "type": "node",
-                "address": "03ae9f91a0cb8ff43840e3c322c4c61f019d8c1c3cea15a25cfc425ac605e61a4a",
+                "type": "lnaddress",
+                "address": "podcastindex@getalby.com",
                 "split": 5,
                 "name": "Podcast Index",
                 "fee": false
@@ -20751,7 +20734,65 @@
           },
           "guid": "87f368ef-c559-4569-ae58-18fc9e84057c",
           "feedGuid": "9fe51a32-e08d-5ab7-9540-22a25c6bc2bf",
-          "imageUrl": "https://raw.githubusercontent.com/ChadFarrow/lnurl-test-feed/main/public/episode%202%20cover%20art.webp"
+          "imageUrl": "https://raw.githubusercontent.com/ChadFarrow/lnurl-test-feed/main/public/episode%202%20cover%20art.webp",
+          "paymentRecipients": [
+            {
+              "address": "chadf@strike.me",
+              "split": 15,
+              "name": "ChadF Strike",
+              "fee": false,
+              "type": "lnaddress"
+            },
+            {
+              "address": "upbeats@strike.me",
+              "split": 10,
+              "name": "Salty Strike",
+              "fee": false,
+              "type": "lnaddress"
+            },
+            {
+              "address": "SaltyCrayon@zbd.gg",
+              "split": 10,
+              "name": "Salty ZBD",
+              "fee": false,
+              "type": "lnaddress"
+            },
+            {
+              "address": "sats@pay.bitpunk.fm",
+              "split": 20,
+              "name": "Bitpunk.fm",
+              "fee": false,
+              "type": "lnaddress"
+            },
+            {
+              "address": "mikeneumann33@cash.app",
+              "split": 10,
+              "name": "Mike Neumann CashApp",
+              "fee": false,
+              "type": "lnaddress"
+            },
+            {
+              "address": "mikeneumann@strike.me",
+              "split": 10,
+              "name": "Mike Neumann Strike",
+              "fee": false,
+              "type": "lnaddress"
+            },
+            {
+              "address": "icyturtle9@primal.net",
+              "split": 20,
+              "name": "WrathfulT Primal",
+              "fee": false,
+              "type": "lnaddress"
+            },
+            {
+              "address": "podcastindex@getalby.com",
+              "split": 5,
+              "name": "Podcast Index",
+              "fee": false,
+              "type": "lnaddress"
+            }
+          ]
         }
       ],
       "releaseDate": "Thu, 10 Jul 2025 00:00:56 GMT",
@@ -20777,22 +20818,29 @@
           {
             "type": "lnaddress",
             "address": "chadf@strike.me",
-            "split": 15,
+            "split": 10,
             "name": "Strike",
             "fee": false
           },
           {
             "type": "lnaddress",
-            "address": "eagerheron90@zeusnuts.com",
+            "address": "chadf@cake.cash",
             "split": 15,
-            "name": "Zeus Cashu",
+            "name": "Cake",
             "fee": false
           },
           {
             "type": "lnaddress",
             "address": "cobaltfly1@primal.net",
-            "split": 15,
+            "split": 10,
             "name": "Primal",
+            "fee": false
+          },
+          {
+            "type": "lnaddress",
+            "address": "Lissietahr5@blitzwalletapp.com",
+            "split": 10,
+            "name": "Blitz",
             "fee": false
           },
           {
@@ -20811,7 +20859,7 @@
           },
           {
             "type": "node",
-            "address": "03740ea02585ed87b83b2f76317a4562b616bd7b8ec3f925be6596932b2003fc9e",
+            "address": "02b32faddac6789150d61d656b7e24335131eacfde91949748acca43738aeeebc4",
             "split": 15,
             "name": "My Other Node",
             "fee": false
@@ -20824,8 +20872,8 @@
             "fee": false
           },
           {
-            "type": "node",
-            "address": "03ae9f91a0cb8ff43840e3c322c4c61f019d8c1c3cea15a25cfc425ac605e61a4a",
+            "type": "lnaddress",
+            "address": "podcastindex@getalby.com",
             "split": 5,
             "name": "Podcast Index",
             "fee": false
@@ -20843,7 +20891,79 @@
       "imageUrl": "https://raw.githubusercontent.com/ChadFarrow/lnurl-test-feed/main/episode-image.jpg",
       "feedId": "lnurl-testing-podcast",
       "priority": "core",
-      "lastUpdated": "2025-12-14T16:26:15.482Z"
+      "lastUpdated": "2025-12-14T16:26:15.482Z",
+      "paymentRecipients": [
+        {
+          "address": "chadf@getalby.com",
+          "split": 5,
+          "name": "Alby",
+          "fee": false,
+          "type": "lnaddress"
+        },
+        {
+          "address": "chadf@strike.me",
+          "split": 10,
+          "name": "Strike",
+          "fee": false,
+          "type": "lnaddress"
+        },
+        {
+          "address": "chadf@cake.cash",
+          "split": 15,
+          "name": "Cake",
+          "fee": false,
+          "type": "lnaddress"
+        },
+        {
+          "address": "cobaltfly1@primal.net",
+          "split": 10,
+          "name": "Primal",
+          "fee": false,
+          "type": "lnaddress"
+        },
+        {
+          "address": "Lissietahr5@blitzwalletapp.com",
+          "split": 10,
+          "name": "Blitz",
+          "fee": false,
+          "type": "lnaddress"
+        },
+        {
+          "address": "chadf@fountain.fm",
+          "split": 10,
+          "name": "Fountain",
+          "fee": false,
+          "type": "lnaddress"
+        },
+        {
+          "address": "032870511bfa0309bab3ca1832ead69eed848a4abddbc4d50e55bb2157f9525e51",
+          "split": 15,
+          "name": "My Node",
+          "fee": false,
+          "type": "node"
+        },
+        {
+          "address": "02b32faddac6789150d61d656b7e24335131eacfde91949748acca43738aeeebc4",
+          "split": 15,
+          "name": "My Other Node",
+          "fee": false,
+          "type": "node"
+        },
+        {
+          "address": "03ecb3ee55ba6324d40bea174de096dc9134cb35d990235723b37ae9b5c49f4f53",
+          "split": 5,
+          "name": "The Wolf",
+          "fee": false,
+          "type": "node"
+        },
+        {
+          "address": "podcastindex@getalby.com",
+          "split": 5,
+          "name": "Podcast Index",
+          "fee": false,
+          "type": "lnaddress"
+        }
+      ]
     },
     {
       "title": "Opus",
