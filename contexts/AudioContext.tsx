@@ -502,18 +502,8 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     try {
       console.log('🚀 Auto boost triggered for:', track.title);
       
-      // The song's own list, the same as a manual boost, plus the 2 sat site fee
-      const recipients: PaymentRecipient[] = [
-        ...(track.recipients || recipientsFor(track) || []),
-        {
-          address: '03740ea02585ed87b83b2f76317a4562b616bd7b8ec3f925be6596932b2003fc9e',
-          split: 0, // Will be overridden by fixedAmount
-          fixedAmount: 2, // Fixed 2 sats
-          name: 'ITDV Lightning Platform Fee',
-          fee: true,
-          type: 'node'
-        }
-      ];
+      // The song's own list, the same as a manual boost
+      const recipients = track.recipients || recipientsFor(track) || [];
 
       // Create boost metadata
       const boostMetadata = {

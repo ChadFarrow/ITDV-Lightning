@@ -211,14 +211,6 @@ export default function AlbumDetailClient({ albumTitle, initialAlbum }: AlbumDet
     return recipientsFor(album?.tracks?.find((t) => t.title.trim().toLowerCase() === title) || track, album);
   };
   
-  // Get fallback recipient for backwards compatibility
-  const getFallbackRecipient = (): { address: string; amount: number } => {
-    return {
-      address: '03740ea02585ed87b83b2f76317a4562b616bd7b8ec3f925be6596932b2003fc9e',
-      amount: 50
-    };
-  };
-  
   // Helper to check if a track has video
   const isVideoTrack = (track: Track): boolean => {
     return !!track.videoUrl;
@@ -1400,7 +1392,6 @@ export default function AlbumDetailClient({ albumTitle, initialAlbum }: AlbumDet
                   onError={handleBoostError}
                   className="w-full !mt-6"
                   recipients={albumRecipientsFor(album)}
-                  recipient={getFallbackRecipient().address}
                   enableBoosts={true}
                   boostMetadata={{
                     title: album.title,
@@ -1587,7 +1578,6 @@ export default function AlbumDetailClient({ albumTitle, initialAlbum }: AlbumDet
                   onError={handleBoostError}
                   className="w-full !mt-6"
                   recipients={getTrackPaymentRecipients(selectedTrack)}
-                  recipient={getFallbackRecipient().address}
                   enableBoosts={true}
                   boostMetadata={{
                     title: selectedTrack.title,

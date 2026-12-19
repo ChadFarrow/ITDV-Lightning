@@ -23,7 +23,8 @@ import {
   TLV_TIP_NOTE,
   type BoostMetadata,
 } from '@/lib/boostagram';
-import type { PaymentRecipient } from '@/lib/payment-recipients';
+import { whyNobodyIsPaid, type PaymentRecipient } from '@/lib/payment-recipients';
+import { payAddressWithWebln, paySiteFee, type PayAddress } from '@/lib/site-fee';
 
 declare global {
   namespace JSX {
@@ -205,7 +206,6 @@ export function BitcoinConnectPayment({
   onSuccess,
   onError,
   className = '',
-  recipient = '03740ea02585ed87b83b2f76317a4562b616bd7b8ec3f925be6596932b2003fc9e',
   recipients,
   enableBoosts = false,
   boostMetadata
@@ -217,7 +217,7 @@ export function BitcoinConnectPayment({
   /** This component already shows the error. */
   onError?: (error: string) => void;
   className?: string;
-  recipient?: string;
+  /** Who the boost pays. Nobody: there is no Send, and a line says why. */
   recipients?: PaymentRecipient[];
   enableBoosts?: boolean;
   boostMetadata?: BoostMetadata;
@@ -237,6 +237,7 @@ export function BitcoinConnectPayment({
     return boostRuns.subscribe(read);
   }, [album, guid, title]);
   const loading = !!run && !run.unanswered;
+  const nobody = whyNobodyIsPaid(amount, recipients);
 
   const windowRef = useRef({ target, onSuccess });
   windowRef.current = { target, onSuccess };
@@ -398,7 +399,7 @@ export function BitcoinConnectPayment({
   };
 
   const handlePayment = async () => {
-    if (justSwapped()) return;
+    if (justSwapped() || !recipients || nobody) return;
     // Remembered before anything else happens. A boost with no result yet: show it, send nothing
     const started = boostRuns.start(target, amount);
     if (!started) {
@@ -428,30 +429,18 @@ export function BitcoinConnectPayment({
       hasWeblnMethods,
       weblnAvailable,
       amount,
-      recipientCount: recipients?.length || 1
+      recipientCount: recipients.length
     });
     
     const results: any[] = [];
     const problems: BoostProblem[] = [];
     let failure: string | undefined;
+    let payAddress: PayAddress | undefined; // for the site fee: the wallet that paid the boost
     try {
       const webln = (window as any).webln;
       
-      // Determine recipients to use
-      let paymentsToMake: PaymentRecipient[] = recipients || [{ address: recipient, split: 100, name: 'Single recipient' }];
-      
-      // Always add 2 sat payment to site owner for metadata collection
-      const siteOwnerRecipient = {
-        address: '03740ea02585ed87b83b2f76317a4562b616bd7b8ec3f925be6596932b2003fc9e',
-        split: 0, // Will be handled separately as fixed 2 sats
-        name: 'ITDV Site Metadata',
-        fee: false,
-        type: 'node',
-        fixedAmount: 2 // Fixed 2 sat payment
-      };
-      
-      paymentsToMake = [...paymentsToMake, siteOwnerRecipient];
-      console.log(`⚡ Processing payments to ${paymentsToMake.length} recipients (including 2 sat metadata fee):`, paymentsToMake);
+      const paymentsToMake = recipients;
+      console.log(`⚡ Processing payments to ${paymentsToMake.length} recipients:`, paymentsToMake);
       
       // Calculate total split value for proportional payments
       const totalSplit = paymentsToMake.reduce((sum, r) => sum + r.split, 0);
@@ -521,8 +510,9 @@ export function BitcoinConnectPayment({
       // 🎯 PRIORITY: WebLN for Helipad compatibility
       // Direct WebLN (browser extensions like Alby) provides the best compatibility
       // with podcast apps like Helipad that monitor specific Lightning nodes
-      if (weblnAvailable && nodeRecipients.length > 0) {
-        console.log('🧠 Smart routing: WebLN available for keysend → Prioritizing for podcast compatibility (Helipad)');
+      // Also with addresses only. The site fee was a keysend until 2026-12-19, so this was always the way
+      if (weblnAvailable) {
+        console.log('🧠 Smart routing: WebLN available → Prioritizing for podcast compatibility (Helipad)');
         useNWC = false;
         routingReason = 'WebLN keysend ensures Helipad compatibility';
       } else if (shouldUseNWC && isCashuWallet) {
@@ -583,11 +573,12 @@ export function BitcoinConnectPayment({
       // Use the smart routing decision
       if (useNWC && nwcService) {
         console.log(`⚡ Bitcoin Connect using NWC (prioritized): ${amount} sats split among recipients`);
+        payAddress = (address, sats, comment) => nwcService.payLightningAddress(address, sats, comment);
 
         // Process payments
         const paymentPromises = paymentsToMake.map(async (recipientData) => {
-          // Calculate amount: use fixed amount if specified, otherwise proportional split
-          const recipientAmount = (recipientData as any).fixedAmount || Math.floor((amount * recipientData.split) / totalSplit);
+          // Calculate proportional amount based on split
+          const recipientAmount = Math.floor((amount * recipientData.split) / totalSplit);
           
           if (recipientAmount <= 0) {
             console.log(`⏭️ Skipping ${recipientData.name || recipientData.address} - calculated amount is 0 sats`);
@@ -653,6 +644,7 @@ export function BitcoinConnectPayment({
         
       } else if (weblnAvailable && webln.keysend) {
         console.log(`⚡ Bitcoin Connect WebLN keysend: ${amount} sats split among recipients for "${description}"`);
+        payAddress = payAddressWithWebln(webln);
         
         // Separate recipients by type: node keys vs Lightning addresses
         const nodeRecipients = paymentsToMake.filter(r => r.type === 'node' || (r.address && r.address.length === 66 && !r.address.includes('@')));
@@ -662,8 +654,8 @@ export function BitcoinConnectPayment({
         
         // Process all payments in parallel for speed
         const paymentPromises = paymentsToMake.map(async (recipientData) => {
-          // Calculate amount: use fixed amount if specified, otherwise proportional split
-          const recipientAmount = (recipientData as any).fixedAmount || Math.floor((amount * recipientData.split) / totalSplit);
+          // Calculate proportional amount based on split
+          const recipientAmount = Math.floor((amount * recipientData.split) / totalSplit);
           
           if (recipientAmount <= 0) {
             console.log(`⏭️ Skipping ${recipientData.name || recipientData.address} - calculated amount is 0 sats`);
@@ -765,6 +757,7 @@ export function BitcoinConnectPayment({
         const nwcService = getNWCService();
         
         if (nwcService.isConnected()) {
+          payAddress = (address, sats, comment) => nwcService.payLightningAddress(address, sats, comment);
           for (const recipientData of paymentsToMake) {
             // Calculate proportional amount based on split
             const recipientAmount = Math.floor((amount * recipientData.split) / totalSplit);
@@ -830,11 +823,14 @@ export function BitcoinConnectPayment({
 
     // The wallet's part is over. The listener hears it now: the note and BoostBox have no time
     // limit, and must not make a paid boost look like one that still runs.
+    const wanted = boostRuns.maySend(started.id); // false: the listener put it away, here or in another tab
     const tracked = boostRuns.finish(started.id, problems.some((p) => p.mayBePaid));
     const windows = tracked ? openWindows.filter((w) => isSameBoost(w.current.target, target)) : [];
     const text = (message: string) => (windows.length > 0 ? message : boostTextFor(title, message));
 
     if (results.length > 0) {
+      // A boost that the listener put away hands the wallet nothing more
+      if (wanted && payAddress) void paySiteFee(payAddress);
       const problem = problems.length > 0 ? boostProblemText(results.length, problems) : undefined;
       if (problem) toast.warning(text(problem), 0); // 0: it stays until the listener closes it
       else if (windows.length === 0) toast.success(text(`${started.sats} sats sent.`), 0);
@@ -893,11 +889,11 @@ export function BitcoinConnectPayment({
             ? `No full confirmation for your boost of ${run.sats} sats (${sentAt(run)}). It may be paid. Look in your wallet before you boost again.`
             : `Your boost of ${run.sats} sats is on its way. You can close this box, but keep the page open.`}
         </p>
-      )}</div>
+      )}{!run && nobody && <p className="mt-4 mb-4 text-sm text-gray-300">No boost here: {nobody}.</p>}</div>
       <button
         key={`boost-button-${renderKey}-${isConnected}`}
         onClick={run ? putAway : handlePayment}
-        disabled={run ? !run.unanswered : !isConnected}
+        disabled={run ? !run.unanswered : !isConnected || !!nobody}
         className={`flex items-center gap-2 px-4 py-2 ${run?.unanswered ? 'bg-gray-700 hover:bg-gray-600 text-white' : 'bg-yellow-500 hover:bg-yellow-600 text-black'} disabled:bg-gray-600 disabled:text-gray-400 font-semibold rounded-lg transition-colors touch-manipulation min-w-[44px] min-h-[44px] ${className}`}
       >
         {loading ? (

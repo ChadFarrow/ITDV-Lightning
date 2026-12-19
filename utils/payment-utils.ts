@@ -4,7 +4,8 @@
 
 import { buildBoostagram, buildLnurlComment, customRecordOf, TLV_BOOSTAGRAM, TLV_TIP_NOTE, type BoostMetadata } from '@/lib/boostagram';
 import { boostProblemOf, boostProblemText, fromWebln, type BoostProblem } from '@/lib/boost-problems';
-import type { PaymentRecipient } from '@/lib/payment-recipients';
+import { whyNobodyIsPaid, type PaymentRecipient } from '@/lib/payment-recipients';
+import { payAddressWithWebln, paySiteFee } from '@/lib/site-fee';
 
 /**
  * Records for one auto-boost keysend, as UTF-8 text keyed by TLV type: the shape WebLN
@@ -26,9 +27,9 @@ function createAutoBoostRecords(metadata: BoostMetadata, recipient: PaymentRecip
 }
 
 /**
- * Make a Lightning payment using WebLN for auto boost. `recipients` holds the site fee too (its
- * `fixedAmount`). With nobody else to pay, nothing is sent: the answer has `nobodyToPay`, and the
- * reason in `error`. `problem` names the rows with no confirmed payment when others were paid.
+ * Make a Lightning payment using WebLN for auto boost, and the site fee after it (lib/site-fee.ts). With
+ * nobody to pay, nothing is sent: the answer has `nobodyToPay`, and the reason in `error`. `problem` names
+ * the rows with no confirmed payment when others were paid.
  */
 export async function makeAutoBoostPayment({
   amount,
@@ -52,20 +53,13 @@ export async function makeAutoBoostPayment({
       };
     }
 
+    const nobody = whyNobodyIsPaid(amount, recipients);
+    if (nobody) return { success: false, nobodyToPay: true, error: nobody };
+
     const totalSplit = recipients.reduce((sum, r) => sum + r.split, 0);
     const payments = recipients
-      .map((recipient) => ({ recipient, sats: recipient.fixedAmount || Math.floor((amount * recipient.split) / totalSplit) }))
+      .map((recipient) => ({ recipient, sats: Math.floor((amount * recipient.split) / totalSplit) }))
       .filter((p) => p.recipient.address && p.sats > 0);
-
-    // Never the site fee alone: also not when every share of the artists is less than 1 sat
-    if (payments.every((p) => p.recipient.fixedAmount)) {
-      const named = recipients.filter((r) => !r.fixedAmount && r.split > 0).length;
-      return {
-        success: false,
-        nobodyToPay: true,
-        error: named ? `${amount} sats are less than 1 sat for each of its ${named} payees` : 'its feed names nobody to pay'
-      };
-    }
 
     if (!webln.enabled) {
       await webln.enable();
@@ -94,22 +88,18 @@ export async function makeAutoBoostPayment({
 
     const results: any[] = [];
     const problems: BoostProblem[] = [];
-    let artistPaid = false;
     answers.forEach((answer, index) => {
       const { recipient } = payments[index];
       if (answer.status === 'fulfilled') {
         results.push(answer.value);
-        if (!recipient.fixedAmount) artistPaid = true;
       } else {
         problems.push(boostProblemOf(recipient, answer.reason));
         console.error(`❌ WebLN auto boost payment failed to ${recipient.name || recipient.address}:`, answer.reason);
       }
     });
 
-    // The site fee alone is no boost
-    if (!artistPaid) {
-      throw new Error(boostProblemText(0, problems, results.length > 0 ? 'Only the site fee was confirmed.' : undefined));
-    }
+    if (results.length === 0) throw new Error(boostProblemText(0, problems));
+    void paySiteFee(payAddressWithWebln(webln));
     return { success: true, results, problem: problems.length > 0 ? boostProblemText(results.length, problems) : undefined };
   } catch (error) {
     console.error('Auto boost payment failed:', error);
