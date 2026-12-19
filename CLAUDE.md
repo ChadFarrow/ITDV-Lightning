@@ -224,6 +224,8 @@ pair is in git history only (vibe-kit `global.md`).
   `check-boost-messages.ts`.
 - The keysend records of the manual and the auto boost drift apart (#16: two copies; hex text into WebLN).
   Pin: `check-boost-messages.ts`.
+- A value block read too deep: the parser gave a channel the payees of its first item, and gave a show the
+  payees of every song in it (317 rows for 21, 2026-12-19). Pin: `check-feed-fetch.ts`.
 - A boost that pays the wrong list: eight copies of the recipient code, so the auto boost paid addresses by
   keysend or only the site fee, and no keysend had the payee's `customKey` (2026-12-19). Pins:
   `check-boost-messages.ts`, `check-feed-fetch.ts`.

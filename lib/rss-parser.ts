@@ -145,6 +145,17 @@ function firstChildElement(parent: Element, names: string[]): Element | undefine
   return undefined;
 }
 
+/**
+ * The payees of a value block: its direct children only. A block can also hold
+ * <podcast:valueTimeSplit> elements, with the payees of a song that plays in that
+ * part of the show. `getElementsByTagName` finds those too, and then a boost of the
+ * show is split over every song in it (317 rows for a show with 21 payees).
+ */
+function recipientElementsOf(block: Element): Element[] {
+  return (Array.from(block.childNodes) as Element[])
+    .filter((node) => node.nodeName === 'podcast:valueRecipient' || node.nodeName === 'valueRecipient');
+}
+
 export class RSSParser {
   private static readonly logger = createErrorLogger('RSSParser');
 
@@ -679,12 +690,7 @@ export class RSSParser {
           if (trackValueType && trackValueMethod) {
             // Extract track value recipients
             const trackRecipients: RSSValueRecipient[] = [];
-            const trackRecipientElements1 = Array.from(trackValueElement.getElementsByTagName('podcast:valueRecipient'));
-            const trackRecipientElements2 = Array.from(trackValueElement.getElementsByTagName('valueRecipient'));
-            const allTrackRecipientElements = [...trackRecipientElements1, ...trackRecipientElements2];
-            
-            allTrackRecipientElements.forEach((recipientElement: unknown) => {
-              const element = recipientElement as Element;
+            recipientElementsOf(trackValueElement).forEach((element) => {
               const recipientType = element.getAttribute('type');
               const address = element.getAttribute('address');
               const splitStr = element.getAttribute('split');
@@ -947,12 +953,7 @@ export class RSSParser {
         if (type && method) {
           // Extract value recipients
           const recipients: RSSValueRecipient[] = [];
-          const recipientElements1 = Array.from(valueElement.getElementsByTagName('podcast:valueRecipient'));
-          const recipientElements2 = Array.from(valueElement.getElementsByTagName('valueRecipient'));
-          const allRecipientElements = [...recipientElements1, ...recipientElements2];
-          
-          allRecipientElements.forEach((recipientElement: unknown) => {
-            const element = recipientElement as Element;
+          recipientElementsOf(valueElement).forEach((element) => {
             const recipientType = element.getAttribute('type');
             const address = element.getAttribute('address');
             const splitStr = element.getAttribute('split');
