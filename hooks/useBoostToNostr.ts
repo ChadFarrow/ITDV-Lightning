@@ -30,8 +30,11 @@ export interface UseBoostToNostrReturn {
 }
 
 /**
- * Ask the server to sign and publish a boost under the site's Nostr identity.
- * The site's private key is server-only, so the browser cannot do this itself.
+ * Ask the server to sign and publish a boost under the site's Nostr identity. The browser
+ * never does it itself: the site's private key is server-only, and only the server knows
+ * whether this is the live site (lib/outbound-guard.ts). Until 2026-12-19 a page without
+ * NEXT_PUBLIC_SITE_NOSTR_NPUB signed with a key of its own and published to the public
+ * relays, so the boosts of a local test looked like real ones there.
  */
 async function postBoostViaServer(
   amount: number,
@@ -46,6 +49,10 @@ async function postBoostViaServer(
     });
 
     const data = await response.json().catch(() => ({}));
+
+    if (data?.skipped) {
+      return { event: {} as Event, eventId: '', success: false, skipped: true, error: data.reason };
+    }
 
     if (!response.ok || !data?.success) {
       return {
@@ -77,10 +84,6 @@ export function useBoostToNostr(options: UseBoostToNostrOptions = {}): UseBoostT
   const [error, setError] = useState<string | null>(null);
   const [publicKey, setPublicKey] = useState<string | null>(null);
   const [isSubscribed, setIsSubscribed] = useState(false);
-  // True when boosts are signed by the server under the site identity rather
-  // than by a key held in this browser.
-  const [usesSiteIdentity, setUsesSiteIdentity] = useState(false);
-  
   const serviceRef = useRef<ReturnType<typeof getBoostToNostrService>>();
   const subscriptionRef = useRef<MinimalSubscription | null>(null);
 
@@ -90,7 +93,8 @@ export function useBoostToNostr(options: UseBoostToNostrOptions = {}): UseBoostT
     
     // The site's public key is safe to ship; its private key is not. Signing
     // under the site identity happens server-side in /api/nostr/publish — see
-    // that route for why. Here we only note whether that path is available.
+    // that route for why. No note is signed here: a key of this browser only fills
+    // `publicKey`, which BitcoinConnect needs before it asks for a note.
     const siteNpub = process.env.NEXT_PUBLIC_SITE_NOSTR_NPUB;
 
     if (siteNpub) {
@@ -98,7 +102,6 @@ export function useBoostToNostr(options: UseBoostToNostrOptions = {}): UseBoostT
         const { type, data } = nip19.decode(siteNpub);
         if (type === 'npub' && typeof data === 'string') {
           setPublicKey(data);
-          setUsesSiteIdentity(true);
         } else {
           fallbackToUserKeys();
         }
@@ -167,29 +170,11 @@ export function useBoostToNostr(options: UseBoostToNostrOptions = {}): UseBoostT
     track: TrackMetadata,
     comment?: string
   ): Promise<BoostResult> => {
-    if (!serviceRef.current) {
-      return {
-        event: {} as Event,
-        eventId: '',
-        success: false,
-        error: 'Service not initialized'
-      };
-    }
-
     setIsPosting(true);
     setError(null);
 
     try {
-      // Under the site identity the browser has no key to sign with — the
-      // server holds it. Anything else signs locally as before.
-      const result = usesSiteIdentity
-        ? await postBoostViaServer(amount, track, comment)
-        : await serviceRef.current.postBoost({
-            amount,
-            track,
-            comment,
-            tags: track.artist ? [`#${track.artist.replace(/\s+/g, '')}`, `#nowplaying`] : [`#nowplaying`]
-          });
+      const result = await postBoostViaServer(amount, track, comment);
 
       if (result.success) {
         // Add to history
@@ -206,7 +191,7 @@ export function useBoostToNostr(options: UseBoostToNostrOptions = {}): UseBoostT
         window.dispatchEvent(new CustomEvent('newBoost', { 
           detail: { event: result.event, track, amount, comment } 
         }));
-      } else {
+      } else if (!result.skipped) {
         setError(result.error || 'Failed to post boost');
       }
 
@@ -223,10 +208,7 @@ export function useBoostToNostr(options: UseBoostToNostrOptions = {}): UseBoostT
     } finally {
       setIsPosting(false);
     }
-    // usesSiteIdentity decides whether we sign here or ask the server to, so it
-    // must be a dependency — with an empty array this closure would capture the
-    // initial `false` and always try (and fail) to sign without a local key.
-  }, [usesSiteIdentity]);
+  }, []);
 
   // Subscribe to live boosts
   const subscribeToBoosts = useCallback((trackTitle?: string, artist?: string) => {

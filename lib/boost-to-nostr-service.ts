@@ -72,8 +72,9 @@ export interface BoostResult {
   event: Event;
   eventId: string;
   success: boolean;
+  /** Not the live site: nothing was sent, on purpose. `error` says why. */
+  skipped?: boolean;
   error?: string;
-  nevent?: string; // Include nevent for sharing
 }
 
 export interface ZapRequestOptions {
@@ -229,46 +230,6 @@ export class BoostToNostrService {
   }
 
   /**
-   * Publish boost note to Nostr relays asynchronously
-   */
-  private async publishBoostNoteAsync(event: Event, nevent: string): Promise<void> {
-    try {
-      const publishPromises = this.pool.publish(this.relays, event);
-      
-      // Wait for publish results with detailed logging
-      const results = await Promise.allSettled(publishPromises);
-      
-      let successCount = 0;
-      let failureCount = 0;
-      
-      results.forEach((result, index) => {
-        if (result.status === 'fulfilled') {
-          console.log(`✅ Published to ${this.relays[index]}`);
-          successCount++;
-        } else {
-          console.warn(`❌ Failed to publish to ${this.relays[index]}:`, result.reason);
-          failureCount++;
-        }
-      });
-      
-      console.log(`📊 Publish results: ${successCount} successful, ${failureCount} failed`);
-      
-      if (successCount > 0) {
-        console.log('🎵 Boost note published successfully to Nostr relays');
-        console.log(`🔗 View your boost: https://primal.net/e/${event.id}`);
-        console.log(`🔗 Alternative: https://snort.social/e/${event.id}`);
-        console.log(`🔗 Nostr reference: nostr:${nevent}`);
-        console.log(`👤 Your Nostr profile: https://primal.net/p/${getPublicKey(this.secretKey!)}`);
-      } else {
-        console.error('❌ Failed to publish to any relays');
-      }
-    } catch (publishError) {
-      console.warn('⚠️ Failed to publish boost note:', publishError);
-      throw publishError;
-    }
-  }
-
-  /**
    * Create a boost post for Nostr with detailed track info
    */
   private createBoostContent(options: BoostOptions): string {
@@ -306,9 +267,9 @@ export class BoostToNostrService {
   }
 
   /**
-   * Build and sign a boost note without publishing it. postBoost publishes it in
-   * the background, which suits the browser. /api/nostr/publish waits on
-   * lib/relay-publish.ts instead, because a Vercel function stops once it answers.
+   * Build and sign a boost note without publishing it. Nothing in this class sends an
+   * event: only /api/nostr/publish does, because it can tell the live site from a test
+   * (lib/outbound-guard.ts). Until 2026-12-19 a postBoost here also published, from the browser.
    */
   signBoost(options: BoostOptions): { event: Event; nevent: string } {
     if (!this.secretKey) {
@@ -428,68 +389,9 @@ export class BoostToNostrService {
     return { event, nevent };
   }
 
-  /** The relays this service publishes to. */
+  /** The public relays of the boost notes. */
   getRelays(): string[] {
     return this.relays.slice();
-  }
-
-  /**
-   * Post a boost to Nostr
-   */
-  async postBoost(options: BoostOptions): Promise<BoostResult> {
-    console.log('🚀 postBoost called directly with options:', {
-      amount: options.amount,
-      trackTitle: options.track?.title,
-      trackArtist: options.track?.artist,
-      guid: options.track?.guid,
-      feedGuid: options.track?.feedGuid,
-      publisherGuid: options.track?.publisherGuid
-    });
-    
-    if (!this.secretKey || !this.publicKey) {
-      console.log('❌ postBoost failed: No keys configured');
-      return {
-        event: {} as Event,
-        eventId: '',
-        success: false,
-        error: 'No keys configured. Call setKeys() or generateKeys() first.'
-      };
-    }
-
-    try {
-      const { event, nevent } = this.signBoost(options);
-
-      // Publish to relays asynchronously to avoid blocking payment flow
-      console.log('📡 Publishing boost note to relays asynchronously:', this.relays);
-      console.log('📝 Event details:', {
-        id: event.id,
-        kind: event.kind,
-        created_at: event.created_at,
-        tags: event.tags,
-        content: event.content.substring(0, 100) + '...',
-        nevent: `nostr:${nevent}`
-      });
-      
-      // Don't await - publish in background to avoid blocking payment response
-      this.publishBoostNoteAsync(event, nevent).catch(error => {
-        console.warn('⚠️ Background Nostr publishing failed:', error);
-      });
-
-      return {
-        event,
-        eventId: event.id,
-        success: true,
-        nevent: `nostr:${nevent}` // Include nevent for sharing
-      };
-    } catch (error) {
-      console.error('Error posting boost to Nostr:', error);
-      return {
-        event: {} as Event,
-        eventId: '',
-        success: false,
-        error: error instanceof Error ? error.message : 'Failed to post boost'
-      };
-    }
   }
 
   /**
@@ -698,55 +600,6 @@ export class BoostToNostrService {
       // Start checking
       checkForReceipt();
     });
-  }
-
-  /**
-   * Post a boost with automatic zap (full flow)
-   */
-  async postBoostWithZap(
-    options: BoostOptions & { 
-      recipientPubkey: string;
-      lnurlOrAddress: string;
-    }
-  ): Promise<BoostResult & { 
-    zapRequest?: ZapRequest;
-    paymentPreimage?: string;
-    zapReceipt?: ZapReceipt;
-  }> {
-    try {
-      // Execute the full zap flow
-      const zapResult = await this.executeZap(options.lnurlOrAddress, {
-        amount: options.amount * 1000, // Convert sats to millisats
-        recipientPubkey: options.recipientPubkey,
-        comment: options.comment,
-        relays: this.relays,
-        track: options.track,
-        lnurl: options.lnurlOrAddress
-      });
-
-      // Update options with the zap receipt if we got one
-      if (zapResult.receipt) {
-        options.zapReceipt = zapResult.receipt;
-      }
-
-      // Post the boost note with zap info
-      const boostResult = await this.postBoost(options);
-
-      return {
-        ...boostResult,
-        zapRequest: zapResult.zapRequest,
-        paymentPreimage: zapResult.paymentPreimage,
-        zapReceipt: zapResult.receipt
-      };
-    } catch (error) {
-      console.error('Failed to post boost with zap:', error);
-      return {
-        event: {} as Event,
-        eventId: '',
-        success: false,
-        error: error instanceof Error ? error.message : 'Unknown error'
-      };
-    }
   }
 
   /**

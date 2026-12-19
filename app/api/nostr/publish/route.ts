@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { nip19 } from 'nostr-tools';
+import { finalizeEvent, nip19 } from 'nostr-tools';
 import { BoostToNostrService, type TrackMetadata } from '@/lib/boost-to-nostr-service';
 import { publishToRelays } from '@/lib/relay-publish';
 import { APP_NAME } from '@/lib/boostagram';
 import { MAX_NAME_LENGTH } from '@/lib/boost-note';
+import { isLiveSite, testNoteOf, testRelaysOf } from '@/lib/outbound-guard';
 
 /**
  * Sign and publish a boost note as the site's Nostr identity.
@@ -17,6 +18,10 @@ import { MAX_NAME_LENGTH } from '@/lib/boost-note';
  * Because this endpoint signs as the site, it is deliberately narrow: it builds
  * the event itself from validated boost fields rather than signing a
  * caller-supplied event, so it can only ever emit a boost note.
+ *
+ * Only the live site posts a boost note, and only there the public relays get it
+ * (lib/outbound-guard.ts). Anywhere else a test note goes to the relays that the test
+ * names, and with none named nothing is sent.
  */
 
 export const runtime = 'nodejs';
@@ -100,6 +105,18 @@ function decodeSiteSecretKey(): Uint8Array | null {
 }
 
 export async function POST(request: NextRequest) {
+  const live = isLiveSite(process.env);
+  const testRelays = testRelaysOf(process.env);
+  // Before every other check, so that a probe shows which of the two a deployment is
+  // (docs/boost-notes.md). Status 200: for a test this is no error.
+  if (!live && testRelays.length === 0) {
+    return NextResponse.json({
+      success: false,
+      skipped: true,
+      reason: 'No note was sent: this is not the live site, and NOSTR_TEST_RELAYS names no relay',
+    });
+  }
+
   const secretKey = decodeSiteSecretKey();
   if (!secretKey) {
     // The client does not fall back to another key: when NEXT_PUBLIC_SITE_NOSTR_NPUB
@@ -174,20 +191,25 @@ export async function POST(request: NextRequest) {
 
   try {
     const service = new BoostToNostrService([], secretKey);
-    const { event } = service.signBoost({
-      amount,
-      track,
-      comment,
-      tags: track.artist
-        ? [`#${track.artist.replace(/\s+/g, '')}`, '#nowplaying']
-        : ['#nowplaying'],
-    });
+    const event = live
+      ? service.signBoost({
+          amount,
+          track,
+          comment,
+          tags: track.artist
+            ? [`#${track.artist.replace(/\s+/g, '')}`, '#nowplaying']
+            : ['#nowplaying'],
+        }).event
+      : finalizeEvent(
+          { kind: 1, created_at: Math.floor(Date.now() / 1000), ...testNoteOf(APP_NAME) },
+          secretKey
+        );
 
-    // Wait for the relays before answering. postBoost publishes in the background,
-    // and a Vercel function stops once it has answered, so from 2026-08-04 to
+    // Wait for the relays before answering. A Vercel function stops once it has
+    // answered, and the route once published in the background, so from 2026-08-04 to
     // 2026-10-30 every boost was signed, reported as a success, and never reached
     // a relay. Success now means at least one relay sent its OK.
-    const published = await publishToRelays(event, service.getRelays());
+    const published = await publishToRelays(event, live ? service.getRelays() : testRelays);
     console.log(
       `Nostr boost ${event.id}: ${published.accepted.length} relay(s) accepted, ${published.failed.length} failed`,
       published.failed

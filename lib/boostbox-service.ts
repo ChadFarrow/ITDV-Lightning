@@ -6,7 +6,8 @@
  * stores the record with the server-only BOOSTBOX_API_KEY and sets app_name and
  * timestamp itself. The browser never holds a BoostBox key: until 2026-12-05 it sent
  * NEXT_PUBLIC_BOOSTBOX_API_KEY, so the key was in the public bundle. When the server
- * has no key the route answers 503, and this answers null.
+ * has no key the route answers 503, and this answers null. It also answers null when the
+ * route stores nothing because this is not the live site (200, `skipped`).
  */
 
 import { feedTitleOf, senderNameOf, type BoostAction, type BoostMetadata } from '@/lib/boostagram';
@@ -48,6 +49,8 @@ export async function postToBoostBox(
       console.log('✅ BoostBox post successful:', data);
       return data;
     }
+
+    if (response.status === 200) return null;
 
     console.warn(`⚠️ BoostBox post failed with status ${response.status}`);
     return null;
