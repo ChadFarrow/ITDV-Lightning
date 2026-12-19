@@ -19,6 +19,8 @@ interface UseImageLoaderOptions {
   onError?: (error: Error) => void;
 }
 
+const log = logger.component('useImageLoader');
+
 export function useImageLoader({
   src,
   fallbackSrc,
@@ -39,8 +41,6 @@ export function useImageLoader({
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
   const imgRef = useRef<HTMLImageElement | null>(null);
   
-  const log = logger.component('useImageLoader');
-
   const clearImageTimeout = useCallback(() => {
     if (timeoutRef.current) {
       clearTimeout(timeoutRef.current);
@@ -93,7 +93,7 @@ export function useImageLoader({
     );
     // `src` is not referenced here — this closure works off its own `imageSrc`
     // argument — and `clearTimeout` is the global, not a reactive value.
-  }, [maxRetries, retryDelay, timeout, onLoad, log, clearImageTimeout]);
+  }, [maxRetries, retryDelay, timeout, onLoad, clearImageTimeout]);
 
   const retry = useCallback(async () => {
     log.debug(`Retrying image load, current retry count: ${state.retryCount}`);
@@ -120,7 +120,7 @@ export function useImageLoader({
       }));
       onError?.(error as Error);
     }
-  }, [currentSrc, fallbackSrc, state.retryCount, loadImage, onError, log]);
+  }, [currentSrc, fallbackSrc, state.retryCount, loadImage, onError]);
 
   // Load image when src changes
   useEffect(() => {

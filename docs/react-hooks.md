@@ -53,6 +53,16 @@ populated `relatedAlbums`/`podrollAlbums`, which were read only by a `getCombine
 nothing called. Chasing the closure bug first, and only then checking who consumed the output, meant
 fixing ~240 lines that were then deleted outright. Check the consumer before the mechanism.
 
+**A value that a hook makes in each render is not a dependency.** `useDeviceDetection` called
+`logger.component('useDeviceDetection')` in its body and listed the result in an effect that sets state.
+`logger.component()` returns a new object each time, so the effect ran after every render and caused the
+next one. `VideoPlayer` uses the hook, so from 2025-11-09 to 2026-12-19 a page with a video rendered without
+end (more than 80,000 DOM changes a second, one CPU), and **no link of that page worked**: Next follows a
+link in a transition, and a page that always has a new render waiting never gets to it. Browser Back worked,
+because React renders the transition of a `popstate` at once. `exhaustive-deps` does not see this: it knows object
+literals, not calls. So `logger.component()` stands at the top of the file, and `.eslintrc.json`
+(`no-restricted-syntax`) refuses it inside a function. Pins: that rule, and `scripts/e2e-video-back.mjs`.
+
 **Declare a callback before whatever names it in a dependency array.** Dependency arrays evaluate at
 render time, so naming a `const` declared further down throws a TDZ `ReferenceError` — this is why
 `loadAlbumsData` sits above `loadCriticalAlbums` in `app/page.tsx` and why `PublisherDetailClient`'s
