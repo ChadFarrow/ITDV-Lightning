@@ -7,11 +7,11 @@
  * .github/workflows/refresh-payees.yml runs it every night and commits the result to main. It sends GET
  * requests only. The rules are in lib/payee-refresh.ts. Exit 1: an album or a list kept its old payees
  * because of a problem. In GitHub Actions it exits 0 then, and sets the outputs `albums` (the titles with new payees)
- * and `problems` (how many).
+ * and `problems` (how many fail the run: LAST_PROBLEMS is the file with those of the last run).
  */
 import { lookup } from 'dns/promises';
-import { appendFileSync, readFileSync, writeFileSync } from 'fs';
-import { refreshAlbums, type CachedAlbum } from '../lib/payee-refresh';
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'fs';
+import { problemsToReport, refreshAlbums, type CachedAlbum } from '../lib/payee-refresh';
 import { RSSCache } from '../lib/rss-cache';
 import { RSSParser } from '../lib/rss-parser';
 
@@ -46,8 +46,13 @@ async function main() {
   const titles = changed.map((album) => album.title).sort().join(', ');
   say(`${cached.length} feeds. New payees: ${titles || 'none'}.`);
   problems.forEach((problem) => say(`The old payees stay. ${problem}`));
-  if (process.env.GITHUB_OUTPUT) {
-    appendFileSync(process.env.GITHUB_OUTPUT, `albums=${titles.replace(/\s+/g, ' ')}\nproblems=${problems.length}\n`);
+  const { GITHUB_OUTPUT, LAST_PROBLEMS } = process.env;
+  if (GITHUB_OUTPUT) {
+    const lastRun = LAST_PROBLEMS && existsSync(LAST_PROBLEMS) ? readFileSync(LAST_PROBLEMS, 'utf8').split('\n') : [];
+    if (LAST_PROBLEMS) writeFileSync(LAST_PROBLEMS, problems.join('\n'));
+    const report = problemsToReport(problems, lastRun, new Date()).length;
+    say(`${problems.length} problems, ${report} to report.`);
+    appendFileSync(GITHUB_OUTPUT, `albums=${titles.replace(/\s+/g, ' ')}\nproblems=${report}\n`);
   } else if (problems.length > 0) {
     process.exitCode = 1;
   }

@@ -23,8 +23,9 @@ the git history says who got paid from when. `lib/payee-refresh.ts` has the rule
   cannot be a payee: no type or address, a share that is not a whole number, a node key or an address that is none, a
   host that is not in DNS, or a name that is another Lightning address than the row's own (a typing mistake in one of the
   two). The other lists of the album are taken over.
-- In both cases the run fails, so GitHub mails it, every night until the feed is right. The log is public: it names the
-  album and the song, and never the row. For a change that is right but breaks a rule (an artist took a song out of the
+- In both cases the run fails, so GitHub mails it. A problem that the last run had too fails the run on Mondays only (the
+  cache of Actions holds the problems of the last run). The log is public: it names the album and the song, and never
+  the row. For a change that is right but breaks a rule (an artist took a song out of the
   feed), press reparse in the admin page: it has none of these rules.
 - **A revert alone does not hold:** the next night takes the same payees over again. To keep old payees against a feed,
   turn off "refresh payees" under Actions first, then revert.

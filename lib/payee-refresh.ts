@@ -45,11 +45,12 @@ const isAddress = (text?: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text || '
 
 const payeeOf = (r: PaymentRecipient) => [r.type, r.address, r.name].join(' | ');
 
-async function isPayee({ type, address, name }: PaymentRecipient, hostExists: HostExists): Promise<boolean> {
+async function isPayee({ type, address, name: label = '' }: PaymentRecipient, hostExists: HostExists): Promise<boolean> {
   if (type === 'node') return /^0[23][0-9a-f]{64}$/i.test(address);
   if (type !== 'lnaddress' || !isAddress(address)) return false;
   // A name that is another address: one of the two is a typing mistake
-  if (isAddress(name) && name!.toLowerCase() !== address.toLowerCase()) return false;
+  const name = label.trim();
+  if (isAddress(name) && name.toLowerCase() !== address.toLowerCase()) return false;
   return hostExists(address.split('@')[1]);
 }
 
@@ -62,7 +63,7 @@ async function refreshPayees(old: CachedAlbum, fresh: CachedAlbum | null, hostEx
   if (lost.length > 0) throw new Error(`not in the feed any more: ${lost.map((track) => track.title).join(', ')}`);
 
   async function takeOver<T extends Payable>(cached: T, item: Payable, what: string): Promise<T> {
-    if (listOf(cached) === listOf(item)) return cached;
+    if (listOf(cached) === listOf(item) && !item.value?.unreadable) return cached;
     // A row that the old list has too is no reason to keep the old list
     const had = rowsOf(cached).map(payeeOf);
     const good = (await Promise.all(rowsOf(item).map(async (r) => r.split >= 0 && (had.includes(payeeOf(r)) || isPayee(r, hostExists))))).every(Boolean);
@@ -102,3 +103,7 @@ export async function refreshAlbums(
   const titles = changed.map((album) => album.title).join(', ');
   return { changed: [], problems: [...problems, `${changed.length} albums have new payees, more than ${MAX_ALBUMS}: ${titles}`] };
 }
+
+/** The problems that fail the run: a new one each night, one that the last run had too on Mondays only. */
+export const problemsToReport = (problems: string[], lastRun: string[], now: Date): string[] =>
+  now.getUTCDay() === 1 ? problems : problems.filter((problem) => !lastRun.includes(problem));

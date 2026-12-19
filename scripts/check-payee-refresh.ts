@@ -6,7 +6,7 @@
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { MAX_ALBUMS, refreshAlbums, type CachedAlbum } from '../lib/payee-refresh';
+import { MAX_ALBUMS, problemsToReport, refreshAlbums, type CachedAlbum } from '../lib/payee-refresh';
 import { RSSCache } from '../lib/rss-cache';
 import { RSSParser } from '../lib/rss-parser';
 
@@ -91,6 +91,7 @@ async function main() {
     ['an address with no host', pays(row('a@b'))],
     ['a host that does not exist', pays(row(OTHER, 95), row('a@gone.example', 5))],
     ['a name that is another address', pays(row(OTHER, 95), row('a@exmaple.com', 5, { name: 'a@example.com' }))],
+    ['a name that is another address, with a space', pays(row('a@exmaple.com', 100, { name: 'a@example.com ' }))],
     ['a node key as an address', pays({ ...row(OTHER), type: 'lnaddress' })],
     ['an unknown type, with a node key', pays(row(OTHER, 50), { ...row(OTHER), type: 'wallet' })],
     ['an unknown type, with an address', pays(row(OTHER, 50), { ...row('a@example.com'), type: 'keysend' })],
@@ -142,6 +143,9 @@ async function main() {
     const result = await one(inCache, () => read(readable(NODE) + bad, readable(NODE) + bad));
     equal([result.changed.length, result.problems.length], [0, 2], `XML with ${what}: the lists of the album and of the song stay`);
   }
+  const added = readable(NODE) + readable(OTHER) + payee('name="X" type="node" address="" split="50"');
+  const result = await one(inCache, () => read(added, readable(NODE) + readable(OTHER)));
+  equal([result.changed.length, result.problems.length], [0, 1], 'XML with a new row that nobody can read, and the same other rows: reported');
   rmSync(cacheDir, { recursive: true, force: true });
 
   // One bad feed does not stop the others; too many changes stop all
@@ -152,6 +156,12 @@ async function main() {
   equal((await refreshAlbums(many(MAX_ALBUMS), changeAll, hostExists)).changed.length, MAX_ALBUMS, `${MAX_ALBUMS} changed albums are written`);
   const tooMany = await refreshAlbums(many(MAX_ALBUMS + 1), changeAll, hostExists);
   equal([tooMany.changed.length, tooMany.problems.length], [0, 1], `${MAX_ALBUMS + 1} changed albums: nothing is written, and it is reported`);
+
+  // No mail every night for the same problem
+  const [thursday, monday] = [new Date('2026-12-24T09:23:00Z'), new Date('2026-12-28T09:23:00Z')];
+  equal(problemsToReport(['a', 'b'], ['a'], thursday), ['b'], 'a problem of the last run does not fail this run, a new one does');
+  equal(problemsToReport(['a'], [], thursday), ['a'], 'with no record of the last run, each problem is new');
+  equal(problemsToReport(['a'], ['a'], monday), ['a'], 'on Mondays a known problem fails the run too');
 
   // The real cache: two songs of one album must not go by the same key
   const { albums } = JSON.parse(readFileSync(join(__dirname, '../public/static-albums.json'), 'utf8'));
