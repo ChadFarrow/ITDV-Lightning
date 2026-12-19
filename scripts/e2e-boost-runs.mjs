@@ -12,6 +12,7 @@
 //   closed   song windows: song A ends while song B's window is open; A ends while no window is open
 //   reload   a reload while the payment runs; the double tap on "I looked in my wallet"
 //   silent   the wallet never answers, then answers late
+//   late     the wallet answers while the window says "may be paid": paid, then refused
 //   refused  the wallet refuses while the window is closed: Send is back; then it gives up ("timeout")
 //   partial  one row is paid and the others get no answer
 //   tabs     the same song in two tabs
@@ -99,13 +100,14 @@ function inPage(webln, timers) {
   localStorage.setItem('lightning_enabled', 'true');
   window.__asked = [];
   if (!webln) return;
+  // Payees can share a node, so a row is the node and the payee's name
   const ask = (what) => new Promise((resolve, reject) => {
     window.__asked.push(what);
     // __answer(null) pays what waits, __answer('text') refuses it
     (window.__waiting ||= []).push((error) => (error ? reject(new Error(error)) : resolve({ preimage: '00' })));
   });
   window.__answer = (error) => { for (const a of (window.__waiting || []).splice(0)) a(error); };
-  window.webln = { enabled: true, enable: async () => {}, keysend: (args) => ask(args.destination), sendPayment: ask };
+  window.webln = { enabled: true, enable: async () => {}, keysend: (args) => ask(`${args.destination} ${JSON.parse(args.customRecords['7629169']).name}`), sendPayment: ask };
 }
 
 // ---------- CDP ----------
@@ -123,7 +125,7 @@ function send(method, params = {}, sessionId) {
 }
 
 async function openTab(browserContextId, { webln, screen }) {
-  const { targetId } = await send('Target.createTarget', { url: 'about:blank', browserContextId, newWindow: true }); // a tab behind another one does not render
+  const { targetId } = await send('Target.createTarget', { url: 'about:blank', browserContextId });
   const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
   const cdp = (method, params) => send(method, params, sessionId);
   await cdp('Page.enable');
@@ -161,7 +163,10 @@ async function openTab(browserContextId, { webln, screen }) {
       if (!b) return null;
       const r = b.getBoundingClientRect();
       const status = b.parentElement.querySelector('p[role=status]');
-      return { button: b.textContent.trim(), disabled: b.disabled, status: status?.textContent || '', size: [Math.round(r.width), Math.round(r.height)], overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth };
+      // Is the status line on the screen, with no scroll?
+      const at = status?.getBoundingClientRect();
+      const seen = !!at && [at.top + 2, at.bottom - 2].every((y) => status.contains(document.elementFromPoint(at.left + at.width / 2, y)));
+      return { button: b.textContent.trim(), disabled: b.disabled, status: status?.textContent || '', seen, size: [Math.round(r.width), Math.round(r.height)], overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth };
     }),
     waitWin: async (pattern, ms) => {
       await until((p) => [...document.querySelectorAll('button')].some((x) => new RegExp(p).test(x.textContent.trim())), [pattern], ms);
@@ -207,8 +212,9 @@ const lanes = {
     await tab.press('^Send', 2); // a double tap
     await sleep(1500);
     const rows = await tab.asked();
+    const payees = await tab.run(() => new Set(window.__asked).size);
     const running = await tab.win();
-    check(lane, rows > 0 && /^Processing/.test(running.button), `the payment runs: ${rows} rows`);
+    check(lane, rows > 1 && rows === payees && /^Processing/.test(running.button), `a double tap on Send pays each payee once: ${rows} rows, ${payees} payees`);
     await tab.close();
     check(lane, (await tab.win()) === null, 'the window is closed');
     await openAlbum(tab);
@@ -216,7 +222,7 @@ const lanes = {
     const again = await tab.win();
     check(lane, /^Processing/.test(again.button) && again.disabled, `the window opens again on the payment (${again.button})`);
     check(lane, again.status.includes(`${sats} sats`) && !NOT_PAID.test(again.status), `it says so: "${again.status}"`);
-    check(lane, again.overflow <= 0, `no sideways scroll at 390 px (${again.overflow})`);
+    check(lane, again.seen && again.overflow <= 0, `on the screen at 390 px with no scroll, also not sideways (${again.overflow})`);
     await tab.shot('album-running-phone');
     await tab.press('^Send');
     await sleep(500);
@@ -273,7 +279,7 @@ const lanes = {
     const after = await tab.waitWin('^(Send|I looked)');
     check(lane, after.button === 'I looked in my wallet', `after a reload the window offers no Send (${after.button})`);
     check(lane, /may be paid/.test(after.status) && !NOT_PAID.test(after.status), `it says: "${after.status}"`);
-    check(lane, after.size[0] >= 44 && after.size[1] >= 44 && after.overflow <= 0, `the button is ${after.size.join(' by ')}, no sideways scroll`);
+    check(lane, after.seen && after.size[0] >= 44 && after.size[1] >= 44 && after.overflow <= 0, `the text is on the screen with no scroll, the button is ${after.size.join(' by ')}`);
     await tab.shot('album-reloaded-phone');
     await tab.press('^I looked');
     await tab.press('^(I looked|Send)'); // the second tap of a double tap
@@ -306,6 +312,27 @@ const lanes = {
     await tab.answer();
     const toasts = await tab.toasts();
     check(lane, /^Send/.test((await tab.win())?.button) && toasts.length === 1 && /sats sent\./.test(toasts[0]), `a late answer is told, and closes no window: ${JSON.stringify(toasts)}`);
+  },
+
+  async late(lane, context) {
+    const tab = await openTab(context, { webln: true, screen: PHONE });
+    await tab.go(`/album/${ALBUM}`, boostButton);
+    await openSong(tab, 0);
+    await tab.waitWin('^Send');
+    await tab.press('^Send');
+    await tab.waitWin('^I looked', 12000);
+    await tab.answer();
+    check(lane, (await tab.win()) === null, 'paid while the window says "may be paid": the window closes, as after a normal boost');
+    await openSong(tab, 0);
+    const next = await tab.waitWin('^(Send|I looked)');
+    check(lane, /^Send/.test(next.button) && !next.status, 'and the boost is not remembered any more');
+    await tab.press('^Send');
+    const box = await tab.waitWin('^I looked', 12000);
+    await tab.answer('User rejected');
+    const after = await tab.win();
+    const toasts = await tab.toasts();
+    check(lane, box?.button === 'I looked in my wallet' && /^Send/.test(after.button) && !after.status, `refused while it says so: Send is back (${after.button})`);
+    check(lane, toasts.length === 1 && /User rejected/.test(toasts[0]), `and a toast says why: ${JSON.stringify(toasts)}`);
   },
 
   async refused(lane, context) {
@@ -377,7 +404,7 @@ const lanes = {
     await tab.close();
     await open();
     const again = await tab.waitWin('^(Send|Processing)');
-    check(lane, rows > 0 && /^Processing/.test(again.button) && again.overflow <= 0, `Now Playing opens again on the payment (${again.button})`);
+    check(lane, rows > 0 && /^Processing/.test(again.button) && again.seen && again.overflow <= 0, `Now Playing opens again on the payment (${again.button})`);
     await tab.shot('nowplaying-running-phone');
     await tab.run(() => document.querySelector('button[title="Next track"]').click());
     const next = await tab.waitWin('^Send');
