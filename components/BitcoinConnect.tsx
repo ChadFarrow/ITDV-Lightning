@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useId, useState, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { Zap, Wallet, Loader2 } from 'lucide-react';
 import { useBitcoinConnect } from '@/contexts/BitcoinConnectContext';
@@ -24,7 +24,7 @@ import {
   type BoostMetadata,
 } from '@/lib/boostagram';
 import { whyNobodyIsPaid, type PaymentRecipient } from '@/lib/payment-recipients';
-import { payAddressWithWebln, paySiteFee, type PayAddress } from '@/lib/site-fee';
+import { payAddressWithWebln, paySiteFee, SITE_FEE, type PayAddress } from '@/lib/site-fee';
 
 declare global {
   namespace JSX {
@@ -238,6 +238,7 @@ export function BitcoinConnectPayment({
   }, [album, guid, title]);
   const loading = !!run && !run.unanswered;
   const nobody = whyNobodyIsPaid(amount, recipients);
+  const sendNoteId = useId();
 
   const windowRef = useRef({ target, onSuccess });
   windowRef.current = { target, onSuccess };
@@ -889,11 +890,14 @@ export function BitcoinConnectPayment({
             ? `No full confirmation for your boost of ${run.sats} sats (${sentAt(run)}). It may be paid. Look in your wallet before you boost again.`
             : `Your boost of ${run.sats} sats is on its way. You can close this box, but keep the page open.`}
         </p>
-      )}{!run && nobody && <p className="mt-4 mb-4 text-sm text-gray-300">No boost here: {nobody}.</p>}</div>
+      )}{!run && nobody && <p id={sendNoteId} className="mt-4 mb-4 text-sm text-gray-300">No boost here: {nobody}.</p>}</div>
+      {/* Not in the live region: a screen reader would read it at each key of the amount */}
+      {!run && !nobody && <p id={sendNoteId} className="mt-4 mb-2 text-sm text-gray-300">+ {SITE_FEE.sats} sats site fee ({amount + SITE_FEE.sats} sats in all)</p>}
       <button
         key={`boost-button-${renderKey}-${isConnected}`}
         onClick={run ? putAway : handlePayment}
         disabled={run ? !run.unanswered : !isConnected || !!nobody}
+        aria-describedby={run ? undefined : sendNoteId}
         className={`flex items-center gap-2 px-4 py-2 ${run?.unanswered ? 'bg-gray-700 hover:bg-gray-600 text-white' : 'bg-yellow-500 hover:bg-yellow-600 text-black'} disabled:bg-gray-600 disabled:text-gray-400 font-semibold rounded-lg transition-colors touch-manipulation min-w-[44px] min-h-[44px] ${className}`}
       >
         {loading ? (

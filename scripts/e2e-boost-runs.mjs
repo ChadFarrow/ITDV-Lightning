@@ -274,7 +274,8 @@ async function openTab(browserContextId, { webln, screen, fixtures = false }) {
       // Is the status line on the screen, with no scroll?
       const at = status?.getBoundingClientRect();
       const seen = !!at && [at.top + 2, at.bottom - 2].every((y) => status.contains(document.elementFromPoint(at.left + at.width / 2, y)));
-      return { button: b.textContent.trim(), disabled: b.disabled, status: status?.textContent || '', seen, size: [Math.round(r.width), Math.round(r.height)], overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth };
+      const note = document.getElementById(b.getAttribute('aria-describedby'))?.textContent || ''; // a screen reader reads it with the button
+      return { button: b.textContent.trim(), note, disabled: b.disabled, status: status?.textContent || '', seen, size: [Math.round(r.width), Math.round(r.height)], overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth };
     }),
     waitWin: async (pattern, ms) => {
       await until((p) => [...document.querySelectorAll('button')].some((x) => new RegExp(p).test(x.textContent.trim())), [pattern], ms);
@@ -348,7 +349,7 @@ const lanes = {
     await tab.waitWin('^(Send|Processing)');
     const again = await tab.win();
     check(lane, /^Processing/.test(again.button) && again.disabled, `the window opens again on the payment (${again.button})`);
-    check(lane, again.status.includes(`${sats} sats`) && !NOT_PAID.test(again.status), `it says so: "${again.status}"`);
+    check(lane, again.status.includes(`${sats} sats`) && !NOT_PAID.test(again.status) && again.note === '', `it says so: "${again.status}"`);
     check(lane, again.seen && again.overflow <= 0, `on the screen at 390 px with no scroll, also not sideways (${again.overflow})`);
     await tab.shot('album-running-phone');
     await tab.press('^Send');
@@ -612,7 +613,8 @@ lanes.stopped = async (lane, context) => {
 // Open the window, press Send, and compare what the wallet got. The window has 50 sats.
 async function boost(lane, tab, open, want, what) {
   await open();
-  await tab.waitWin('^Send 50 sats');
+  const { note, overflow } = await tab.waitWin('^Send 50 sats');
+  check(lane, note === '+ 2 sats site fee (52 sats in all)' && overflow <= 0, `${what}: the window says what leaves the wallet ("${note}")`);
   await tab.type(MESSAGE);
   await tab.press('^Send');
   equalPays(lane, await tab.paid(lane, want.length), want, what);
@@ -625,6 +627,10 @@ lanes.albumPage = async (lane, context) => {
   const album = () => openAlbum(tab);
   const song = (n) => () => openSong(tab, n);
   await tab.go('/album/e2e-old', boostButton);
+  await openAlbum(tab);
+  await tab.waitWin('^Send');
+  await tab.shot('album-fee-phone');
+  await tab.close();
   await boost(lane, tab, album, PAYS.old(50, 'album-id'), 'old Wavlake feed, the album');
   await boost(lane, tab, song(1), PAYS.old(50, 'track-2'), 'old Wavlake feed, song 2');
   await tab.go('/album/e2e-new', boostButton);
@@ -632,6 +638,15 @@ lanes.albumPage = async (lane, context) => {
   await boost(lane, tab, song(1), PAYS.new(45, 5), 'new Wavlake feed, a song with no block');
   await openAlbum(tab);
   await tab.waitWin('^Send');
+  const amount = (sats) => tab.run((v) => {
+    const input = [...document.querySelectorAll('.fixed.inset-0 input[type=number]')].pop();
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, v);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  }, sats);
+  await amount('1000');
+  check(lane, (await tab.waitWin('^Send 1000 sats')).note === '+ 2 sats site fee (1002 sats in all)', 'another amount: the line goes with it');
+  await amount('50');
+  await tab.waitWin('^Send 50 sats');
   await tab.run(() => [...document.querySelectorAll('button')].find((x) => /Show Payment Splits/.test(x.textContent)).click());
   await sleep(300);
   const splits = await tab.run(() => [...document.querySelectorAll('button')].find((x) => /Hide Payment Splits/.test(x.textContent)).parentElement.textContent);
@@ -650,6 +665,10 @@ lanes.homePage = async (lane, context) => {
     at.querySelector('button[aria-label^="Boost "]').click();
   }, title);
   await tab.go('/', () => document.querySelectorAll('button[aria-label^="Boost "]').length > 3);
+  await card('E2E Old')();
+  await tab.waitWin('^Send');
+  await tab.shot('home-fee-desktop');
+  await tab.close();
   await boost(lane, tab, card('E2E Old'), PAYS.old(50, 'album-id'), 'old Wavlake feed');
   await boost(lane, tab, card('E2E New'), PAYS.new(45, 5), 'new Wavlake feed');
   await boost(lane, tab, card('E2E Both'), PAYS.both(25, 15, 5, 5), 'both types');
@@ -850,7 +869,7 @@ lanes.nobody = async (lane, context) => {
   const noSend = async (open, what) => {
     await open();
     const box = await tab.waitWin('^Send');
-    check(lane, box?.disabled && await line() === 'No boost here: its feed names nobody to pay.' && box.overflow <= 0, `${what}: a line and no Send ("${await line()}", ${box?.button})`);
+    check(lane, box?.disabled && box.note === await line() && box.note === 'No boost here: its feed names nobody to pay.' && box.overflow <= 0, `${what}: a line and no Send ("${await line()}", ${box?.button})`);
     await tab.press('^Send');
   };
   await tab.go('/album/e2e-nobody', boostButton);
