@@ -723,13 +723,15 @@ export class RSSParser {
               }
             });
             
-            if (trackRecipients.length > 0) {
+            const unreadable = unreadableRows(recipientElementsOf(trackValueElement));
+            // A block with no row that can be read pays nobody, like no block. It stays, so that a refresh can tell
+            if (trackRecipients.length > 0 || unreadable) {
               trackValue = {
                 type: trackValueType as 'lightning',
                 method: trackValueMethod as 'keysend',
                 suggested: trackValueSuggested || undefined,
                 recipients: trackRecipients,
-                unreadable: unreadableRows(recipientElementsOf(trackValueElement))
+                unreadable
               };
             }
           }
@@ -989,13 +991,14 @@ export class RSSParser {
             }
           });
           
-          if (recipients.length > 0) {
+          const unreadable = unreadableRows(recipientElementsOf(valueElement));
+          if (recipients.length > 0 || unreadable) {
             value = {
               type: type,
               method: method,
               suggested: suggested || undefined,
               recipients: recipients,
-              unreadable: unreadableRows(recipientElementsOf(valueElement))
+              unreadable
             };
           }
         }

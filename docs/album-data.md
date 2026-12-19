@@ -26,8 +26,8 @@ the git history says who got paid from when. `lib/payee-refresh.ts` has the rule
   taken over.
 - In both cases the run fails, so GitHub mails it. A problem that the last run had too fails the run on Mondays only (the
   cache of Actions holds the problems of the last run). The log is public: it names the album and the song, and never
-  the row. For a change that is right but breaks a rule (an artist took a song out of the
-  feed), press reparse in the admin page: it has none of these rules.
+  the row. For a feed that is right but is not the old one any more (an artist took a song out, or the feed has another
+  guid), press reparse in the admin page (next section).
 - **A revert alone does not hold:** the next night takes the same payees over again. To keep old payees against a feed,
   turn off "refresh payees" under Actions first, then revert.
 - **More than 10 changed albums in one run: nothing is written,** and the run fails.
@@ -42,6 +42,20 @@ the git history says who got paid from when. `lib/payee-refresh.ts` has the rule
 - It cannot see that a feed was taken over by somebody else: then the site pays the new payees, as every app does.
 - GitHub turns off the schedule of a public repo after 60 days with no activity in it. Turn it on again under Actions,
   "refresh payees".
+
+### The reparse in the admin page ("Reparse Feeds", `PUT /api/admin/manage-feeds`)
+It takes over the whole album of the feed, also when a song is gone or the feed has another guid: a person pressed the
+button. Only the payees have a rule (`withGoodPayees` in `lib/payee-refresh.ts`, the list rule of the nightly job):
+- **A wrong list keeps the old payees of its song or album,** and the page says which one, in a box that stays until the
+  next press. A wrong list of a new song has no old payees: it is taken over as it is, and the box names it.
+- **When a wrong list is right after all,** correct the feed. If nobody can, delete the album in the admin page and add its
+  feed again: then there is nothing to keep. A `trackFilter` or an `originalReleaseYear` goes with the old entry.
+- **Find a feed with `feedIdOf`, never with the id that its address makes:** 39 of 54 album feeds have another id. Until
+  2026-12-19 a reparse of one of them added a second entry to `data/feeds.json`, gave the album a new `feedId`, and
+  read a concert feed without its `trackFilter`, so with the songs and payees of everybody.
+- **All feeds of one press go in one write** (`putAlbumInFiles` reads the files of the press, then the disk). Until
+  2026-12-19 each feed started from the disk again, so only the last one was saved.
+- "Add Feeds" refuses a feed that is here already, for the same reasons.
 
 ### Per-album track filtering via `data/feeds.json`
 A feed entry can include `"trackFilter": "<term>"`. The parser at `lib/rss-parser.ts` keeps tracks whose title contains that term (case-insensitive) plus any chapter tracks (`videoUrl + startTime + endTime`). Used for compilation feeds — Satellite Spotlight filtered to CityBeach, Autumn Rust filtered to The Doerfels. Configure at the data layer; do not add new title-string heuristics to the parser.
@@ -78,7 +92,7 @@ by editing `public/static-albums.json`, which any cache rebuild overwrites:
 `resolveOriginalRelease(extracted, overrideYear)` applies it, and every writer that merges feed metadata
 onto an album calls it: `scripts/regenerate-static-cache-direct.ts`, `scripts/backfill-album-dates.ts`,
 `scripts/reparse-affected.ts`, `scripts/reparse-them.ts`, `app/api/admin/manage-feeds/route.ts` (via
-`prepareAlbumFilesForAdd`), and the live-parse fallback in `app/api/album/[id]/route.ts`. These writers
+`putAlbumInFiles`), and the live-parse fallback in `app/api/album/[id]/route.ts`. These writers
 replace the whole cache entry, so a writer that skips the call silently drops the curated year — add it
 to any new writer. Scripts read the overrides via `loadOriginalReleaseOverrides()` in
 `scripts/feed-overrides.ts`; it uses `fs`, which is why it lives there and not in the client-safe

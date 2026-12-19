@@ -25,6 +25,7 @@ export default function AdminFeedManager() {
   const [adding, setAdding] = useState(false);
   const [reparsing, setReparsing] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [payeeNotes, setPayeeNotes] = useState<string[]>([]);
   const [showAllFeeds, setShowAllFeeds] = useState(false);
 
   // Pinned albums and EPs state
@@ -217,9 +218,21 @@ export default function AdminFeedManager() {
     setTimeout(() => setMessage(null), 5000);
   };
 
+  // `notes` stay on the page until the next press: they say whose payees a person must look at
+  const showResult = (verb: 'Added' | 'Reparsed', feeds: unknown[], data: { errors?: { url: string; error: string }[]; notes?: string[] }) => {
+    const { errors = [], notes = [] } = data;
+    setPayeeNotes(notes);
+    if (errors.length > 0) {
+      showMessage('error', `${verb} ${feeds.length} feed(s), but ${errors.length} failed: ${errors.map(e => e.error).join(', ')}`);
+    } else {
+      showMessage('success', `${verb} ${feeds.length} feed(s) successfully!${notes.length > 0 ? ' Read the yellow box.' : ''}`);
+    }
+  };
+
   const handleAddFeeds = async (e: React.FormEvent) => {
     e.preventDefault();
     setAdding(true);
+    setPayeeNotes([]);
 
     try {
       // Split URLs by newline or comma
@@ -242,7 +255,7 @@ export default function AdminFeedManager() {
 
       if (response.ok) {
         const data = await response.json();
-        showMessage('success', `Added ${data.added.length} feed(s) successfully!`);
+        showResult('Added', data.added, data);
         setFeedUrls('');
         loadFeeds();
       } else {
@@ -258,6 +271,7 @@ export default function AdminFeedManager() {
 
   const handleReparseFeeds = async () => {
     setReparsing(true);
+    setPayeeNotes([]);
 
     try {
       // Split URLs by newline or comma
@@ -280,12 +294,7 @@ export default function AdminFeedManager() {
 
       if (response.ok) {
         const data = await response.json();
-        if (data.errors && data.errors.length > 0) {
-          const errorDetails = data.errors.map((e: any) => e.error).join(', ');
-          showMessage('error', `Reparsed ${data.reparsed.length} feed(s), but ${data.errors.length} failed: ${errorDetails}`);
-        } else {
-          showMessage('success', `Reparsed ${data.reparsed.length} feed(s) successfully!`);
-        }
+        showResult('Reparsed', data.reparsed, data);
         setFeedUrls('');
         loadFeeds();
       } else {
@@ -449,6 +458,17 @@ export default function AdminFeedManager() {
             <p className="text-sm text-gray-400 mt-4">
               Feeds will be automatically parsed and the static cache will be regenerated.
             </p>
+
+            <div role="status">
+              {payeeNotes.length > 0 && (
+                <div className="mt-4 p-4 bg-yellow-900/30 border border-yellow-600/50 rounded-lg text-sm text-yellow-100 break-words">
+                  <p className="font-medium">Look who gets paid</p>
+                  <ul className="list-disc pl-5 mt-2 space-y-1">
+                    {payeeNotes.map((note, i) => <li key={i}>{note}</li>)}
+                  </ul>
+                </div>
+              )}
+            </div>
           </div>
 
           {/* Pinned Albums */}

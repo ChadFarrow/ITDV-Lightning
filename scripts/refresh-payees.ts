@@ -9,9 +9,8 @@
  * because of a problem. In GitHub Actions it exits 0 then, and sets the outputs `albums` (the titles with new payees)
  * and `problems` (how many fail the run: LAST_PROBLEMS is the file with those of the last run).
  */
-import { lookup } from 'dns/promises';
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'fs';
-import { problemsToReport, refreshAlbums, type CachedAlbum } from '../lib/payee-refresh';
+import { hostInDns, problemsToReport, refreshAlbums, type CachedAlbum } from '../lib/payee-refresh';
 import { RSSCache } from '../lib/rss-cache';
 import { RSSParser } from '../lib/rss-parser';
 
@@ -36,7 +35,7 @@ async function main() {
     const url = PUBLIC_URLS[feedId] || feedUrl;
     RSSCache.clear(url); // else it can be the answer of a run before a change of the feed or of the parser
     return await RSSParser.parseAlbumFeed(url, feed?.trackFilter) as CachedAlbum | null;
-  }, (host) => lookup(`${host}.`).then(() => true, () => false));
+  }, hostInDns);
 
   for (const { path, data, end } of changed.length > 0 ? files : []) {
     data.albums = data.albums.map((old: CachedAlbum) => changed.filter((a) => a.feedId === old.feedId)[0] || old);
