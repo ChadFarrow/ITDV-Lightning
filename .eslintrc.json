@@ -3,6 +3,13 @@
     "next/core-web-vitals"
   ],
   "rules": {
-    "react-hooks/exhaustive-deps": "error"
+    "react-hooks/exhaustive-deps": "error",
+    "no-restricted-syntax": [
+      "error",
+      {
+        "selector": ":function CallExpression[callee.object.name='logger'][callee.property.name='component'][arguments.0.type='Literal']",
+        "message": "Call logger.component() once, at the top of the file. It returns a new object each time, so in a component or a hook it makes an effect that lists it run after every render (docs/react-hooks.md)."
+      }
+    ]
   }
 }

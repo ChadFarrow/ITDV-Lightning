@@ -22,6 +22,10 @@ interface UseDeviceDetectionOptions {
   logDeviceInfo?: boolean;
 }
 
+// Once, not in the hook: the effect below lists it. A new object in each render made the effect set a
+// new state after every render, so a page with a video rendered without end and followed no link.
+const log = logger.component('useDeviceDetection');
+
 export function useDeviceDetection(options: UseDeviceDetectionOptions = {}) {
   const {
     mobileBreakpoint = 768,
@@ -41,8 +45,6 @@ export function useDeviceDetection(options: UseDeviceDetectionOptions = {}) {
   });
 
   const [isClient, setIsClient] = useState(false);
-  
-  const log = logger.component('useDeviceDetection');
 
   useEffect(() => {
     setIsClient(true);
@@ -108,7 +110,7 @@ export function useDeviceDetection(options: UseDeviceDetectionOptions = {}) {
         connection.removeEventListener('change', checkDevice);
       }
     };
-  }, [mobileBreakpoint, tabletBreakpoint, logDeviceInfo, log]);
+  }, [mobileBreakpoint, tabletBreakpoint, logDeviceInfo]);
 
   return {
     ...deviceInfo,
