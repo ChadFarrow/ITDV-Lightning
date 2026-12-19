@@ -294,7 +294,9 @@ async function openTab(browserContextId, { webln, screen, fixtures = false }) {
       await sleep(700); // and no more than that
       const { keysends, invoices, asked } = await run(() => ({ keysends: window.__paid.keysends.splice(0), invoices: window.__paid.invoices.splice(0), asked: window.__invoices.splice(0) }));
       check(lane, asked.map((a) => a.invoice).sort().join() === invoices.sort().join() && asked.every((a) => a.comment.endsWith(a.comment.startsWith('Auto') ? 'from Auto Boost' : `: ${MESSAGE}`)), `the wallet pays the ${invoices.length} invoices that the app asked for, each one with a comment`);
-      tab.named = [...new Set(keysends.map((k) => JSON.parse(k.customRecords['7629169'])).map((b) => `${b.episode} / ${b.episode_guid}`))].join();
+      const boosts = keysends.map((k) => JSON.parse(k.customRecords['7629169']));
+      tab.named = [...new Set(boosts.map((b) => `${b.episode} / ${b.episode_guid}`))].join();
+      tab.feeds = [...new Set(boosts.map((b) => b.feed))].join();
       return keysends.map((k) => keysendLine(lane, k.destination, k.amount, k.customRecords)).concat(asked.map((a) => a.line));
     },
     toasts: () => run(() => [...document.querySelectorAll('[role=alert],[role=status]')].filter((x) => x.querySelector('button[aria-label=Close]')).map((x) => x.textContent)),
@@ -664,6 +666,20 @@ lanes.videos = async (lane, context) => {
   await video(player, 'track-1', 'E2E Old 1', 'video of song 1', 'another one, from the player: it pays its song');
   await video(card('E2E Both', true), 'video', 'E2E Both 2', 'E2E Both 2', 'the first one, from its card, while the other one plays');
   await video(player, 'track-1', 'E2E Old 1', 'video of song 1', 'the one that plays, again');
+
+  // A video that starts on the album page is still in the player of the home page. Back to "Tracks" first:
+  // while a video is open there, the page draws without end and follows no link (seen 2026-12-19, also live)
+  await tab.go('/album/e2e-old', boostButton);
+  await tab.run(() => [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Video').click());
+  await tab.until(() => !!document.querySelector('button[title="Play video"]'));
+  await tab.run(() => [...document.querySelectorAll('button[title="Play video"]')].pop().click());
+  await sleep(500);
+  await tab.run(() => [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Tracks').click());
+  await sleep(300);
+  await tab.run(() => document.querySelector('a[title="Back to albums"]').click());
+  await tab.until(() => location.pathname === '/' && [...document.querySelectorAll('h2')].some((x) => x.textContent === 'Video Player'));
+  await video(player, 'track-1', 'E2E Old 1', 'video of song 1', 'a video that started on the album page');
+  check(lane, tab.feeds === 'https://feeds.example/x.xml', `its records name the feed (${tab.feeds})`);
 };
 
 const playAlbum = (tab) => tab.run(() => [...document.querySelectorAll('button')].find((x) => /^Play/.test(x.textContent.trim())).click());
