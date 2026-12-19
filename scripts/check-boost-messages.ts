@@ -740,8 +740,13 @@ async function checkAutoBoost() {
     // Only the site fee was paid: that is no boost for the artist
     refuses = (what) => (what.startsWith('invoice') ? 'no route' : undefined);
     const feeOnly = await boost([artist, siteFee]);
-    equal(`${feeOnly.success} ${feeOnly.error}`, 'false Boost sent, but 1 of 2 payments had a problem. Artist: no route.', 'the artist was not paid: no success');
+    equal(`${feeOnly.success} ${feeOnly.error}`, 'false Only the site fee was paid. Artist: no route.', 'the artist was not paid: no success, and no word of a boost that was sent');
     equal(sent.length + invoices.length, 2, 'and no second try');
+    refuses = (what) => (what.includes('wavlake@') ? 'no route' : undefined);
+    const part = await boost([artist, wavlake, siteFee]);
+    equal(`${part.success} ${part.problem}`, 'true Boost sent, but 1 of 3 payments had a problem. Wavlake: no route.', 'one payee of two was paid: a boost, and the listener hears about the other');
+    refuses = () => undefined;
+    equal((await boost([artist, siteFee])).problem, undefined, 'all paid: no problem to tell');
     refuses = () => 'reply timeout: event e2e';
     const silent = await boost([artist, siteFee]);
     check(/^No payment of this boost was confirmed\. .*may be paid/.test(silent.error!) && !/not paid|failed/i.test(silent.error!), `a wallet that gave up may have paid: ${silent.error}`);

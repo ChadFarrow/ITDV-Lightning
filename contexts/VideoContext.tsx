@@ -3,8 +3,10 @@
 import React, { createContext, useContext, useState, useCallback } from 'react';
 import { useAudio } from './AudioContext';
 import { type ConnectionQuality } from '@/lib/video-utils';
+import type { PaymentRecipient } from '@/lib/payment-recipients';
+import type { RSSValue } from '@/lib/rss-parser';
 
-interface VideoTrack {
+export interface VideoTrack {
   title: string;
   duration: string;
   videoUrl: string;
@@ -14,20 +16,9 @@ interface VideoTrack {
   album?: string;
   startTime?: number; // Chapter/segment start time
   endTime?: number; // Chapter/segment end time
-  value?: {
-    type: string;
-    method: string;
-    suggested?: string;
-    recipients: Array<{
-      type: string;
-      address: string;
-      split: number;
-      name?: string;
-      fee?: boolean;
-      customKey?: string;
-      customValue?: string;
-    }>;
-  };
+  value?: RSSValue;
+  /** Who a boost of this video pays. The page that starts it sets this, because it has the album too. */
+  recipients?: PaymentRecipient[];
   guid?: string;
   podcastGuid?: string;
   feedGuid?: string;

@@ -16,6 +16,10 @@ Lightning addresses, Now Playing left those out, and a feed with the block on it
   album's rows: on a Wavlake feed only their `customValue` says "this album" and not "song 1".
 - **A queue carries the list.** A player track has no album, so each place that starts a queue sets
   `recipients: recipientsFor(track, album)`. A new place must do it too, or its auto boosts lose the album's block.
+  A video that plays carries it as well (`VideoTrack`).
+- **A boost window names and pays one thing.** The video window of the home page took its title and records from
+  the video that plays, and its payees from the last card that was tapped, so a boost of B could pay A's artists.
+  Now one state (`boostVideo`) holds the video, and the window reads nothing else.
 - The parser's `paymentRecipients` come from the same rules. The cached files of before 2026-12-19 hold them
   without the pairs, so `value.recipients` is read first.
 - **`customKey` and `customValue` of a row are one more record on the keysend to that row** (`customRecordOf` in
@@ -25,7 +29,8 @@ Lightning addresses, Now Playing left those out, and a feed with the block on it
   the app's own records or the keysend preimage (5482373484), or a value over 128 bytes: no record, and the
   payment goes out without it.
 - **An auto boost never sends the site fee alone**, and a boost where only that fee was paid is no success. With
-  nobody to pay it sends nothing and shows a toast (production removes the console line).
+  nobody to pay it sends nothing and shows a toast (production removes the console line). When some payees were
+  paid and others not, the toast names the others, as the manual boost does.
 
 ### Boost payment records (`lib/boostagram.ts`)
 The manual boost (`components/BitcoinConnect.tsx`) and the auto boost (`utils/payment-utils.ts`) build

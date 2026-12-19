@@ -8,7 +8,7 @@ import LoadingSpinner from '@/components/LoadingSpinner';
 import { getVersionString } from '@/lib/version';
 import { getDisplayYear, type AlbumDateInfo } from '@/lib/album-date';
 import { useAudio } from '@/contexts/AudioContext';
-import { useVideo } from '@/contexts/VideoContext';
+import { useVideo, type VideoTrack } from '@/contexts/VideoContext';
 import { useLightning } from '@/contexts/LightningContext';
 import { toast } from '@/components/Toast';
 import { preloadCriticalColors } from '@/lib/performance-utils';
@@ -147,8 +147,9 @@ export default function HomePage() {
   const [showSplits, setShowSplits] = useState(false);
   
   // Video boost modal state
-  const [showVideoBoostModal, setShowVideoBoostModal] = useState(false);
-  const [selectedVideoTrack, setSelectedVideoTrack] = useState<(Track & { album: Album }) | null>(null);
+  // The video of the boost window, and the window is open while there is one. Its title, its records and its
+  // payees all come from here, never from the video that plays: that can be another one.
+  const [boostVideo, setBoostVideo] = useState<VideoTrack | null>(null);
   const [videoBoostAmount, setVideoBoostAmount] = useState(50);
   const [videoBoostMessage, setVideoBoostMessage] = useState('');
   const [showVideoSplits, setShowVideoSplits] = useState(false);
@@ -171,9 +172,6 @@ export default function HomePage() {
     setShowBoostModal(true);
   }, []);
   
-  // Who the video boost window pays: the video that it was opened for, not the one that plays
-  const videoBoostRecipients = () => recipientsFor(selectedVideoTrack || currentVideo, selectedVideoTrack?.album);
-
   // Handle boost success
   const handleBoostSuccess = (response: any, problem?: string) => {
     setShowBoostModal(false);
@@ -207,7 +205,7 @@ export default function HomePage() {
   
   // Handle video boost success
   const handleVideoBoostSuccess = (response: any, problem?: string) => {
-    setShowVideoBoostModal(false);
+    setBoostVideo(null);
     setVideoBoostMessage('');
     
     // Trigger confetti animation (wrapped in try/catch for privacy browsers that block canvas)
@@ -963,6 +961,28 @@ export default function HomePage() {
     [activeFilter, getAllVideoTracks]
   );
 
+  // A video as the player and the boost window take it
+  const videoOf = (track: Track & { album: Album }): VideoTrack => ({
+    title: track.title,
+    duration: track.duration,
+    videoUrl: track.videoUrl || '',
+    trackNumber: track.trackNumber,
+    image: track.image || track.album.coverArt,
+    artist: track.album.artist,
+    album: track.album.title,
+    startTime: track.startTime,
+    endTime: track.endTime,
+    value: track.value,
+    recipients: recipientsFor(track, track.album),
+    guid: track.guid,
+    podcastGuid: track.podcastGuid,
+    feedGuid: track.feedGuid || track.album.feedGuid,
+    feedUrl: track.feedUrl || track.album.feedUrl,
+    publisherGuid: track.publisherGuid || track.album.publisherGuid,
+    publisherUrl: track.publisherUrl || track.album.publisherUrl,
+    imageUrl: track.imageUrl || track.album.coverArt
+  });
+
   // Handle video play
   const handlePlayVideo = (track: Track & { album: Album }) => {
     if (!track.videoUrl) return;
@@ -972,26 +992,7 @@ export default function HomePage() {
       globalPause();
     }
     
-    // Play video
-    globalPlayVideo({
-      title: track.title,
-      duration: track.duration,
-      videoUrl: track.videoUrl,
-      trackNumber: track.trackNumber,
-      image: track.image || track.album.coverArt,
-      artist: track.album.artist,
-      album: track.album.title,
-      startTime: track.startTime,
-      endTime: track.endTime,
-      value: track.value,
-      guid: track.guid,
-      podcastGuid: track.podcastGuid,
-      feedGuid: track.feedGuid,
-      feedUrl: track.feedUrl,
-      publisherGuid: track.publisherGuid,
-      publisherUrl: track.publisherUrl,
-      imageUrl: track.imageUrl
-    }, track.album.title);
+    globalPlayVideo(videoOf(track), track.album.title);
     
     // Scroll to video player after a short delay to ensure it's rendered
     setTimeout(() => {
@@ -1307,8 +1308,7 @@ export default function HomePage() {
                                 <button
                                   onClick={(e) => {
                                     e.stopPropagation();
-                                    setSelectedVideoTrack(track);
-                                    setShowVideoBoostModal(true);
+                                    setBoostVideo(videoOf(track));
                                   }}
                                   className="inline-flex items-center gap-1 bg-gradient-to-r from-yellow-500 to-orange-600 text-white px-2 py-1 rounded text-xs font-medium transition-all duration-200 hover:from-yellow-400 hover:to-orange-500 hover:shadow-lg transform hover:scale-105 active:scale-95"
                                   title="Boost this video"
@@ -1370,8 +1370,7 @@ export default function HomePage() {
                               <button
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  setSelectedVideoTrack(track);
-                                  setShowVideoBoostModal(true);
+                                  setBoostVideo(videoOf(track));
                                 }}
                                 className="inline-flex items-center gap-1 bg-gradient-to-r from-yellow-500 to-orange-600 text-white px-3 py-1.5 rounded-lg text-sm font-medium transition-all duration-200 hover:from-yellow-400 hover:to-orange-500 hover:shadow-lg transform hover:scale-105 active:scale-95"
                                 title="Boost this video"
@@ -1596,7 +1595,7 @@ export default function HomePage() {
                         {isLightningEnabled && (
                           <button
                             onClick={() => {
-                              setShowVideoBoostModal(true);
+                              setBoostVideo(currentVideo);
                             }}
                             className="inline-flex items-center justify-center gap-1 sm:gap-2 bg-gradient-to-r from-yellow-500 to-orange-600 text-white px-2 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-medium transition-all duration-200 hover:from-yellow-400 hover:to-orange-500 hover:shadow-lg transform hover:scale-105 active:scale-95 touch-manipulation min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 relative z-10"
                             title="Boost this video"
@@ -1848,28 +1847,24 @@ export default function HomePage() {
       )}
 
       {/* Video Boost Modal */}
-      {isLightningEnabled && showVideoBoostModal && (currentVideo || selectedVideoTrack) && (
+      {isLightningEnabled && boostVideo && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
           <div className="relative bg-gradient-to-b from-gray-900 to-black rounded-2xl shadow-2xl w-full sm:max-w-md max-h-[85vh] sm:max-h-[90vh] overflow-hidden animate-in zoom-in-95 duration-300">
             {/* Header with Video Art */}
             <div className="relative h-48 sm:h-64 bg-gradient-to-b from-gray-800 to-black">
-              {(() => {
-                const video = currentVideo || selectedVideoTrack;
-                return video?.image || (selectedVideoTrack?.album?.coverArt) ? (
-                  <Image
-                    src={video?.image || selectedVideoTrack?.album?.coverArt || ''}
-                    alt={video?.title || selectedVideoTrack?.title || ''}
-                    fill
-                    className="object-cover opacity-50"
-                    sizes="(max-width: 640px) 100vw, 400px"
-                  />
-                ) : null;
-              })()}
+              {boostVideo.image && (
+                <Image
+                  src={boostVideo.image}
+                  alt={boostVideo.title}
+                  fill
+                  className="object-cover opacity-50"
+                  sizes="(max-width: 640px) 100vw, 400px"
+                />
+              )}
               <div className="absolute inset-0 bg-gradient-to-t from-black via-black/50 to-transparent" />
               <button
                 onClick={() => {
-                  setShowVideoBoostModal(false);
-                  setSelectedVideoTrack(null);
+                  setBoostVideo(null);
                 }}
                 className="absolute top-4 right-4 z-20 p-2 bg-black/50 hover:bg-black/70 rounded-full transition-colors backdrop-blur-sm"
               >
@@ -1878,15 +1873,8 @@ export default function HomePage() {
                 </svg>
               </button>
               <div className="absolute bottom-4 left-4 right-4 z-10">
-                {(() => {
-                  const video = currentVideo || selectedVideoTrack;
-                  return (
-                    <>
-                      <h2 className="text-xl sm:text-2xl font-bold text-white mb-1">{video?.title || selectedVideoTrack?.title}</h2>
-                      <p className="text-gray-300 text-sm">{(video && 'artist' in video ? video.artist : undefined) || (typeof video?.album === 'string' ? video.album : undefined) || selectedVideoTrack?.album?.artist}</p>
-                    </>
-                  );
-                })()}
+                <h2 className="text-xl sm:text-2xl font-bold text-white mb-1">{boostVideo.title}</h2>
+                <p className="text-gray-300 text-sm">{boostVideo.artist || boostVideo.album}</p>
               </div>
             </div>
 
@@ -1953,7 +1941,7 @@ export default function HomePage() {
                 </button>
                 
                 {showVideoSplits && (() => {
-                  const recipients = videoBoostRecipients() || [];
+                  const recipients = boostVideo.recipients || [];
                   
                   if (recipients.length === 0) {
                     return (
@@ -2012,76 +2000,29 @@ export default function HomePage() {
               {/* Boost Button */}
               <BitcoinConnectPayment
                 amount={videoBoostAmount}
-                description={`Boost for ${(() => {
-                  const video = currentVideo || selectedVideoTrack;
-                  return video?.title || selectedVideoTrack?.title || '';
-                })()}${(() => {
-                  const video = currentVideo || selectedVideoTrack;
-                  const artist = (video && 'artist' in video ? video.artist : undefined) || (typeof video?.album === 'string' ? undefined : selectedVideoTrack?.album?.artist);
-                  return artist ? ` by ${artist}` : '';
-                })()}`}
+                description={`Boost for ${boostVideo.title}${boostVideo.artist ? ` by ${boostVideo.artist}` : ''}`}
                 onSuccess={handleVideoBoostSuccess}
                 className="w-full !mt-6"
-                recipients={videoBoostRecipients()}
+                recipients={boostVideo.recipients}
                 recipient="03740ea02585ed87b83b2f76317a4562b616bd7b8ec3f925be6596932b2003fc9e"
                 enableBoosts={true}
                 boostMetadata={{
-                  title: (() => {
-                    const video = currentVideo || selectedVideoTrack;
-                    return video?.title || selectedVideoTrack?.title || '';
-                  })(),
-                  artist: (() => {
-                    const video = currentVideo || selectedVideoTrack;
-                    return (video && 'artist' in video ? video.artist : undefined) || (typeof video?.album === 'string' ? undefined : selectedVideoTrack?.album?.artist) || '';
-                  })(),
-                  album: (() => {
-                    const video = currentVideo || selectedVideoTrack;
-                    const album = video?.album;
-                    return typeof album === 'string' ? album : (selectedVideoTrack?.album?.title || '');
-                  })(),
-                  episode: (() => {
-                    const video = currentVideo || selectedVideoTrack;
-                    return video?.title || selectedVideoTrack?.title || '';
-                  })(),
-                  url: (() => {
-                    const video = currentVideo || selectedVideoTrack;
-                    const album = video?.album;
-                    const albumTitle = typeof album === 'string' ? album : (selectedVideoTrack?.album?.title || '');
-                    const trackTitle = video?.title || selectedVideoTrack?.title;
-                    return albumTitle ? `https://itdv.podtards.com/album/${encodeURIComponent(albumTitle)}#${encodeURIComponent(trackTitle || '')}` : 'https://itdv.podtards.com';
-                  })(),
+                  title: boostVideo.title,
+                  artist: boostVideo.artist || '',
+                  album: boostVideo.album || '',
+                  episode: boostVideo.title,
+                  url: boostVideo.album ? `https://itdv.podtards.com/album/${encodeURIComponent(boostVideo.album)}#${encodeURIComponent(boostVideo.title)}` : 'https://itdv.podtards.com',
                   appName: 'ITDV App',
                   timestamp: Math.floor(Date.now() / 1000),
                   senderName: senderName?.trim() || undefined,
                   message: videoBoostMessage?.trim() || undefined,
-                  itemGuid: (() => {
-                    const video = currentVideo || selectedVideoTrack;
-                    return video?.guid || selectedVideoTrack?.guid;
-                  })(),
-                  podcastGuid: (() => {
-                    const video = currentVideo || selectedVideoTrack;
-                    return video?.podcastGuid || selectedVideoTrack?.podcastGuid;
-                  })(),
-                  podcastFeedGuid: (() => {
-                    const video = currentVideo || selectedVideoTrack;
-                    return video?.feedGuid || selectedVideoTrack?.album?.feedGuid;
-                  })(),
-                  feedUrl: (() => {
-                    const video = currentVideo || selectedVideoTrack;
-                    return video?.feedUrl || selectedVideoTrack?.album?.feedUrl;
-                  })(),
-                  publisherGuid: (() => {
-                    const video = currentVideo || selectedVideoTrack;
-                    return video?.publisherGuid || selectedVideoTrack?.album?.publisherGuid;
-                  })(),
-                  publisherUrl: (() => {
-                    const video = currentVideo || selectedVideoTrack;
-                    return video?.publisherUrl || selectedVideoTrack?.album?.publisherUrl;
-                  })(),
-                  imageUrl: (() => {
-                    const video = currentVideo || selectedVideoTrack;
-                    return video?.imageUrl || selectedVideoTrack?.imageUrl || selectedVideoTrack?.album?.coverArt;
-                  })()
+                  itemGuid: boostVideo.guid,
+                  podcastGuid: boostVideo.podcastGuid,
+                  podcastFeedGuid: boostVideo.feedGuid,
+                  feedUrl: boostVideo.feedUrl,
+                  publisherGuid: boostVideo.publisherGuid,
+                  publisherUrl: boostVideo.publisherUrl,
+                  imageUrl: boostVideo.imageUrl
                 }}
               />
             </div>

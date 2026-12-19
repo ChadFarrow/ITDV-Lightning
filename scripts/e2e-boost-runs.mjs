@@ -21,7 +21,8 @@
 //   stopped  an NWC wallet that gets its rows one by one: "I looked in my wallet" stops the rest
 //   nwc      home page window, phone: an NWC wallet that answers no payment and knows no payment
 // The next lanes play the four albums of FIXTURES, and compare each payment with PAYS:
-//   albumPage, homePage, nowPlaying, autoBoost (album, shuffle and artist page), nwcRecords
+//   albumPage, homePage, videos (from a card, from the player, and a card while another one plays), nowPlaying,
+//   autoBoost (album, shuffle and artist page), nwcRecords
 // The page's timers of 60 s and 20 s and 8 s run faster (TIMERS). Requests for notes, BoostBox and LNURL
 // end in the page, and it opens no socket but to localhost. E2E_SHOT_DIR=<folder> saves screenshots.
 
@@ -64,7 +65,8 @@ const FIXTURES = (() => {
   });
   const wavlake = (id) => value('keysend', row('node', 'Wavlake', NODE.shared, 100, pair('16180339', id)));
   return [
-    album('E2E Old', wavlake('album-id'), wavlake('track-1'), wavlake('track-2')),
+    // The last track is the video of song 1, with a block of its own that a boost of it must not pay
+    album('E2E Old', wavlake('album-id'), wavlake('track-1'), wavlake('track-2'), { title: 'E2E Old 1', url: undefined, videoUrl: '/e2e.mp4', guid: 'video of song 1', ...wavlake('concert') }),
     album('E2E New', value('lnaddress', row('lnaddress', 'Artist', 'artist@wavlake.example', 90), row('lnaddress', 'Wavlake', 'wavlake@wavlake.example', 10, { fee: true })), {}, {}),
     album('E2E Both', {}, value('keysend', row('node', 'A', NODE.shared, 50, pair('696969', 'user-a')), row('lnaddress', 'B', 'b@wavlake.example', 30), row('node', 'C', NODE.plain, 10), row('node', 'D', NODE.badKey, 10, pair('7629169', 'not a boostagram'))),
       { url: undefined, videoUrl: '/e2e.mp4', ...wavlake('video') }),
@@ -292,6 +294,7 @@ async function openTab(browserContextId, { webln, screen, fixtures = false }) {
       await sleep(700); // and no more than that
       const { keysends, invoices, asked } = await run(() => ({ keysends: window.__paid.keysends.splice(0), invoices: window.__paid.invoices.splice(0), asked: window.__invoices.splice(0) }));
       check(lane, asked.map((a) => a.invoice).sort().join() === invoices.sort().join() && asked.every((a) => a.comment.endsWith(a.comment.startsWith('Auto') ? 'from Auto Boost' : `: ${MESSAGE}`)), `the wallet pays the ${invoices.length} invoices that the app asked for, each one with a comment`);
+      tab.named = [...new Set(keysends.map((k) => JSON.parse(k.customRecords['7629169'])).map((b) => `${b.episode} / ${b.episode_guid}`))].join();
       return keysends.map((k) => keysendLine(lane, k.destination, k.amount, k.customRecords)).concat(asked.map((a) => a.line));
     },
     toasts: () => run(() => [...document.querySelectorAll('[role=alert],[role=status]')].filter((x) => x.querySelector('button[aria-label=Close]')).map((x) => x.textContent)),
@@ -637,9 +640,30 @@ lanes.homePage = async (lane, context) => {
   await tab.run(() => [...document.querySelectorAll('button')].find((x) => /Show Payment Splits/.test(x.textContent)).click());
   await tab.shot('home-splits-desktop');
   await tab.close();
+};
+
+lanes.videos = async (lane, context) => {
+  const tab = await openTab(context, { webln: true, screen: DESKTOP, fixtures: true });
+  // A card is in a .group, the Boost button of the player is not
+  const card = (album, button) => () => tab.run((t, b) => {
+    const at = [...document.querySelectorAll('.group')].find((x) => x.textContent.includes(t) && x.querySelector('button[title="Boost this video"]'));
+    (b ? at.querySelector('button[title="Boost this video"]') : at).click();
+  }, album, button);
+  const player = () => tab.run(() => [...document.querySelectorAll('button[title="Boost this video"]')].find((x) => !x.closest('.group')).click());
+  const video = async (open, id, title, guid, what) => {
+    let shown;
+    await boost(lane, tab, async () => { await open(); shown = await tab.until(() => [...document.querySelectorAll('.fixed.inset-0 h2')].pop()?.textContent); }, PAYS.old(50, id), what);
+    check(lane, shown === title && tab.named === `${title} / ${guid}`, `${what}: the window (${shown}) and the records (${tab.named}) name it`);
+  };
+  await tab.go('/', () => document.querySelectorAll('button[aria-label^="Boost "]').length > 3);
   await tab.run(() => [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Video').click());
   await tab.until(() => !!document.querySelector('button[title="Boost this video"]'));
-  await boost(lane, tab, () => tab.run(() => document.querySelector('button[title="Boost this video"]').click()), PAYS.old(50, 'video'), 'a video');
+  await video(card('E2E Both', true), 'video', 'E2E Both 2', 'E2E Both 2', 'a video, from its card');
+  await card('E2E Old', false)();
+  await tab.until(() => [...document.querySelectorAll('h2')].some((x) => x.textContent === 'Video Player'));
+  await video(player, 'track-1', 'E2E Old 1', 'video of song 1', 'another one, from the player: it pays its song');
+  await video(card('E2E Both', true), 'video', 'E2E Both 2', 'E2E Both 2', 'the first one, from its card, while the other one plays');
+  await video(player, 'track-1', 'E2E Old 1', 'video of song 1', 'the one that plays, again');
 };
 
 const playAlbum = (tab) => tab.run(() => [...document.querySelectorAll('button')].find((x) => /^Play/.test(x.textContent.trim())).click());

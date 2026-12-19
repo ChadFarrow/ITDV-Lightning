@@ -553,7 +553,8 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           console.warn('BoostBox auto-boost post failed:', err)
         );
 
-        toast.success(`⚡ Auto boosted "${track.title}" with ${autoBoostAmount} sats!`, 3000);
+        if (paymentResult.problem) toast.warning(`Auto boost for "${track.title}": ${paymentResult.problem}`, 10000);
+        else toast.success(`⚡ Auto boosted "${track.title}" with ${autoBoostAmount} sats!`, 3000);
         console.log('✅ Auto boost payment successful:', paymentResult.results);
       } else if (paymentResult.nobodyToPay) {
         // Nothing was sent, not even the site fee. The toast is the log that a listener has:
@@ -567,7 +568,7 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     } catch (error) {
       console.error('Auto boost failed:', error);
       // Not "failed": a wallet that did not answer may have paid, and the text says so
-      toast.error(`Auto boost for "${track.title}": ${error instanceof Error ? error.message : 'Unknown error'}`);
+      toast.error(`Auto boost for "${track.title}": ${error instanceof Error ? error.message : 'Unknown error'}`, 10000);
     }
   }, [autoBoostAmount, currentAlbum, currentTime]);
 

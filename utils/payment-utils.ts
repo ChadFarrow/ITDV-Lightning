@@ -27,7 +27,8 @@ function createAutoBoostRecords(metadata: BoostMetadata, recipient: PaymentRecip
 
 /**
  * Make a Lightning payment using WebLN for auto boost. `recipients` holds the site fee too (its
- * `fixedAmount`). With nobody else to pay, nothing is sent: the answer has `nobodyToPay`, and the reason in `error`.
+ * `fixedAmount`). With nobody else to pay, nothing is sent: the answer has `nobodyToPay`, and the
+ * reason in `error`. `problem` names the rows with no confirmed payment when others were paid.
  */
 export async function makeAutoBoostPayment({
   amount,
@@ -39,7 +40,7 @@ export async function makeAutoBoostPayment({
   description: string;
   recipients: PaymentRecipient[];
   boostMetadata: BoostMetadata;
-}): Promise<{ success: boolean; results?: any[]; error?: string; nobodyToPay?: boolean }> {
+}): Promise<{ success: boolean; results?: any[]; problem?: string; error?: string; nobodyToPay?: boolean }> {
   try {
     const webln = (window as any).webln;
 
@@ -106,8 +107,10 @@ export async function makeAutoBoostPayment({
     });
 
     // The site fee alone is no boost
-    if (!artistPaid) throw new Error(boostProblemText(results.length, problems));
-    return { success: true, results };
+    if (!artistPaid) {
+      throw new Error(boostProblemText(0, problems, results.length > 0 ? 'Only the site fee was paid.' : undefined));
+    }
+    return { success: true, results, problem: problems.length > 0 ? boostProblemText(results.length, problems) : undefined };
   } catch (error) {
     console.error('Auto boost payment failed:', error);
     return { 

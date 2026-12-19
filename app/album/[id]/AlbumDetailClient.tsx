@@ -585,6 +585,7 @@ export default function AlbumDetailClient({ albumTitle, initialAlbum }: AlbumDet
       startTime: track.startTime, // Chapter start time in seconds
       endTime: track.endTime, // Chapter end time in seconds
       value: track.value,
+      recipients: recipientsFor(track, album),
       guid: track.guid,
       podcastGuid: track.podcastGuid,
       feedGuid: track.feedGuid,
