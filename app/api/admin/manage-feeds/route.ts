@@ -277,7 +277,7 @@ export async function POST(request: NextRequest) {
         new URL(feedUrl);
 
         const id = feedIdOf(feedUrl, knownFeeds);
-        if (knownFeeds.some(f => f.id === id)) {
+        if ([...knownFeeds, ...feedsToAdd].some(f => f.id === id)) {
           throw new Error('This feed is here already. Press "Reparse Feeds" to read it again');
         }
 

@@ -58,7 +58,8 @@ async function isPayee({ type, address, name: label = '' }: PaymentRecipient, ho
   return hostExists(address.split('@')[1]);
 }
 
-const isSameList = (old: Payable, item: Payable) => listOf(old) === listOf(item) && !item.value?.unreadable;
+const isSameList = (old: Payable, item: Payable) =>
+  listOf(old) === listOf(item) && old.value?.type === item.value?.type && !item.value?.unreadable;
 
 /** May the list of the feed replace the old list? A row that the old list has too is no reason to keep the old list. */
 async function isGoodList(item: Payable, old: Payable | undefined, hostExists: HostExists): Promise<boolean> {

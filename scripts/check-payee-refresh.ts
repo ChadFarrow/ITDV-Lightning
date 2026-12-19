@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { NextRequest } from 'next/server';
 import { MAX_ALBUMS, problemsToReport, refreshAlbums, withGoodPayees, type CachedAlbum } from '../lib/payee-refresh';
+import { recipientsFor } from '../lib/payment-recipients';
 import { RSSCache } from '../lib/rss-cache';
 import { RSSParser } from '../lib/rss-parser';
 
@@ -70,6 +71,14 @@ async function checkReparse() {
   const inCache = album(1, { tracks: [song('One', 'one', typo)] });
   equal((await reparse(inCache, album(1, { tracks: [song('One', 'one', typo, row(OTHER))] }))).notes, [], 'reparse: a row that the old list has too is no reason to keep the old list');
 
+  // The same rows in a block that the site cannot pay
+  const bitcoin = { value: { type: 'bitcoin', method: 'keysend', recipients: [row(NODE)] } };
+  const untyped = await reparse(album(1), album(1, { tracks: [{ title: 'One', guid: 'one', ...bitcoin }, song('Two', 'two', row(NODE))] }));
+  equal([untyped.got.tracks[0].value?.type, untyped.notes.length], ['lightning', 1], 'reparse: a block that is not for Lightning any more: the song keeps its old payees');
+  // What the parser gives for a block with no row that it can read
+  const empty = { value: { type: 'lightning', method: 'keysend', recipients: [], unreadable: 1 } };
+  equal((await reparse(album(1), album(1, { tracks: [{ title: 'New', guid: 'new', ...empty }] }))).notes, [`Album 1: the song "New" has no old payees to keep, so look who gets paid: ${WRONG}`], 'reparse: a new song whose list has no row that can be read: told');
+
   // A copied song that kept the guid of the first one
   const copied = await reparse(album(1), two(song('One', 'one', row(OTHER)), { tracks: [song('Copy', 'one', row('b@example.com')), song('One', 'one', row(OTHER))] }));
   equal([copied.payees, copied.notes.length], [[NODE, 'b@example.com', NODE], 2], 'reparse: two songs with one guid: the old song keeps its payees, the copy has the list of the feed, and both are told');
@@ -94,6 +103,7 @@ async function checkReparseRoute() {
   process.chdir(dir);
   const { log, warn, error } = console;
   const parse = RSSParser.parseAlbumFeed;
+  const realFetch = globalThis.fetch;
   try {
     const { POST, PUT } = await import('../app/api/admin/manage-feeds/route');
     const { generateToken } = await import('../lib/admin-auth');
@@ -138,8 +148,13 @@ async function checkReparseRoute() {
     const add = await call('POST', [urlOf(target)]);
     equal([add.added, add.errors.length, /already/.test(add.errors[0].error)], [[], 1, true], 'Add Feeds with a feed that is here: refused, with the way to go');
     equal(load()[3].feeds.length, feedsBefore.feeds.length, 'and no second entry');
+    RSSParser.parseAlbumFeed = async () => album('new') as any;
+    globalThis.fetch = (async () => new Response('{}')) as typeof fetch; // the route asks the Podcast Index for a new feed
+    const twice = await call('POST', ['https://93.184.215.14/new.xml', 'https://93.184.215.14/new.xml']);
+    equal([twice.added.length, twice.errors.length, load()[3].feeds.length], [1, 1, feedsBefore.feeds.length + 1], 'Add Feeds with a new feed twice in one press: one entry');
   } finally {
     RSSParser.parseAlbumFeed = parse;
+    globalThis.fetch = realFetch;
     process.chdir(repo);
     rmSync(dir, { recursive: true, force: true });
   }
@@ -247,6 +262,10 @@ async function main() {
   const xmlOld = await read(readable(NODE) + readable(OTHER), readable(NODE) + readable(OTHER));
   const inCache: CachedAlbum = { ...xmlOld, feedId: 'feed-1', feedUrl: 'https://feeds.example/1.xml' };
   const goodRows = readable(NODE, '60') + readable(OTHER, '40');
+  const noRow = await read(goodRows, readable(OTHER, 'half').replace(/address="[^"]*"/, ''));
+  equal([noRow.tracks[0].value?.recipients, noRow.tracks[0].value?.unreadable, noRow.tracks[0].paymentRecipients], [[], 1, undefined], 'XML with a list and no row that can be read: the block stays, and it pays nobody');
+  equal(recipientsFor(noRow.tracks[0] as any, noRow as any)?.map((r) => r.address), [NODE, OTHER], 'so the song pays the payees of the album, as a song with no list does');
+  equal((await read(goodRows, '')).tracks[0].value, undefined, 'XML with a list and no row at all: no block');
   equal((await one(inCache, () => read(goodRows, goodRows))).changed[0]?.tracks[0].value.recipients.map((r: any) => r.split), [60, 40], 'XML with new shares: taken over');
   equal(await one(inCache, async () => ({ ...await read(goodRows + readable(OTHER, '0'), goodRows + readable(OTHER, '0')) })).then((r) => r.problems), [], 'XML with a share of 0 is no problem');
   for (const [what, bad] of [
