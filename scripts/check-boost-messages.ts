@@ -739,7 +739,7 @@ async function checkAutoBoost() {
     }
     equal(sent.map((p) => p.amount).join(','), '22,2', 'splits follow the split values (90/100 and 10/100 of 25)');
     equal(`${asked.length} ${invoices.length} ${feesPaid()}`, '1 1 1', 'then the site fee, once, to its address');
-    equal(asked[0].comment, 'Site fee: Auto boost for Sing For You by The Doerfels from Auto Boost', 'its comment says what it is');
+    equal(asked[0].comment, 'Site fee of itdv.podtards.com', 'its comment says what it is, with no name and no message of the listener');
     const own = [TLV_BOOSTAGRAM, TLV_TIP_NOTE].map(String);
     equal(Object.keys(sent[0].customRecords).sort().join(), own.concat('16180339').sort().join(), 'the recipient with a pair gets its record');
     equal(sent[0].customRecords[16180339], 'track-id', 'as text: the wallet encodes it');

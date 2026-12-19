@@ -823,13 +823,14 @@ export function BitcoinConnectPayment({
 
     // The wallet's part is over. The listener hears it now: the note and BoostBox have no time
     // limit, and must not make a paid boost look like one that still runs.
+    const wanted = boostRuns.maySend(started.id); // false: the listener put it away, here or in another tab
     const tracked = boostRuns.finish(started.id, problems.some((p) => p.mayBePaid));
     const windows = tracked ? openWindows.filter((w) => isSameBoost(w.current.target, target)) : [];
     const text = (message: string) => (windows.length > 0 ? message : boostTextFor(title, message));
 
     if (results.length > 0) {
       // A boost that the listener put away hands the wallet nothing more
-      if (tracked && payAddress) void paySiteFee(payAddress, description, boostMetadata);
+      if (wanted && payAddress) void paySiteFee(payAddress);
       const problem = problems.length > 0 ? boostProblemText(results.length, problems) : undefined;
       if (problem) toast.warning(text(problem), 0); // 0: it stays until the listener closes it
       else if (windows.length === 0) toast.success(text(`${started.sats} sats sent.`), 0);

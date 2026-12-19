@@ -305,7 +305,7 @@ async function openTab(browserContextId, { webln, screen, fixtures = false }) {
       await until((n) => window.__paid.keysends.length + window.__paid.invoices.length >= n, [count]);
       await sleep(700); // and no more than that
       const { keysends, invoices, asked } = await run(() => ({ keysends: window.__paid.keysends.splice(0), invoices: window.__paid.invoices.splice(0), asked: window.__invoices.splice(0) }));
-      check(lane, asked.map((a) => a.invoice).sort().join() === invoices.sort().join() && asked.every((a) => a.comment.endsWith(/^(Site fee: )?Auto/.test(a.comment) ? 'from Auto Boost' : `: ${MESSAGE}`) && a.comment.startsWith('Site fee: ') === (a.line === SITE_FEE)), `the wallet pays the ${invoices.length} invoices that the app asked for, each one with a comment`);
+      check(lane, asked.map((a) => a.invoice).sort().join() === invoices.sort().join() && asked.every((a) => (a.line === SITE_FEE ? a.comment === 'Site fee of itdv.podtards.com' : a.comment.endsWith(a.comment.startsWith('Auto') ? 'from Auto Boost' : `: ${MESSAGE}`))), `the wallet pays the ${invoices.length} invoices that the app asked for, each one with its comment`);
       const boosts = keysends.map((k) => JSON.parse(k.customRecords['7629169']));
       tab.named = [...new Set(boosts.map((b) => `${b.episode} / ${b.episode_guid}`))].join();
       tab.feeds = [...new Set(boosts.map((b) => b.feed))].join();

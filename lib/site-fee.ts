@@ -5,9 +5,12 @@
  * it is never sent alone, and a fee that is slow or fails cannot stop a boost or mark it as failed. Read
  * docs/boost-payments.md before you change it.
  */
-import { buildLnurlComment, type BoostMetadata } from './boostagram';
-
-export const SITE_FEE = { address: 'chadf@getalby.com', sats: 2 };
+export const SITE_FEE = {
+  address: 'chadf@getalby.com',
+  sats: 2,
+  /** Never the name or the message of the listener: they are for the artists, and Helipad would list them twice. */
+  comment: 'Site fee of itdv.podtards.com',
+};
 
 /** Pays a Lightning address with the wallet of the boost. */
 export type PayAddress = (address: string, sats: number, comment: string) => Promise<unknown>;
@@ -19,9 +22,9 @@ export const payAddressWithWebln = (webln: { sendPayment: (invoice: string) => P
   };
 
 /** Never throws, and tells the listener nothing. Do not wait for it. */
-export async function paySiteFee(pay: PayAddress, description: string, metadata?: BoostMetadata): Promise<void> {
+export async function paySiteFee(pay: PayAddress): Promise<void> {
   try {
-    await pay(SITE_FEE.address, SITE_FEE.sats, `Site fee: ${buildLnurlComment(description, metadata)}`);
+    await pay(SITE_FEE.address, SITE_FEE.sats, SITE_FEE.comment);
   } catch (error) {
     console.warn('The site fee was not paid:', error);
   }

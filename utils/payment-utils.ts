@@ -99,7 +99,7 @@ export async function makeAutoBoostPayment({
     });
 
     if (results.length === 0) throw new Error(boostProblemText(0, problems));
-    void paySiteFee(payAddressWithWebln(webln), description, boostMetadata);
+    void paySiteFee(payAddressWithWebln(webln));
     return { success: true, results, problem: problems.length > 0 ? boostProblemText(results.length, problems) : undefined };
   } catch (error) {
     console.error('Auto boost payment failed:', error);
