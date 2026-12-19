@@ -25,13 +25,16 @@ export function boostProblemOf(row: { name?: string; address: string }, error: u
   };
 }
 
+/** A wallet that gave up on its own node or backend. That proves nothing: the payment may be paid. */
+export const gaveUp = (message: string) => /timed?[ -]?out/i.test(message);
+
 /**
  * The answer of a WebLN wallet. An extension that gives up on its own backend (Alby: "reply
  * timeout") rejects as if the payment failed, but that proves nothing: the payment may be paid.
  */
 export function fromWebln<T>(answer: Promise<T>): Promise<T> {
   return Promise.resolve(answer).catch((error) => {
-    if (!/timed?[ -]?out/i.test(messageOf(error))) throw error;
+    if (!gaveUp(messageOf(error))) throw error;
     throw { unknown: true, message: 'The wallet did not answer in time, so this may be paid. Look in the wallet before you send it again' };
   });
 }

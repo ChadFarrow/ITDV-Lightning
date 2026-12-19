@@ -243,14 +243,15 @@ export function BitcoinConnectPayment({
     return () => { openWindows.splice(openWindows.indexOf(windowRef), 1); };
   }, []);
 
-  // Send and "I looked in my wallet" take each other's place under the finger: the second tap of a
-  // double tap must not send, and must not put away a boost that the listener did not read about
-  const swappedAtRef = useRef(0);
-  const justSwapped = () => Date.now() - swappedAtRef.current < 1000;
+  // Send and "I looked in my wallet" take each other's place under the finger, by a tap or by a result
+  // that comes in. A tap that was meant for the old button must not send, and must not put away a
+  // boost that the listener did not read about
+  const button = !run ? 'send' : run.unanswered ? 'looked' : 'running';
+  const shownRef = useRef({ button, since: 0 });
+  if (shownRef.current.button !== button) shownRef.current = { button, since: Date.now() };
+  const justSwapped = () => Date.now() - shownRef.current.since < 1000;
   const putAway = () => {
-    if (!run || justSwapped()) return;
-    swappedAtRef.current = Date.now();
-    boostRuns.forget(run.id);
+    if (run && !justSwapped()) boostRuns.forget(run.id);
   };
 
   // Debug: Log when isConnected state changes
@@ -397,7 +398,6 @@ export function BitcoinConnectPayment({
     // Remembered before anything else happens. A boost with no result yet: show it, send nothing
     const started = boostRuns.start(target, amount);
     if (!started) {
-      swappedAtRef.current = Date.now();
       setRun(boostRuns.find(target));
       return;
     }

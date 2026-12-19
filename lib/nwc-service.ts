@@ -8,6 +8,7 @@ import {
   type EventTemplate
 } from 'nostr-tools';
 import { onWalletDisconnected, setNwcServiceConnected } from '@/lib/bitcoin-connect-loader';
+import { gaveUp } from '@/lib/boost-problems';
 
 export interface NWCConnection {
   relay: string;
@@ -32,6 +33,13 @@ export interface PaymentResponse {
 
 /** What sendNWCRequest throws when the wallet gives no answer in time. */
 const NO_RESPONSE = 'No response from wallet';
+
+/** The wallet's own error for a payment. A wallet that gave up ("timeout") did not say if it paid. */
+function paymentError(error: { message?: unknown } | string): Error {
+  const message = typeof error === 'string' ? error : error.message;
+  if (typeof message !== 'string' || !message) return new Error('Unknown error');
+  return new Error(gaveUp(message) ? NO_RESPONSE : message);
+}
 
 const toHex = (bytes: Uint8Array) => Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 
@@ -410,9 +418,7 @@ export class NWCService {
     try {
       const response = await this.sendNWCRequest('pay_invoice', { invoice });
       
-      if (response.error) {
-        return { error: response.error.message || response.error };
-      }
+      if (response.error) throw paymentError(response.error);
       
       return {
         preimage: response.result?.preimage
@@ -541,7 +547,7 @@ export class NWCService {
       
       if (response.error) {
         console.error('❌ Keysend payment error:', response.error);
-        return { error: response.error.message || response.error };
+        throw paymentError(response.error);
       }
       
       return {

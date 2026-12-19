@@ -191,6 +191,8 @@ async function openTab(browserContextId, { webln, screen }) {
       for (let i = 0; i < n; i++) b.click();
       return true;
     }, pattern, times),
+    // The app ignores a tap in the first second after the button changed: nobody read the text yet
+    looked: async () => { await sleep(1100); await tab.press('^I looked'); },
     close: () => run(() => {
       const overlay = [...document.querySelectorAll('.fixed.inset-0')].filter((x) => x.querySelector('textarea')).pop();
       (overlay.querySelector('button[title=Close]') || overlay.querySelector('button')).click();
@@ -294,7 +296,7 @@ const lanes = {
     check(lane, /may be paid/.test(after.status) && !NOT_PAID.test(after.status), `it says: "${after.status}"`);
     check(lane, after.seen && after.size[0] >= 44 && after.size[1] >= 44 && after.overflow <= 0, `the text is on the screen with no scroll, the button is ${after.size.join(' by ')}`);
     await tab.shot('album-reloaded-phone');
-    await tab.press('^I looked');
+    await tab.looked();
     await tab.press('^(I looked|Send)'); // the second tap of a double tap
     await sleep(300);
     check(lane, /^Send/.test((await tab.win()).button) && await tab.asked() === 0, 'a double tap on it gives Send, and sends nothing');
@@ -320,7 +322,7 @@ const lanes = {
     await openAlbum(tab);
     check(lane, (await tab.waitWin('^(Send|I looked)')).button === 'I looked in my wallet', 'and the next window too');
     check(lane, await tab.asked() === rows, 'the wallet gets no second payment');
-    await tab.press('^I looked');
+    await tab.looked();
     await sleep(300);
     await tab.answer();
     const toasts = await tab.toasts();
@@ -341,11 +343,26 @@ const lanes = {
     check(lane, /^Send/.test(next.button) && !next.status, 'and the boost is not remembered any more');
     await tab.press('^Send');
     const box = await tab.waitWin('^I looked', 12000);
-    await tab.answer('User rejected');
+    // The refusal comes just when the listener taps "I looked in my wallet": the tap lands on Send
+    const rows = await tab.asked();
+    const tapped = await tab.run(async () => {
+      window.__answer('User rejected');
+      for (let i = 0; i < 100; i++) {
+        await new Promise((r) => setTimeout(r, 10));
+        const send = [...document.querySelectorAll('button')].find((x) => /^Send \d+ sats$/.test(x.textContent.trim()));
+        if (send) { send.click(); return true; }
+      }
+      return false;
+    });
+    await sleep(1200);
     const after = await tab.win();
+    check(lane, tapped && /^Send/.test(after.button) && await tab.asked() === rows, 'a tap that lands on Send as the refusal comes in sends nothing');
     const toasts = await tab.toasts();
     check(lane, box?.button === 'I looked in my wallet' && /^Send/.test(after.button) && !after.status, `refused while it says so: Send is back (${after.button})`);
     check(lane, toasts.length === 1 && /User rejected/.test(toasts[0]), `and a toast says why: ${JSON.stringify(toasts)}`);
+    await tab.press('^Send');
+    await sleep(1000);
+    check(lane, await tab.asked() > rows, 'the next tap on Send boosts');
   },
 
   async refused(lane, context) {
@@ -468,8 +485,8 @@ lanes.stopped = async (lane, context) => {
   await tab.waitWin('^Send', 30000);
   await tab.press('^Send');
   await tab.waitWin('^I looked', 12000);
+  await tab.looked();
   const first = wallet.asked('pay_').map((r) => r.payee);
-  await tab.press('^I looked');
   await sleep(1200);
   await tab.press('^Send');
   await tab.waitWin('^Processing');

@@ -50,8 +50,8 @@ and the reason; read it before you add, rename or drop a field. In short:
     reload, or in another tab) reads "may be paid", never "not paid". So does a boost with no answer after 60 s
     (a WebLN wallet may never answer) and one with a row of `mayBePaid`, also when other rows were paid.
   - Such a boost offers no Send, only "I looked in my wallet". Send comes back after that, and not within 1 s:
-    it is in the same place, so a double tap would pay. The other way round too: a double tap on Send in a
-    second tab must not put away the boost it just showed. The record goes away by itself after 24 hours.
+    it is in the same place, so a double tap would pay. The same 1 s holds for each change of that button, also
+    one by a late result or by another tab (`justSwapped`). The record goes away by itself after 24 hours.
   - **A boost that was put away hands no more rows to the wallet** (`maySend`). The NWC fallback route pays row
     after row, and a Lightning address can wait 30 s for its invoice, so rows can still be due when the box shows
     at 60 s. The listener cannot see those in the wallet, and the new boost pays them again. So each route asks
@@ -65,7 +65,8 @@ and the reason; read it before you add, rename or drop a field. In short:
   - The result comes before the Nostr note and BoostBox, which have no time limit: with them first, a paid
     boost would look like one that still runs.
   - The record holds the song, the amount and the time. Never put a message, a sender or a wallet secret in it.
-  - A WebLN error that says "timeout" proves nothing (`fromWebln`): the extension gave up on its own backend.
+  - A wallet's error that says "timeout" proves nothing (`gaveUp`): the wallet gave up on its own node. WebLN has
+    no lookup, so the row may be paid (`fromWebln`). Over NWC it is the same as no answer: the lookup decides.
 
 `npx tsx scripts/check-boost-messages.ts` asserts the records, the LNURL comment, the note text and the
 publish route (with fake relays and a throwaway key), and `lib/boost-runs.ts`. Run it after you touch any of

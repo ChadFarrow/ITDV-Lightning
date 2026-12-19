@@ -363,6 +363,10 @@ async function checkNwcUnanswered() {
     ['no answer, not found', NONE, [notFound], 'unknown', 1],
     ['no answer, no state', NONE, [{ result: {} }], 'unknown', 1],
     ['no answer, then silent', NONE, [NONE], 'unknown', 1],
+    // The wallet gave up on its own node. That proves nothing, so it is the same as no answer.
+    ['answer: timeout, then settled', { error: { code: 'INTERNAL', message: 'Timeout' } }, [pending, settled], 'paid', 2],
+    ['answer: timed out, not found', { error: { code: 'OTHER', message: 'payment timed out' } }, [notFound], 'unknown', 1],
+    ['answer: timeout, and it failed', { error: { code: 'PAYMENT_FAILED', message: 'failed by timeout' } }, [failed], 'failed', 1],
   ];
   const realPause = NWCService.lookupPauseMs;
   const realError = console.error; // the failed rows log their reason; it is expected here
