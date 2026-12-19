@@ -1,6 +1,7 @@
 /**
  * The boostagram that rides on every ITDV keysend: bLIP-10 metadata in TLV 7629169, the
- * message in 7629171, and the Sphinx record 133773310.
+ * message in 7629171, the Sphinx record 133773310, and the recipient's own record
+ * (customKey and customValue in the feed) when it has one.
  *
  * The manual boost (components/BitcoinConnect.tsx) and the auto boost
  * (utils/payment-utils.ts) both build their records here. They used to keep separate
@@ -163,6 +164,34 @@ export function buildBoostRecords(meta: BoostMetadata, payment: BoostPayment): R
   records[TLV_SPHINX] = JSON.stringify(sphinx);
 
   return records;
+}
+
+// customKey values that a feed must not set: the app writes the first three, and the last
+// is the preimage of the keysend itself, which the wallet writes.
+const OWN_RECORDS = [TLV_BOOSTAGRAM, TLV_TIP_NOTE, TLV_SPHINX, 5482373484];
+/** Custom records start here (BOLT 1); a wallet refuses a payment with a lower one. */
+const FIRST_CUSTOM_RECORD = 65536;
+/** All records together must fit in about 1300 bytes, or the payment fails. A real id has 1 to 36. */
+const MAX_CUSTOM_VALUE_BYTES = 128;
+
+/**
+ * The recipient's own record, as text: `customKey` and `customValue` in the feed. A shared node
+ * (Wavlake 16180339, Alby 696969, Fountain 906608) reads there which of its users gets the sats.
+ * Add it to the records of this recipient's keysend, and of no other. Until 2026-12-19 the app
+ * left it out, so those nodes got sats with no name on them.
+ * A pair that cannot be sent gives no record: the payment goes out without it.
+ */
+export function customRecordOf(recipient?: { customKey?: unknown; customValue?: unknown }): Record<number, string> {
+  const record: Record<number, string> = {};
+  const key = String((recipient && recipient.customKey) ?? '').trim();
+  const value = recipient && recipient.customValue;
+  if (!/^[1-9]\d*$/.test(key) || typeof value !== 'string' || !value.trim()) return record;
+  const type = Number(key);
+  // 2 ** 53 - 1: Number.MAX_SAFE_INTEGER. A larger one would become another number
+  if (type < FIRST_CUSTOM_RECORD || type > 9007199254740991 || OWN_RECORDS.indexOf(type) !== -1) return record;
+  if (new TextEncoder().encode(value).length > MAX_CUSTOM_VALUE_BYTES) return record;
+  record[type] = value;
+  return record;
 }
 
 function utf8ToHex(text: string): string {

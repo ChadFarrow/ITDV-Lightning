@@ -8,7 +8,7 @@ import LoadingSpinner from '@/components/LoadingSpinner';
 import { getVersionString } from '@/lib/version';
 import { getDisplayYear, type AlbumDateInfo } from '@/lib/album-date';
 import { useAudio } from '@/contexts/AudioContext';
-import { useVideo } from '@/contexts/VideoContext';
+import { useVideo, type VideoTrack } from '@/contexts/VideoContext';
 import { useLightning } from '@/contexts/LightningContext';
 import { toast } from '@/components/Toast';
 import { preloadCriticalColors } from '@/lib/performance-utils';
@@ -17,6 +17,7 @@ import { Zap, Video, Play, Info } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { isLightningEnabled } from '@/lib/feature-flags';
 import { safeLocalStorage } from '@/lib/safe-storage';
+import { albumRecipientsFor, recipientsFor, type PaymentRecipient } from '@/lib/payment-recipients';
 import VideoPlayer from '@/components/VideoPlayer';
 
 // Lazy load Lightning components - not needed on initial page load
@@ -62,7 +63,7 @@ interface Track {
   trackNumber: number;
   image?: string;
   value?: any; // Track-level podcast:value data
-  paymentRecipients?: Array<{ address: string; split: number; name?: string; fee?: boolean }>; // Pre-processed track payment recipients
+  paymentRecipients?: PaymentRecipient[]; // Pre-processed track payment recipients
   startTime?: number; // Chapter/segment start time in seconds
   endTime?: number; // Chapter/segment end time in seconds
   // Podcast GUIDs for Nostr boost tagging
@@ -146,8 +147,9 @@ export default function HomePage() {
   const [showSplits, setShowSplits] = useState(false);
   
   // Video boost modal state
-  const [showVideoBoostModal, setShowVideoBoostModal] = useState(false);
-  const [selectedVideoTrack, setSelectedVideoTrack] = useState<(Track & { album: Album }) | null>(null);
+  // The video of the boost window, and the window is open while there is one. Its title, its records and its
+  // payees all come from here, never from the video that plays: that can be another one.
+  const [boostVideo, setBoostVideo] = useState<VideoTrack | null>(null);
   const [videoBoostAmount, setVideoBoostAmount] = useState(50);
   const [videoBoostMessage, setVideoBoostMessage] = useState('');
   const [showVideoSplits, setShowVideoSplits] = useState(false);
@@ -203,7 +205,7 @@ export default function HomePage() {
   
   // Handle video boost success
   const handleVideoBoostSuccess = (response: any, problem?: string) => {
-    setShowVideoBoostModal(false);
+    setBoostVideo(null);
     setVideoBoostMessage('');
     
     // Trigger confetti animation (wrapped in try/catch for privacy browsers that block canvas)
@@ -310,6 +312,7 @@ export default function HomePage() {
             artist: album.artist || 'Unknown Artist',
             album: album.title,
             value: track.value,
+            recipients: recipientsFor(track, album),
             guid: track.guid,
             podcastGuid: track.podcastGuid,
             feedGuid: track.feedGuid,
@@ -781,7 +784,8 @@ export default function HomePage() {
         ...track,
         artist: album.artist,
         album: album.title,
-        image: track.image || album.coverArt
+        image: track.image || album.coverArt,
+        recipients: recipientsFor(track, album)
       }));
       
       globalPlayAlbum(audioTracks, startIndex, album.title);
@@ -957,6 +961,28 @@ export default function HomePage() {
     [activeFilter, getAllVideoTracks]
   );
 
+  // A video as the player and the boost window take it
+  const videoOf = (track: Track & { album: Album }): VideoTrack => ({
+    title: track.title,
+    duration: track.duration,
+    videoUrl: track.videoUrl || '',
+    trackNumber: track.trackNumber,
+    image: track.image || track.album.coverArt,
+    artist: track.album.artist,
+    album: track.album.title,
+    startTime: track.startTime,
+    endTime: track.endTime,
+    value: track.value,
+    recipients: recipientsFor(track, track.album),
+    guid: track.guid,
+    podcastGuid: track.podcastGuid,
+    feedGuid: track.feedGuid || track.album.feedGuid,
+    feedUrl: track.feedUrl || track.album.feedUrl,
+    publisherGuid: track.publisherGuid || track.album.publisherGuid,
+    publisherUrl: track.publisherUrl || track.album.publisherUrl,
+    imageUrl: track.imageUrl || track.album.coverArt
+  });
+
   // Handle video play
   const handlePlayVideo = (track: Track & { album: Album }) => {
     if (!track.videoUrl) return;
@@ -966,26 +992,7 @@ export default function HomePage() {
       globalPause();
     }
     
-    // Play video
-    globalPlayVideo({
-      title: track.title,
-      duration: track.duration,
-      videoUrl: track.videoUrl,
-      trackNumber: track.trackNumber,
-      image: track.image || track.album.coverArt,
-      artist: track.album.artist,
-      album: track.album.title,
-      startTime: track.startTime,
-      endTime: track.endTime,
-      value: track.value,
-      guid: track.guid,
-      podcastGuid: track.podcastGuid,
-      feedGuid: track.feedGuid,
-      feedUrl: track.feedUrl,
-      publisherGuid: track.publisherGuid,
-      publisherUrl: track.publisherUrl,
-      imageUrl: track.imageUrl
-    }, track.album.title);
+    globalPlayVideo(videoOf(track), track.album.title);
     
     // Scroll to video player after a short delay to ensure it's rendered
     setTimeout(() => {
@@ -1301,8 +1308,7 @@ export default function HomePage() {
                                 <button
                                   onClick={(e) => {
                                     e.stopPropagation();
-                                    setSelectedVideoTrack(track);
-                                    setShowVideoBoostModal(true);
+                                    setBoostVideo(videoOf(track));
                                   }}
                                   className="inline-flex items-center gap-1 bg-gradient-to-r from-yellow-500 to-orange-600 text-white px-2 py-1 rounded text-xs font-medium transition-all duration-200 hover:from-yellow-400 hover:to-orange-500 hover:shadow-lg transform hover:scale-105 active:scale-95"
                                   title="Boost this video"
@@ -1364,8 +1370,7 @@ export default function HomePage() {
                               <button
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  setSelectedVideoTrack(track);
-                                  setShowVideoBoostModal(true);
+                                  setBoostVideo(videoOf(track));
                                 }}
                                 className="inline-flex items-center gap-1 bg-gradient-to-r from-yellow-500 to-orange-600 text-white px-3 py-1.5 rounded-lg text-sm font-medium transition-all duration-200 hover:from-yellow-400 hover:to-orange-500 hover:shadow-lg transform hover:scale-105 active:scale-95"
                                 title="Boost this video"
@@ -1590,7 +1595,7 @@ export default function HomePage() {
                         {isLightningEnabled && (
                           <button
                             onClick={() => {
-                              setShowVideoBoostModal(true);
+                              setBoostVideo(currentVideo);
                             }}
                             className="inline-flex items-center justify-center gap-1 sm:gap-2 bg-gradient-to-r from-yellow-500 to-orange-600 text-white px-2 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-medium transition-all duration-200 hover:from-yellow-400 hover:to-orange-500 hover:shadow-lg transform hover:scale-105 active:scale-95 touch-manipulation min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 relative z-10"
                             title="Boost this video"
@@ -1753,148 +1758,7 @@ export default function HomePage() {
                 </button>
                 
                 {showSplits && (() => {
-                  const recipients = (() => {
-                    // Special case: Autumn Rust uses specific recipients for all boosts
-                    if (selectedAlbum.title?.toLowerCase().includes('autumn rust')) {
-                      return [
-                        {
-                          address: '03b6f613e88bd874177c28c6ad83b3baba43c4c656f56be1f8df84669556054b79',
-                          split: 1,
-                          name: 'boostbot@fountain.fm',
-                          type: 'node'
-                        },
-                        {
-                          address: '03589f3ddb81f3802f3fc9aaa359b684ed19840b55db88f7c9c2cc671e74ac93e2',
-                          split: 1,
-                          name: 'ThunderRoad',
-                          type: 'node'
-                        },
-                        {
-                          address: '02c7bb6f29f09d92d40d62d64443b688891259dea324406b4678df6235794f24bf',
-                          split: 1,
-                          name: 'ericpp@getalby.com',
-                          type: 'node'
-                        },
-                        {
-                          address: '03d55f4d4c870577e98ac56605a54c5ed20c8897e41197a068fd61bdb580efaa67',
-                          split: 1,
-                          name: 'BoostBot',
-                          type: 'node'
-                        },
-                        {
-                          address: '035ad2c954e264004986da2d9499e1732e5175e1dcef2453c921c6cdcc3536e9d8',
-                          split: 1,
-                          name: 'steven@getalby.com',
-                          type: 'node'
-                        },
-                        {
-                          address: '031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5',
-                          split: 95,
-                          name: 'DoerfelVerse_Node',
-                          type: 'node'
-                        }
-                      ];
-                    }
-                    
-                    // Special case: The Satellite Spotlight uses specific recipients for all boosts
-                    if (selectedAlbum.title?.toLowerCase().includes('satellite spotlight')) {
-                      return [
-                        {
-                          address: '031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5',
-                          split: 95,
-                          name: 'DoerfelVerse_Node',
-                          type: 'node'
-                        },
-                        {
-                          address: '02c7bb6f29f09d92d40d62d64443b688891259dea324406b4678df6235794f24bf',
-                          split: 1,
-                          name: 'Ericpp',
-                          type: 'node'
-                        },
-                        {
-                          address: '035ad2c954e264004986da2d9499e1732e5175e1dcef2453c921c6cdcc3536e9d8',
-                          split: 1,
-                          name: 'steven@getalby.com',
-                          type: 'node'
-                        },
-                        {
-                          address: '03589f3ddb81f3802f3fc9aaa359b684ed19840b55db88f7c9c2cc671e74ac93e2',
-                          split: 1,
-                          name: 'ThunderRoad',
-                          type: 'node'
-                        },
-                        {
-                          address: '03b6f613e88bd874177c28c6ad83b3baba43c4c656f56be1f8df84669556054b79',
-                          split: 1,
-                          name: 'boostbot@fountain.fm',
-                          type: 'node'
-                        },
-                        {
-                          address: '03ae9f91a0cb8ff43840e3c322c4c61f019d8c1c3cea15a25cfc425ac605e61a4a',
-                          split: 1,
-                          name: 'Podcastindex.org',
-                          type: 'node'
-                        }
-                      ];
-                    }
-                    
-                    // For album boosts, use a track's recipients instead of album-level recipients
-                    // This ensures we use track-level value blocks (e.g., 6 recipients) instead of channel-level (e.g., 317 recipients)
-                    if (selectedAlbum.tracks && selectedAlbum.tracks.length > 0) {
-                      // Try to find CityBeach track first (for The Satellite Spotlight album)
-                      const cityBeachTrack = selectedAlbum.tracks.find((t: any) => 
-                        t.title?.trim().toLowerCase().includes('citybeach') && !t.videoUrl
-                      );
-                      
-                      // Use CityBeach track if found, otherwise use first track
-                      let trackToUse = cityBeachTrack || selectedAlbum.tracks[0];
-                      
-                      // For Disco Swag album, ensure we use track-level recipients (95/5) instead of channel-level (90/10)
-                      // Try to find any track with track-level value/paymentRecipients
-                      if (selectedAlbum.title?.toLowerCase().includes('disco swag')) {
-                        const trackWithValue = selectedAlbum.tracks.find((t: any) => 
-                          (t.paymentRecipients && t.paymentRecipients.length > 0) ||
-                          (t.value && t.value.type === 'lightning' && t.value.method === 'keysend' && t.value.recipients && t.value.recipients.length > 0)
-                        );
-                        if (trackWithValue) {
-                          trackToUse = trackWithValue;
-                        }
-                      }
-                      
-                      // Check if track has paymentRecipients (pre-processed)
-                      if (trackToUse.paymentRecipients && trackToUse.paymentRecipients.length > 0) {
-                        return trackToUse.paymentRecipients;
-                      }
-                      
-                      // Check if track has value.recipients
-                      if (trackToUse.value && trackToUse.value.type === 'lightning' && trackToUse.value.method === 'keysend') {
-                        return trackToUse.value.recipients
-                          .filter((r: any) => r.type === 'node')
-                          .map((r: any) => ({
-                            address: r.address,
-                            split: r.split,
-                            name: r.name,
-                            fee: r.fee,
-                            type: 'node'
-                          }));
-                      }
-                    }
-                    
-                    // Fallback to album-level recipients if no track recipients found
-                    if (selectedAlbum.value && selectedAlbum.value.type === 'lightning' && selectedAlbum.value.method === 'keysend') {
-                      return selectedAlbum.value.recipients
-                        .filter((r: any) => r.type === 'node')
-                        .map((r: any) => ({
-                          address: r.address,
-                          split: r.split,
-                          name: r.name,
-                          fee: r.fee,
-                          type: 'node'
-                        }));
-                    }
-                    
-                    return [];
-                  })();
+                  const recipients = albumRecipientsFor(selectedAlbum) || [];
                   
                   if (recipients.length === 0) {
                     return (
@@ -1956,148 +1820,7 @@ export default function HomePage() {
                 description={`Boost for ${selectedAlbum.title} by ${selectedAlbum.artist}`}
                 onSuccess={handleBoostSuccess}
                 className="w-full !mt-6"
-                recipients={(() => {
-                  // Special case: Autumn Rust uses specific recipients for all boosts
-                  if (selectedAlbum.title?.toLowerCase().includes('autumn rust')) {
-                    return [
-                      {
-                        address: '03b6f613e88bd874177c28c6ad83b3baba43c4c656f56be1f8df84669556054b79',
-                        split: 1,
-                        name: 'boostbot@fountain.fm',
-                        type: 'node'
-                      },
-                      {
-                        address: '03589f3ddb81f3802f3fc9aaa359b684ed19840b55db88f7c9c2cc671e74ac93e2',
-                        split: 1,
-                        name: 'ThunderRoad',
-                        type: 'node'
-                      },
-                      {
-                        address: '02c7bb6f29f09d92d40d62d64443b688891259dea324406b4678df6235794f24bf',
-                        split: 1,
-                        name: 'ericpp@getalby.com',
-                        type: 'node'
-                      },
-                      {
-                        address: '03d55f4d4c870577e98ac56605a54c5ed20c8897e41197a068fd61bdb580efaa67',
-                        split: 1,
-                        name: 'BoostBot',
-                        type: 'node'
-                      },
-                      {
-                        address: '035ad2c954e264004986da2d9499e1732e5175e1dcef2453c921c6cdcc3536e9d8',
-                        split: 1,
-                        name: 'steven@getalby.com',
-                        type: 'node'
-                      },
-                      {
-                        address: '031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5',
-                        split: 95,
-                        name: 'DoerfelVerse_Node',
-                        type: 'node'
-                      }
-                    ];
-                  }
-                  
-                  // Special case: The Satellite Spotlight uses specific recipients for all boosts
-                  if (selectedAlbum.title?.toLowerCase().includes('satellite spotlight')) {
-                    return [
-                      {
-                        address: '031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5',
-                        split: 95,
-                        name: 'DoerfelVerse_Node',
-                        type: 'node'
-                      },
-                      {
-                        address: '02c7bb6f29f09d92d40d62d64443b688891259dea324406b4678df6235794f24bf',
-                        split: 1,
-                        name: 'Ericpp',
-                        type: 'node'
-                      },
-                      {
-                        address: '035ad2c954e264004986da2d9499e1732e5175e1dcef2453c921c6cdcc3536e9d8',
-                        split: 1,
-                        name: 'steven@getalby.com',
-                        type: 'node'
-                      },
-                      {
-                        address: '03589f3ddb81f3802f3fc9aaa359b684ed19840b55db88f7c9c2cc671e74ac93e2',
-                        split: 1,
-                        name: 'ThunderRoad',
-                        type: 'node'
-                      },
-                      {
-                        address: '03b6f613e88bd874177c28c6ad83b3baba43c4c656f56be1f8df84669556054b79',
-                        split: 1,
-                        name: 'boostbot@fountain.fm',
-                        type: 'node'
-                      },
-                      {
-                        address: '03ae9f91a0cb8ff43840e3c322c4c61f019d8c1c3cea15a25cfc425ac605e61a4a',
-                        split: 1,
-                        name: 'Podcastindex.org',
-                        type: 'node'
-                      }
-                    ];
-                  }
-                  
-                  // For album boosts, use a track's recipients instead of album-level recipients
-                  // This ensures we use track-level value blocks (e.g., 6 recipients) instead of channel-level (e.g., 317 recipients)
-                  if (selectedAlbum.tracks && selectedAlbum.tracks.length > 0) {
-                    // Try to find CityBeach track first (for The Satellite Spotlight album)
-                    const cityBeachTrack = selectedAlbum.tracks.find((t: any) => 
-                      t.title?.trim().toLowerCase().includes('citybeach') && !t.videoUrl
-                    );
-                    
-                    // Use CityBeach track if found, otherwise use first track
-                    let trackToUse = cityBeachTrack || selectedAlbum.tracks[0];
-                    
-                    // For Disco Swag album, ensure we use track-level recipients (95/5) instead of channel-level (90/10)
-                    // Try to find any track with track-level value/paymentRecipients
-                    if (selectedAlbum.title?.toLowerCase().includes('disco swag')) {
-                      const trackWithValue = selectedAlbum.tracks.find((t: any) => 
-                        (t.paymentRecipients && t.paymentRecipients.length > 0) ||
-                        (t.value && t.value.type === 'lightning' && t.value.method === 'keysend' && t.value.recipients && t.value.recipients.length > 0)
-                      );
-                      if (trackWithValue) {
-                        trackToUse = trackWithValue;
-                      }
-                    }
-                    
-                    // Check if track has paymentRecipients (pre-processed)
-                    if (trackToUse.paymentRecipients && trackToUse.paymentRecipients.length > 0) {
-                      return trackToUse.paymentRecipients;
-                    }
-                    
-                    // Check if track has value.recipients
-                    if (trackToUse.value && trackToUse.value.type === 'lightning' && trackToUse.value.method === 'keysend') {
-                      return trackToUse.value.recipients
-                        .filter((r: any) => r.type === 'node')
-                        .map((r: any) => ({
-                          address: r.address,
-                          split: r.split,
-                          name: r.name,
-                          fee: r.fee,
-                          type: 'node'
-                        }));
-                    }
-                  }
-                  
-                  // Fallback to album-level recipients if no track recipients found
-                  if (selectedAlbum.value && selectedAlbum.value.type === 'lightning' && selectedAlbum.value.method === 'keysend') {
-                    return selectedAlbum.value.recipients
-                      .filter((r: any) => r.type === 'node')
-                      .map((r: any) => ({
-                        address: r.address,
-                        split: r.split,
-                        name: r.name,
-                        fee: r.fee,
-                        type: 'node'
-                      }));
-                  }
-                  
-                  return undefined;
-                })()}
+                recipients={albumRecipientsFor(selectedAlbum)}
                 recipient="03740ea02585ed87b83b2f76317a4562b616bd7b8ec3f925be6596932b2003fc9e"
                 enableBoosts={true}
                 boostMetadata={{
@@ -2124,28 +1847,24 @@ export default function HomePage() {
       )}
 
       {/* Video Boost Modal */}
-      {isLightningEnabled && showVideoBoostModal && (currentVideo || selectedVideoTrack) && (
+      {isLightningEnabled && boostVideo && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
           <div className="relative bg-gradient-to-b from-gray-900 to-black rounded-2xl shadow-2xl w-full sm:max-w-md max-h-[85vh] sm:max-h-[90vh] overflow-hidden animate-in zoom-in-95 duration-300">
             {/* Header with Video Art */}
             <div className="relative h-48 sm:h-64 bg-gradient-to-b from-gray-800 to-black">
-              {(() => {
-                const video = currentVideo || selectedVideoTrack;
-                return video?.image || (selectedVideoTrack?.album?.coverArt) ? (
-                  <Image
-                    src={video?.image || selectedVideoTrack?.album?.coverArt || ''}
-                    alt={video?.title || selectedVideoTrack?.title || ''}
-                    fill
-                    className="object-cover opacity-50"
-                    sizes="(max-width: 640px) 100vw, 400px"
-                  />
-                ) : null;
-              })()}
+              {boostVideo.image && (
+                <Image
+                  src={boostVideo.image}
+                  alt={boostVideo.title}
+                  fill
+                  className="object-cover opacity-50"
+                  sizes="(max-width: 640px) 100vw, 400px"
+                />
+              )}
               <div className="absolute inset-0 bg-gradient-to-t from-black via-black/50 to-transparent" />
               <button
                 onClick={() => {
-                  setShowVideoBoostModal(false);
-                  setSelectedVideoTrack(null);
+                  setBoostVideo(null);
                 }}
                 className="absolute top-4 right-4 z-20 p-2 bg-black/50 hover:bg-black/70 rounded-full transition-colors backdrop-blur-sm"
               >
@@ -2154,15 +1873,8 @@ export default function HomePage() {
                 </svg>
               </button>
               <div className="absolute bottom-4 left-4 right-4 z-10">
-                {(() => {
-                  const video = currentVideo || selectedVideoTrack;
-                  return (
-                    <>
-                      <h2 className="text-xl sm:text-2xl font-bold text-white mb-1">{video?.title || selectedVideoTrack?.title}</h2>
-                      <p className="text-gray-300 text-sm">{(video && 'artist' in video ? video.artist : undefined) || (typeof video?.album === 'string' ? video.album : undefined) || selectedVideoTrack?.album?.artist}</p>
-                    </>
-                  );
-                })()}
+                <h2 className="text-xl sm:text-2xl font-bold text-white mb-1">{boostVideo.title}</h2>
+                <p className="text-gray-300 text-sm">{boostVideo.artist || boostVideo.album}</p>
               </div>
             </div>
 
@@ -2229,129 +1941,7 @@ export default function HomePage() {
                 </button>
                 
                 {showVideoSplits && (() => {
-                  const recipients = (() => {
-                    const video = currentVideo || selectedVideoTrack;
-                    const album = selectedVideoTrack?.album;
-                    
-                    // Special case: Autumn Rust uses specific recipients for all boosts (audio and video)
-                    if (album && album.title && album.title.toLowerCase().includes('autumn rust')) {
-                      return [
-                        {
-                          address: '03b6f613e88bd874177c28c6ad83b3baba43c4c656f56be1f8df84669556054b79',
-                          split: 1,
-                          name: 'boostbot@fountain.fm',
-                          type: 'node'
-                        },
-                        {
-                          address: '03589f3ddb81f3802f3fc9aaa359b684ed19840b55db88f7c9c2cc671e74ac93e2',
-                          split: 1,
-                          name: 'ThunderRoad',
-                          type: 'node'
-                        },
-                        {
-                          address: '02c7bb6f29f09d92d40d62d64443b688891259dea324406b4678df6235794f24bf',
-                          split: 1,
-                          name: 'ericpp@getalby.com',
-                          type: 'node'
-                        },
-                        {
-                          address: '03d55f4d4c870577e98ac56605a54c5ed20c8897e41197a068fd61bdb580efaa67',
-                          split: 1,
-                          name: 'BoostBot',
-                          type: 'node'
-                        },
-                        {
-                          address: '035ad2c954e264004986da2d9499e1732e5175e1dcef2453c921c6cdcc3536e9d8',
-                          split: 1,
-                          name: 'steven@getalby.com',
-                          type: 'node'
-                        },
-                        {
-                          address: '031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5',
-                          split: 95,
-                          name: 'DoerfelVerse_Node',
-                          type: 'node'
-                        }
-                      ];
-                    }
-                    
-                    // Special case: The Satellite Spotlight uses specific recipients for all boosts (audio and video)
-                    if (album && album.title && album.title.toLowerCase().includes('satellite spotlight')) {
-                      return [
-                        {
-                          address: '031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5',
-                          split: 95,
-                          name: 'DoerfelVerse_Node',
-                          type: 'node'
-                        },
-                        {
-                          address: '02c7bb6f29f09d92d40d62d64443b688891259dea324406b4678df6235794f24bf',
-                          split: 1,
-                          name: 'Ericpp',
-                          type: 'node'
-                        },
-                        {
-                          address: '035ad2c954e264004986da2d9499e1732e5175e1dcef2453c921c6cdcc3536e9d8',
-                          split: 1,
-                          name: 'steven@getalby.com',
-                          type: 'node'
-                        },
-                        {
-                          address: '03589f3ddb81f3802f3fc9aaa359b684ed19840b55db88f7c9c2cc671e74ac93e2',
-                          split: 1,
-                          name: 'ThunderRoad',
-                          type: 'node'
-                        },
-                        {
-                          address: '03b6f613e88bd874177c28c6ad83b3baba43c4c656f56be1f8df84669556054b79',
-                          split: 1,
-                          name: 'boostbot@fountain.fm',
-                          type: 'node'
-                        },
-                        {
-                          address: '03ae9f91a0cb8ff43840e3c322c4c61f019d8c1c3cea15a25cfc425ac605e61a4a',
-                          split: 1,
-                          name: 'Podcastindex.org',
-                          type: 'node'
-                        }
-                      ];
-                    }
-                    
-                    // Prioritize paymentRecipients (site-specific, ~5 splits) over value.recipients (main feed)
-                    // Try track's paymentRecipients first (site-specific)
-                    if (selectedVideoTrack?.paymentRecipients && selectedVideoTrack.paymentRecipients.length > 0) {
-                      return selectedVideoTrack.paymentRecipients;
-                    }
-                    // Try video's paymentRecipients if available (check if property exists)
-                    if (video && 'paymentRecipients' in video && video.paymentRecipients && video.paymentRecipients.length > 0) {
-                      return video.paymentRecipients;
-                    }
-                    // Fallback to value.recipients only if paymentRecipients not available
-                    if (video?.value && video.value.type === 'lightning' && video.value.method === 'keysend') {
-                      return video.value.recipients
-                        .filter((r: any) => r.type === 'node')
-                        .map((r: any) => ({
-                          address: r.address,
-                          split: r.split,
-                          name: r.name,
-                          fee: r.fee,
-                          type: 'node'
-                        }));
-                    }
-                    // Try track's value.recipients as last resort
-                    if (selectedVideoTrack?.value && selectedVideoTrack.value.type === 'lightning' && selectedVideoTrack.value.method === 'keysend') {
-                      return selectedVideoTrack.value.recipients
-                        .filter((r: any) => r.type === 'node')
-                        .map((r: any) => ({
-                          address: r.address,
-                          split: r.split,
-                          name: r.name,
-                          fee: r.fee,
-                          type: 'node'
-                        }));
-                    }
-                    return [];
-                  })();
+                  const recipients = boostVideo.recipients || [];
                   
                   if (recipients.length === 0) {
                     return (
@@ -2410,198 +2000,29 @@ export default function HomePage() {
               {/* Boost Button */}
               <BitcoinConnectPayment
                 amount={videoBoostAmount}
-                description={`Boost for ${(() => {
-                  const video = currentVideo || selectedVideoTrack;
-                  return video?.title || selectedVideoTrack?.title || '';
-                })()}${(() => {
-                  const video = currentVideo || selectedVideoTrack;
-                  const artist = (video && 'artist' in video ? video.artist : undefined) || (typeof video?.album === 'string' ? undefined : selectedVideoTrack?.album?.artist);
-                  return artist ? ` by ${artist}` : '';
-                })()}`}
+                description={`Boost for ${boostVideo.title}${boostVideo.artist ? ` by ${boostVideo.artist}` : ''}`}
                 onSuccess={handleVideoBoostSuccess}
                 className="w-full !mt-6"
-                recipients={(() => {
-                  const video = currentVideo || selectedVideoTrack;
-                  const album = selectedVideoTrack?.album;
-                  
-                  // Special case: Autumn Rust uses specific recipients for all boosts (audio and video)
-                  if (album && album.title && album.title.toLowerCase().includes('autumn rust')) {
-                    return [
-                      {
-                        address: '03b6f613e88bd874177c28c6ad83b3baba43c4c656f56be1f8df84669556054b79',
-                        split: 1,
-                        name: 'boostbot@fountain.fm',
-                        type: 'node'
-                      },
-                      {
-                        address: '03589f3ddb81f3802f3fc9aaa359b684ed19840b55db88f7c9c2cc671e74ac93e2',
-                        split: 1,
-                        name: 'ThunderRoad',
-                        type: 'node'
-                      },
-                      {
-                        address: '02c7bb6f29f09d92d40d62d64443b688891259dea324406b4678df6235794f24bf',
-                        split: 1,
-                        name: 'ericpp@getalby.com',
-                        type: 'node'
-                      },
-                      {
-                        address: '03d55f4d4c870577e98ac56605a54c5ed20c8897e41197a068fd61bdb580efaa67',
-                        split: 1,
-                        name: 'BoostBot',
-                        type: 'node'
-                      },
-                      {
-                        address: '035ad2c954e264004986da2d9499e1732e5175e1dcef2453c921c6cdcc3536e9d8',
-                        split: 1,
-                        name: 'steven@getalby.com',
-                        type: 'node'
-                      },
-                      {
-                        address: '031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5',
-                        split: 95,
-                        name: 'DoerfelVerse_Node',
-                        type: 'node'
-                      }
-                    ];
-                  }
-                  
-                  // Special case: The Satellite Spotlight uses specific recipients for all boosts (audio and video)
-                  if (album && album.title && album.title.toLowerCase().includes('satellite spotlight')) {
-                    return [
-                      {
-                        address: '031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5',
-                        split: 95,
-                        name: 'DoerfelVerse_Node',
-                        type: 'node'
-                      },
-                      {
-                        address: '02c7bb6f29f09d92d40d62d64443b688891259dea324406b4678df6235794f24bf',
-                        split: 1,
-                        name: 'Ericpp',
-                        type: 'node'
-                      },
-                      {
-                        address: '035ad2c954e264004986da2d9499e1732e5175e1dcef2453c921c6cdcc3536e9d8',
-                        split: 1,
-                        name: 'steven@getalby.com',
-                        type: 'node'
-                      },
-                      {
-                        address: '03589f3ddb81f3802f3fc9aaa359b684ed19840b55db88f7c9c2cc671e74ac93e2',
-                        split: 1,
-                        name: 'ThunderRoad',
-                        type: 'node'
-                      },
-                      {
-                        address: '03b6f613e88bd874177c28c6ad83b3baba43c4c656f56be1f8df84669556054b79',
-                        split: 1,
-                        name: 'boostbot@fountain.fm',
-                        type: 'node'
-                      },
-                      {
-                        address: '03ae9f91a0cb8ff43840e3c322c4c61f019d8c1c3cea15a25cfc425ac605e61a4a',
-                        split: 1,
-                        name: 'Podcastindex.org',
-                        type: 'node'
-                      }
-                    ];
-                  }
-                  
-                  // Prioritize paymentRecipients (site-specific, ~5 splits) over value.recipients (main feed)
-                  // Try track's paymentRecipients first (site-specific)
-                  if (selectedVideoTrack?.paymentRecipients && selectedVideoTrack.paymentRecipients.length > 0) {
-                    return selectedVideoTrack.paymentRecipients;
-                  }
-                  // Try video's paymentRecipients if available (check if property exists)
-                  if (video && 'paymentRecipients' in video && video.paymentRecipients && video.paymentRecipients.length > 0) {
-                    return video.paymentRecipients;
-                  }
-                  // Fallback to value.recipients only if paymentRecipients not available
-                  if (video?.value && video.value.type === 'lightning' && video.value.method === 'keysend') {
-                    return video.value.recipients
-                      .filter((r: any) => r.type === 'node')
-                      .map((r: any) => ({
-                        address: r.address,
-                        split: r.split,
-                        name: r.name,
-                        fee: r.fee,
-                        type: 'node'
-                      }));
-                  }
-                  // Try track's value.recipients as last resort
-                  if (selectedVideoTrack?.value && selectedVideoTrack.value.type === 'lightning' && selectedVideoTrack.value.method === 'keysend') {
-                    return selectedVideoTrack.value.recipients
-                      .filter((r: any) => r.type === 'node')
-                      .map((r: any) => ({
-                        address: r.address,
-                        split: r.split,
-                        name: r.name,
-                        fee: r.fee,
-                        type: 'node'
-                      }));
-                  }
-                  return undefined;
-                })()}
+                recipients={boostVideo.recipients}
                 recipient="03740ea02585ed87b83b2f76317a4562b616bd7b8ec3f925be6596932b2003fc9e"
                 enableBoosts={true}
                 boostMetadata={{
-                  title: (() => {
-                    const video = currentVideo || selectedVideoTrack;
-                    return video?.title || selectedVideoTrack?.title || '';
-                  })(),
-                  artist: (() => {
-                    const video = currentVideo || selectedVideoTrack;
-                    return (video && 'artist' in video ? video.artist : undefined) || (typeof video?.album === 'string' ? undefined : selectedVideoTrack?.album?.artist) || '';
-                  })(),
-                  album: (() => {
-                    const video = currentVideo || selectedVideoTrack;
-                    const album = video?.album;
-                    return typeof album === 'string' ? album : (selectedVideoTrack?.album?.title || '');
-                  })(),
-                  episode: (() => {
-                    const video = currentVideo || selectedVideoTrack;
-                    return video?.title || selectedVideoTrack?.title || '';
-                  })(),
-                  url: (() => {
-                    const video = currentVideo || selectedVideoTrack;
-                    const album = video?.album;
-                    const albumTitle = typeof album === 'string' ? album : (selectedVideoTrack?.album?.title || '');
-                    const trackTitle = video?.title || selectedVideoTrack?.title;
-                    return albumTitle ? `https://itdv.podtards.com/album/${encodeURIComponent(albumTitle)}#${encodeURIComponent(trackTitle || '')}` : 'https://itdv.podtards.com';
-                  })(),
+                  title: boostVideo.title,
+                  artist: boostVideo.artist || '',
+                  album: boostVideo.album || '',
+                  episode: boostVideo.title,
+                  url: boostVideo.album ? `https://itdv.podtards.com/album/${encodeURIComponent(boostVideo.album)}#${encodeURIComponent(boostVideo.title)}` : 'https://itdv.podtards.com',
                   appName: 'ITDV App',
                   timestamp: Math.floor(Date.now() / 1000),
                   senderName: senderName?.trim() || undefined,
                   message: videoBoostMessage?.trim() || undefined,
-                  itemGuid: (() => {
-                    const video = currentVideo || selectedVideoTrack;
-                    return video?.guid || selectedVideoTrack?.guid;
-                  })(),
-                  podcastGuid: (() => {
-                    const video = currentVideo || selectedVideoTrack;
-                    return video?.podcastGuid || selectedVideoTrack?.podcastGuid;
-                  })(),
-                  podcastFeedGuid: (() => {
-                    const video = currentVideo || selectedVideoTrack;
-                    return video?.feedGuid || selectedVideoTrack?.album?.feedGuid;
-                  })(),
-                  feedUrl: (() => {
-                    const video = currentVideo || selectedVideoTrack;
-                    return video?.feedUrl || selectedVideoTrack?.album?.feedUrl;
-                  })(),
-                  publisherGuid: (() => {
-                    const video = currentVideo || selectedVideoTrack;
-                    return video?.publisherGuid || selectedVideoTrack?.album?.publisherGuid;
-                  })(),
-                  publisherUrl: (() => {
-                    const video = currentVideo || selectedVideoTrack;
-                    return video?.publisherUrl || selectedVideoTrack?.album?.publisherUrl;
-                  })(),
-                  imageUrl: (() => {
-                    const video = currentVideo || selectedVideoTrack;
-                    return video?.imageUrl || selectedVideoTrack?.imageUrl || selectedVideoTrack?.album?.coverArt;
-                  })()
+                  itemGuid: boostVideo.guid,
+                  podcastGuid: boostVideo.podcastGuid,
+                  podcastFeedGuid: boostVideo.feedGuid,
+                  feedUrl: boostVideo.feedUrl,
+                  publisherGuid: boostVideo.publisherGuid,
+                  publisherUrl: boostVideo.publisherUrl,
+                  imageUrl: boostVideo.imageUrl
                 }}
               />
             </div>

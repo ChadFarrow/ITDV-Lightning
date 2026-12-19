@@ -4,6 +4,8 @@ import React, { createContext, useContext, useState, useRef, useEffect, useCallb
 import { toast } from '@/components/Toast';
 import { makeAutoBoostPayment } from '@/utils/payment-utils';
 import { postToBoostBox } from '@/lib/boostbox-service';
+import { recipientsFor, type PaymentRecipient } from '@/lib/payment-recipients';
+import type { RSSValue } from '@/lib/rss-parser';
 
 interface Track {
   title: string;
@@ -15,20 +17,9 @@ interface Track {
   artist?: string;
   album?: string;
   website?: string;
-  value?: {
-    type: string;
-    method: string;
-    suggested?: string;
-    recipients: Array<{
-      type: string;
-      address: string;
-      split: number;
-      name?: string;
-      fee?: boolean;
-      customKey?: string;
-      customValue?: string;
-    }>;
-  };
+  value?: RSSValue;
+  /** Who a boost of this track pays. The page that starts it sets this, because it has the album too. */
+  recipients?: PaymentRecipient[];
   // Podcast GUIDs for Nostr boost tagging
   guid?: string;
   podcastGuid?: string; // podcast:guid at item level
@@ -511,41 +502,18 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     try {
       console.log('🚀 Auto boost triggered for:', track.title);
       
-      // Get payment recipients from track or album data (same logic as manual boost)
-      const getPaymentRecipients = () => {
-        let recipients: any[] = [];
-        
-        // Check if current track has value data
-        if (track.value && track.value.recipients && track.value.recipients.length > 0) {
-          recipients = track.value.recipients
-            .filter((r: any) => r.address && r.split > 0)
-            .map((r: any) => ({
-              address: r.address,
-              split: r.split,
-              name: r.name,
-              fee: r.fee,
-              type: 'node'
-            }));
-          console.log('✅ Using track-level podcast:value recipients for auto boost');
-        }
-        
-        // Add your 2 sat fee to auto boost payments
-        recipients.push({
+      // The song's own list, the same as a manual boost, plus the 2 sat site fee
+      const recipients: PaymentRecipient[] = [
+        ...(track.recipients || recipientsFor(track) || []),
+        {
           address: '03740ea02585ed87b83b2f76317a4562b616bd7b8ec3f925be6596932b2003fc9e',
           split: 0, // Will be overridden by fixedAmount
           fixedAmount: 2, // Fixed 2 sats
           name: 'ITDV Lightning Platform Fee',
           fee: true,
           type: 'node'
-        });
-        
-        return recipients.length > 0 ? recipients : null;
-      };
-
-      // Get fallback recipient (same as manual boost)
-      const getFallbackRecipient = () => {
-        return '03740ea02585ed87b83b2f76317a4562b616bd7b8ec3f925be6596932b2003fc9e';
-      };
+        }
+      ];
 
       // Create boost metadata
       const boostMetadata = {
@@ -571,8 +539,7 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const paymentResult = await makeAutoBoostPayment({
         amount: autoBoostAmount,
         description: `Auto boost for ${track.title || 'Unknown Song'} by ${track.artist || 'Unknown Artist'}`,
-        recipients: getPaymentRecipients() || undefined,
-        fallbackRecipient: getFallbackRecipient(),
+        recipients,
         boostMetadata
       });
 
@@ -586,15 +553,22 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           console.warn('BoostBox auto-boost post failed:', err)
         );
 
-        toast.success(`⚡ Auto boosted "${track.title}" with ${autoBoostAmount} sats!`, 3000);
+        if (paymentResult.problem) toast.warning(`Auto boost for "${track.title}": ${paymentResult.problem}`, 10000);
+        else toast.success(`⚡ Auto boosted "${track.title}" with ${autoBoostAmount} sats!`, 3000);
         console.log('✅ Auto boost payment successful:', paymentResult.results);
+      } else if (paymentResult.nobodyToPay) {
+        // Nothing was sent, not even the site fee. The toast is the log that a listener has:
+        // the production build removes every console line
+        console.warn(`Auto boost: nobody to pay for "${track.title}", so nothing was sent`);
+        toast.info(`No auto boost for "${track.title}": ${paymentResult.error}`);
       } else {
         throw new Error(paymentResult.error || 'Auto boost payment failed');
       }
       
     } catch (error) {
       console.error('Auto boost failed:', error);
-      toast.error(`Auto boost failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
+      // Not "failed": a wallet that did not answer may have paid, and the text says so
+      toast.error(`Auto boost for "${track.title}": ${error instanceof Error ? error.message : 'Unknown error'}`, 10000);
     }
   }, [autoBoostAmount, currentAlbum, currentTime]);
 
