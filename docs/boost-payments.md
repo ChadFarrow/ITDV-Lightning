@@ -1,6 +1,6 @@
 # Boost payment records: `lib/boostagram.ts`
 
-Read before you edit `lib/boostagram.ts`, `components/BitcoinConnect.tsx`, `utils/payment-utils.ts` or `lib/lnurl-service.ts`, or add a boostagram field.
+Read before you edit `lib/boostagram.ts`, `components/BitcoinConnect.tsx`, `lib/boost-runs.ts`, `utils/payment-utils.ts` or `lib/lnurl-service.ts`, or add a boostagram field.
 
 Moved word for word from `CLAUDE.md` on 2026-12-05. An "above" or "below" here can name a paragraph that is now in another doc; the table in `CLAUDE.md` names every doc.
 
@@ -41,6 +41,26 @@ and the reason; read it before you add, rename or drop a field. In short:
   is paid. Failed: the row failed. Anything else: the answer has `unknown: true`, and the message says that it
   may be paid. Never call such a row "not paid", and never send its payment again. A keysend has no invoice, so
   the app sends its own random `preimage` and looks up its hash. A preimage in a lookup does not prove a payment.
+- **A boost with no result yet is remembered outside its window** (`lib/boost-runs.ts`, 2026-12-18). Every
+  boost window unmounts `BitcoinConnectPayment` when it closes, and the wallet goes on. Before, the next window
+  offered a fresh Send beside the running payment, and the listener could pay twice. `boostRuns.start` writes
+  the boost down before anything else happens, and gives `null` when that song or album has one already: then
+  nothing is sent. Keep these points:
+  - Only the page that sent a boost knows that it still runs. A record that another page wrote (before a
+    reload, or in another tab) reads "may be paid", never "not paid". So does a boost with no answer after 60 s
+    (a WebLN wallet may never answer) and one with a row of `mayBePaid`, also when other rows were paid.
+  - Such a boost offers no Send, only "I looked in my wallet". Send comes back after that, and not within 1 s:
+    it is in the same place, so a double tap would pay. The record goes away by itself after 24 hours.
+  - It is one boost per song or album, by GUID, else by title. An album boost carries the item GUID of track 1,
+    so `boostTargetOf` takes the feed GUID there. Another song can be boosted meanwhile.
+  - **A result goes to the windows that show its boost now** (`openWindows`), not to the one that started it.
+    The page's `onSuccess` closes whatever window is open and clears its message, so a paid song A closed the
+    window of song B. With no window for it, the result is a toast that names the song and stays.
+  - The result comes before the Nostr note and BoostBox, which have no time limit: with them first, a paid
+    boost would look like one that still runs.
+  - The record holds the song, the amount and the time. Never put a message, a sender or a wallet secret in it.
+  - A WebLN error that says "timeout" proves nothing (`fromWebln`): the extension gave up on its own backend.
 
 `npx tsx scripts/check-boost-messages.ts` asserts the records, the LNURL comment, the note text and the
-publish route (with fake relays and a throwaway key). Run it after you touch any of these files.
+publish route (with fake relays and a throwaway key), and `lib/boost-runs.ts`. Run it after you touch any of
+these files. `scripts/e2e-boost-runs.mjs` drives the boost windows with a fake wallet (see its header).

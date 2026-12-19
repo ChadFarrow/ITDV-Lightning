@@ -6,7 +6,8 @@
 // utils/payment-utils.ts), the LNURL comment, invoice amount and time limit
 // (lib/lnurl-service.ts, lib/lnurl-invoice.ts), an NWC payment with no answer
 // (lib/nwc-service.ts), the Nostr note text (lib/boost-to-nostr-service.ts), what the
-// listener reads about a row with no confirmed payment (lib/boost-problems.ts),
+// listener reads about a row with no confirmed payment (lib/boost-problems.ts), the
+// memory of a boost that has no result yet (lib/boost-runs.ts),
 // /api/nostr/publish end to end, and the BoostBox store:
 // lib/boostbox-service.ts, the /api/boostbox route and lib/boostbox-guard.ts. Nothing
 // leaves this process: the route's relay sockets, the LNURL payees, the auto boost's
@@ -27,7 +28,8 @@ import {
 } from '../lib/boostagram';
 import { BoostToNostrService, noteTitle, type TrackMetadata } from '../lib/boost-to-nostr-service';
 import { boostSentence, parseBoostNote } from '../lib/boost-note';
-import { boostProblemOf, boostProblemText } from '../lib/boost-problems';
+import { boostProblemOf, boostProblemText, boostTextFor, fromWebln } from '../lib/boost-problems';
+import { boostTargetOf, createBoostRuns } from '../lib/boost-runs';
 
 let checks = 0;
 function fail(message: string): never {
@@ -397,6 +399,148 @@ async function checkNwcUnanswered() {
   }
 }
 
+// --- A boost that has no result yet (lib/boost-runs.ts) -------------------------------
+// The boost window forgets everything when it closes, and a reload forgets the page. The store
+// remembers the boost, so that the next window shows it and offers no second send.
+async function checkBoostRuns() {
+  const KEY = 'boosts_without_result_v1';
+  const fakeStorage = () => {
+    const data: Record<string, string> = {};
+    return {
+      data,
+      getItem: (key: string) => (key in data ? data[key] : null),
+      setItem: (key: string, value: string) => { data[key] = value; },
+      removeItem: (key: string) => { delete data[key]; },
+    };
+  };
+  const song = boostTargetOf(trackBoost, '');
+  const otherSong = boostTargetOf({ ...trackBoost, title: 'Other', itemGuid: 'other-item' }, '');
+  const album = boostTargetOf({ ...trackBoost, title: 'Disco Swag - The Album', boostsAlbum: true }, '');
+  const NEVER = 1e9; // the store does not give up in these cases: its timer would keep Node alive
+  const realSetTimeout = globalThis.setTimeout;
+  globalThis.setTimeout = ((run: () => void, ms?: number) => (ms === NEVER ? 0 : realSetTimeout(run, ms))) as typeof setTimeout;
+
+  // Close and open again: the state is not in the window.
+  {
+    const storage = fakeStorage();
+    const runs = createBoostRuns(storage, NEVER);
+    let changes = 0;
+    const stop = runs.subscribe(() => { changes++; });
+    const run = runs.start(song, 100)!;
+    check(run && !run.unanswered && run.sats === 100, 'a new boost runs');
+    equal(runs.start(song, 50), null, 'no second boost of the same song while the first one runs');
+    equal(runs.find(song)?.id, run.id, 'a window that opens again finds the boost that runs');
+    equal(runs.find(song)?.sats, 100, 'it shows the amount that was sent, not the amount in the window');
+    equal(runs.find(otherSong), null, 'another song shows no running boost');
+    equal(runs.find(album), null, 'the album of the song shows no running boost, though it carries a song GUID');
+    const second = runs.start(otherSong, 21)!;
+    check(second, 'another song can be boosted while one boost runs');
+    equal(runs.finish(second.id, false), true, 'the boost of the other song ends');
+    equal(runs.find(song)?.id, run.id, 'and the first one still runs');
+    equal(runs.finish(run.id, false), true, 'a boost with a result ends');
+    equal(runs.find(song), null, 'then the window offers Send again');
+    equal(storage.data[KEY], undefined, 'and nothing stays in the storage');
+    equal(changes, 4, 'the open windows hear about each change');
+    stop();
+    runs.finish(runs.start(song, 1)!.id, false);
+    equal(changes, 4, 'a closed window hears nothing');
+  }
+
+  // A reload (or another tab): the page that paid is gone, so nobody knows the result.
+  {
+    const storage = fakeStorage();
+    const before = createBoostRuns(storage, NEVER);
+    const run = before.start(song, 100)!;
+    before.start(album, 500);
+    check(!/great track|rev\.hodl/.test(storage.data[KEY]), 'the stored record holds no message and no sender');
+    const after = createBoostRuns(storage, NEVER);
+    check(after.find(song)?.unanswered === true && after.find(song)?.sats === 100, 'after a reload the boost is there, with no result');
+    equal(after.start(song, 100), null, 'and a tap sends no second boost');
+    equal(after.find(otherSong), null, 'another song is free after a reload');
+    after.forget(run.id);
+    equal(after.find(song), null, 'the listener looked in the wallet: Send is back');
+    check(after.find(album), 'and the other boost with no result stays');
+    check(createBoostRuns(storage, NEVER).find(song) === null, 'also after one more reload');
+    equal(before.finish(run.id, false), true, 'the first page, still open in another tab, ends its boost');
+    check(after.find(album), 'and leaves the other record alone');
+  }
+
+  // A wallet that never answers.
+  {
+    const storage = fakeStorage();
+    const runs = createBoostRuns(storage, 20);
+    const run = runs.start(song, 100)!;
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    check(runs.find(song)?.unanswered, 'a wallet that gives no answer: the boost has no result');
+    equal(runs.start(song, 100), null, 'and it is still no second send');
+    equal(runs.finish(run.id, false), true, 'a late answer still ends it');
+    const late = runs.start(song, 100)!;
+    runs.forget(late.id);
+    const again = runs.start(song, 100)!;
+    equal(runs.finish(late.id, false), false, 'a late answer to a boost that the listener put away ends no other boost');
+    equal(runs.find(song)?.id, again.id, 'the new boost still runs');
+    runs.finish(again.id, false);
+  }
+
+  // All asked, but a row may be paid: the window keeps it until the listener looked.
+  {
+    const storage = fakeStorage();
+    const runs = createBoostRuns(storage, NEVER);
+    const run = runs.start(song, 100)!;
+    equal(runs.finish(run.id, true), true, 'a boost with a row that may be paid');
+    check(runs.find(song)?.unanswered, 'stays in the window');
+    check(createBoostRuns(storage, NEVER).find(song)?.unanswered, 'and after a reload');
+  }
+
+  // Which boosts are the same one.
+  {
+    const runs = createBoostRuns(fakeStorage(), NEVER);
+    const run = runs.start(song, 100)!;
+    equal(runs.find(boostTargetOf({ title: ' sing for you ' }, ''))?.id, run.id, 'a window that knows no GUID finds the song by its title');
+    equal(runs.find(boostTargetOf({ ...trackBoost, itemGuid: 'other-item' }, '')), null, 'two songs with one title and two GUIDs are two songs');
+    equal(boostTargetOf(undefined, 'Support the creator').title, 'Support the creator', 'a boost with no metadata has its description');
+    runs.finish(run.id, false);
+  }
+
+  // The storage can be blocked, old or broken.
+  {
+    const blocked = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+    const runs = createBoostRuns(blocked, NEVER);
+    const run = runs.start(song, 100)!;
+    equal(runs.find(song)?.id, run.id, 'with no storage, the page itself remembers');
+    runs.finish(run.id, true);
+    check(runs.find(song)?.unanswered, 'also a boost with no result');
+    for (const broken of ['{', '{}', 'null', '[null, 1, "x", {}]', `[{"id":"a","album":false,"title":"Sing For You","sats":"1","at":${Date.now()}}]`]) {
+      const storage = fakeStorage();
+      storage.data[KEY] = broken;
+      equal(createBoostRuns(storage, NEVER).find(song), null, `a broken record is no boost: ${broken}`);
+    }
+    const storage = fakeStorage();
+    const at = (hours: number) => JSON.stringify([{ id: 'a', album: false, title: 'Sing For You', sats: 1, at: Date.now() - hours * 3600_000 }]);
+    storage.data[KEY] = at(23);
+    check(createBoostRuns(storage, NEVER).find(song), 'a record of yesterday still counts');
+    storage.data[KEY] = at(25);
+    equal(createBoostRuns(storage, NEVER).find(song), null, 'after a day it does not');
+  }
+
+  // Which row may be paid, and what a listener with no window open reads.
+  const row = { name: 'Wavlake', address: 'wavlake@wavlake.com' };
+  equal(boostProblemOf(row, { message: 'x', unknown: true }).mayBePaid, true, 'a row with an unknown result may be paid');
+  equal(boostProblemOf(row, new Error('no route')).mayBePaid, false, 'a row that the wallet refused is not');
+  const reject = async (error: unknown) => fromWebln(Promise.reject(error)).then(() => fail('it must reject'), (e) => boostProblemOf(row, e));
+  equal(await fromWebln(Promise.resolve('paid')), 'paid', 'the answer of a WebLN wallet passes');
+  for (const message of ['reply timeout: event ab12', 'publish timeout: ab12', 'Request timed out']) {
+    const problem = await reject(new Error(message));
+    check(problem.mayBePaid && /may be paid/.test(problem.reason), `a WebLN wallet that gave up ("${message}") may have paid`);
+  }
+  for (const error of [new Error('User rejected'), { message: 'no route' }, undefined]) {
+    equal((await reject(error)).mayBePaid, false, `a WebLN wallet that refused: ${JSON.stringify(error)}`);
+  }
+  equal(boostTextFor('Sing For You', 'Sent.'), 'Boost for “Sing For You”: Sent.', 'a result with no window open names the song');
+  check(boostTextFor('n'.repeat(5000), 'x').length < 100, 'and a long title is cut');
+  globalThis.setTimeout = realSetTimeout;
+}
+
 // --- Auto boost keysend (utils/payment-utils.ts) ----------------------------------
 async function checkAutoBoost() {
   const sent: Array<{ destination: string; amount: number; customRecords: Record<string, string> }> = [];
@@ -739,6 +883,7 @@ async function checkBoostBox() {
   await checkLnurlComment();
   await checkLnurlInvoice();
   await checkNwcUnanswered();
+  await checkBoostRuns();
   await checkAutoBoost();
   await checkPublishRoute();
   await checkBoostBox();
