@@ -17069,56 +17069,41 @@
           "value": {
             "type": "lightning",
             "method": "keysend",
-            "suggested": "0.00000005000",
             "recipients": [
               {
                 "type": "node",
-                "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
-                "split": 90,
+                "address": "030a58b8653d32b99200a2334cfe913e51dc7d155aa0116c176657a4f1722677a3",
+                "split": 5,
+                "name": "Music Side Project",
+                "customKey": "696969",
+                "customValue": "UzrnTK2oEHR55gw7Djmb",
+                "fee": false
+              },
+              {
+                "type": "node",
+                "address": "030a58b8653d32b99200a2334cfe913e51dc7d155aa0116c176657a4f1722677a3",
+                "split": 95,
                 "name": "Jdog",
                 "customKey": "696969",
-                "customValue": "10",
-                "fee": false
-              },
-              {
-                "type": "lnaddress",
-                "address": "steven@getalby.com",
-                "split": 5,
-                "name": "Sovereign Feeds",
-                "fee": false
-              },
-              {
-                "type": "lnaddress",
-                "address": "thisisjdog@founatain.fm",
-                "split": 5,
-                "name": "thisisjdog@fountain.fm",
+                "customValue": "Dy3qUapDdowiVWTaAYKU",
                 "fee": false
               }
             ]
           },
           "paymentRecipients": [
             {
-              "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
-              "split": 90,
+              "address": "030a58b8653d32b99200a2334cfe913e51dc7d155aa0116c176657a4f1722677a3",
+              "split": 5,
+              "name": "Music Side Project",
+              "fee": false,
+              "type": "node"
+            },
+            {
+              "address": "030a58b8653d32b99200a2334cfe913e51dc7d155aa0116c176657a4f1722677a3",
+              "split": 95,
               "name": "Jdog",
               "fee": false,
-              "type": "node",
-              "customKey": "696969",
-              "customValue": "10"
-            },
-            {
-              "address": "steven@getalby.com",
-              "split": 5,
-              "name": "Sovereign Feeds",
-              "fee": false,
-              "type": "lnaddress"
-            },
-            {
-              "address": "thisisjdog@founatain.fm",
-              "split": 5,
-              "name": "thisisjdog@fountain.fm",
-              "fee": false,
-              "type": "lnaddress"
+              "type": "node"
             }
           ],
           "guid": "849fa935-bf48-49c6-89e8-5d5b8dd024a2",
