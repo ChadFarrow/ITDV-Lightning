@@ -108,7 +108,7 @@ export async function makeAutoBoostPayment({
 
     // The site fee alone is no boost
     if (!artistPaid) {
-      throw new Error(boostProblemText(0, problems, results.length > 0 ? 'Only the site fee was paid.' : undefined));
+      throw new Error(boostProblemText(0, problems, results.length > 0 ? 'Only the site fee was confirmed.' : undefined));
     }
     return { success: true, results, problem: problems.length > 0 ? boostProblemText(results.length, problems) : undefined };
   } catch (error) {

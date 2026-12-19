@@ -588,10 +588,10 @@ export default function AlbumDetailClient({ albumTitle, initialAlbum }: AlbumDet
       recipients: recipientsFor(track, album),
       guid: track.guid,
       podcastGuid: track.podcastGuid,
-      feedGuid: track.feedGuid,
-      feedUrl: track.feedUrl,
-      publisherGuid: track.publisherGuid,
-      publisherUrl: track.publisherUrl,
+      feedGuid: track.feedGuid || album?.feedGuid,
+      feedUrl: track.feedUrl || album?.feedUrl,
+      publisherGuid: track.publisherGuid || album?.publisherGuid,
+      publisherUrl: track.publisherUrl || album?.publisherUrl,
       imageUrl: track.imageUrl
     }, album?.title);
     
