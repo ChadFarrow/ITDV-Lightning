@@ -7,7 +7,7 @@ name: refresh payees
 # Two jobs on purpose. `read` runs the npm packages and cannot write to the repo. `write` can, and runs no
 # package: it takes the patch of `read`, for the two cache files only.
 #
-# A run fails, and GitHub mails it, when an album kept its old payees because of a problem, when more than
+# A run fails, and GitHub mails it, when an album or a list kept its old payees because of a problem, when more than
 # 10 albums changed, when checks.sh fails on the new data, or when Vercel does not deploy the commit. Good
 # new payees of the other albums are still written.
 #
@@ -107,5 +107,5 @@ jobs:
       - env:
           PROBLEMS: ${{ needs.read.outputs.problems }}
         run: |
-          echo "::error::$PROBLEMS problem(s): the log of the job \"read\" names each album that kept its old payees."
+          echo "::error::$PROBLEMS problem(s): the log of the job \"read\" names each album or list that kept its old payees."
           exit 1

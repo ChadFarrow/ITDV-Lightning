@@ -5,12 +5,14 @@
  *   npx tsx scripts/refresh-payees.ts
  *
  * .github/workflows/refresh-payees.yml runs it every night and commits the result to main. It sends GET
- * requests only. The rules are in lib/payee-refresh.ts. Exit 1: an album kept its old payees because of a
- * problem. In GitHub Actions it exits 0 then, and sets the outputs `albums` (the titles with new payees)
+ * requests only. The rules are in lib/payee-refresh.ts. Exit 1: an album or a list kept its old payees
+ * because of a problem. In GitHub Actions it exits 0 then, and sets the outputs `albums` (the titles with new payees)
  * and `problems` (how many).
  */
+import { lookup } from 'dns/promises';
 import { appendFileSync, readFileSync, writeFileSync } from 'fs';
 import { refreshAlbums, type CachedAlbum } from '../lib/payee-refresh';
+import { RSSCache } from '../lib/rss-cache';
 import { RSSParser } from '../lib/rss-parser';
 
 const FILES = ['public/static-albums.json', 'public/albums-static-cached.json'];
@@ -31,8 +33,10 @@ async function main() {
   const cached: CachedAlbum[] = files[0].data.albums;
   const { changed, problems } = await refreshAlbums(cached, async ({ feedId, feedUrl }) => {
     const feed = feeds.find((f: { id: string }) => f.id === feedId);
-    return await RSSParser.parseAlbumFeed(PUBLIC_URLS[feedId] || feedUrl, feed?.trackFilter) as CachedAlbum | null;
-  });
+    const url = PUBLIC_URLS[feedId] || feedUrl;
+    RSSCache.clear(url); // else it can be the answer of a run before a change of the feed or of the parser
+    return await RSSParser.parseAlbumFeed(url, feed?.trackFilter) as CachedAlbum | null;
+  }, (host) => lookup(`${host}.`).then(() => true, () => false));
 
   for (const { path, data, end } of changed.length > 0 ? files : []) {
     data.albums = data.albums.map((old: CachedAlbum) => changed.filter((a) => a.feedId === old.feedId)[0] || old);

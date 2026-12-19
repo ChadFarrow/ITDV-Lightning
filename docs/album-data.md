@@ -17,10 +17,17 @@ The site never reads a feed by itself: the cache has what the feed said on the d
 three albums paid the payees of December 2025. Now a GitHub Actions job reads every feed at 04:23 EST and commits new
 payees to `main`, with no PR (Chad's choice: the feed says who gets paid, as in every other app). Each change is a commit, so
 the git history says who got paid from when. `lib/payee-refresh.ts` has the rules:
-- **An album keeps all its old payees when its feed gives a problem:** no answer, no album, another feed GUID, a song
-  that is gone, a list that names nobody, or a row that cannot be a payee (node key, address or share). The run then
-  fails, so GitHub mails it. For a change that is right but breaks a rule (an artist took a song out of the feed), press
-  reparse in the admin page.
+- **An album keeps all its old payees when the feed is not its feed any more:** no answer, no album, another feed GUID,
+  or a song that is gone.
+- **One list (of a song or of the album) keeps its old payees when it is wrong:** it names nobody, or it has a new row that
+  cannot be a payee: no type or address, a share that is not a whole number, a node key or an address that is none, a
+  host that is not in DNS, or a name that is another Lightning address than the row's own (a typing mistake in one of the
+  two). The other lists of the album are taken over.
+- In both cases the run fails, so GitHub mails it, every night until the feed is right. The log is public: it names the
+  album and the song, and never the row. For a change that is right but breaks a rule (an artist took a song out of the
+  feed), press reparse in the admin page: it has none of these rules.
+- **A revert alone does not hold:** the next night takes the same payees over again. To keep old payees against a feed,
+  turn off "refresh payees" under Actions first, then revert.
 - **More than 10 changed albums in one run: nothing is written,** and the run fails.
 - It takes over payees only. New songs, titles, covers and dates still need the reparse.
 - The job that runs the npm packages cannot write. The job that writes runs no package.

@@ -2,8 +2,11 @@
  * Which cached albums get new payees from their feeds, for scripts/refresh-payees.ts. Read "The nightly
  * payee refresh" in docs/album-data.md before you change a rule here.
  *
- * A wrong or empty answer of a feed must never replace good payees: then the whole album stays as it is. A
- * list that did not change is not checked, because nothing is written.
+ * A wrong or empty answer of a feed must never replace good payees. When the feed is not the one of the
+ * album any more, the whole album stays as it is. When one list is wrong, that list stays, and the others
+ * are taken over. A list that did not change is not checked, because nothing is written.
+ *
+ * The problems are public (the log of GitHub Actions): they name the list, and never the row that is wrong.
  */
 import { recipientsOfValue, type PaymentRecipient } from './payment-recipients';
 
@@ -18,6 +21,9 @@ interface Track extends Payable {
   startTime?: number;
   videoUrl?: string;
 }
+
+/** Is there a host with this name in DNS? */
+export type HostExists = (host: string) => Promise<boolean>;
 
 export interface CachedAlbum extends Payable {
   feedId: string;
@@ -35,38 +41,48 @@ const listOf = (item: Payable) =>
 const keyOf = (track: Track) =>
   [track.guid || track.title, track.startTime, track.videoUrl ? 'video' : 'audio'].join(' | ');
 
-const isPayee = (r: PaymentRecipient) =>
-  r.split >= 0 && (r.type === 'node' ? /^0[23][0-9a-f]{64}$/i : /^[^\s@]+@[^\s@]+\.[^\s@]+$/).test(r.address);
+const isAddress = (text?: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text || '');
 
-function takeOver<T extends Payable>(old: T, fresh: Payable): T {
-  if (listOf(old) === listOf(fresh)) return old;
-  if (!recipientsOfValue(fresh.value)) throw new Error(`"${old.title}": the feed names nobody to pay`);
-  const bad = rowsOf(fresh).filter((r) => !isPayee(r))[0];
-  if (bad) throw new Error(`"${old.title}": not a payee: ${bad.type} "${bad.address}" with the share ${bad.split}`);
-  return { ...old, value: fresh.value, paymentRecipients: fresh.paymentRecipients };
+const payeeOf = (r: PaymentRecipient) => [r.type, r.address, r.name].join(' | ');
+
+async function isPayee({ type, address, name }: PaymentRecipient, hostExists: HostExists): Promise<boolean> {
+  if (type === 'node') return /^0[23][0-9a-f]{64}$/i.test(address);
+  if (type !== 'lnaddress' || !isAddress(address)) return false;
+  // A name that is another address: one of the two is a typing mistake
+  if (isAddress(name) && name!.toLowerCase() !== address.toLowerCase()) return false;
+  return hostExists(address.split('@')[1]);
 }
 
-/** The old album with the payees of the feed. The same object when no payee changed. */
-function refreshPayees(old: CachedAlbum, fresh: CachedAlbum | null): CachedAlbum {
+/** The old album with the payees of the feed. The same object when no list was taken over. */
+async function refreshPayees(old: CachedAlbum, fresh: CachedAlbum | null, hostExists: HostExists, problem: (text: string) => void): Promise<CachedAlbum> {
   if (!fresh) throw new Error('the feed holds no album');
-  if (fresh.feedGuid !== old.feedGuid) throw new Error(`the feed has another guid: ${fresh.feedGuid}`);
+  if (fresh.feedGuid !== old.feedGuid) throw new Error('the feed has another guid');
   const songs = new Map(fresh.tracks.map((track): [string, Track] => [keyOf(track), track]));
-  const tracks = old.tracks.map((track) => {
-    const song = songs.get(keyOf(track));
-    if (!song) throw new Error(`"${track.title}" is not in the feed any more`);
-    return takeOver(track, song);
-  });
-  const album = takeOver(old, fresh);
+  const lost = old.tracks.filter((track) => !songs.has(keyOf(track)));
+  if (lost.length > 0) throw new Error(`not in the feed any more: ${lost.map((track) => track.title).join(', ')}`);
+
+  async function takeOver<T extends Payable>(cached: T, item: Payable, what: string): Promise<T> {
+    if (listOf(cached) === listOf(item)) return cached;
+    // A row that the old list has too is no reason to keep the old list
+    const had = rowsOf(cached).map(payeeOf);
+    const good = (await Promise.all(rowsOf(item).map(async (r) => r.split >= 0 && (had.includes(payeeOf(r)) || isPayee(r, hostExists))))).every(Boolean);
+    if (good && !item.value?.unreadable && recipientsOfValue(item.value)) return { ...cached, value: item.value, paymentRecipients: item.paymentRecipients };
+    problem(`${what}: the list in the feed needs a correction`);
+    return cached;
+  }
+  const tracks = await Promise.all(old.tracks.map((track) => takeOver(track, songs.get(keyOf(track))!, `the song "${track.title}"`)));
+  const album = await takeOver(old, fresh, 'the album');
   return album === old && tracks.every((track, i) => track === old.tracks[i]) ? old : { ...album, tracks };
 }
 
 /** More changed albums in one run are no normal night: then nothing changes. */
 export const MAX_ALBUMS = 10;
 
-/** Reads the feed of each album, five at a time. `changed` holds the albums to write, `problems` a line for each album that kept its old payees. */
+/** Reads the feed of each album, five at a time. `changed` holds the albums to write, `problems` a line for each album or list that kept its old payees. */
 export async function refreshAlbums(
   cached: CachedAlbum[],
   readFeed: (album: CachedAlbum) => Promise<CachedAlbum | null>,
+  hostExists: HostExists,
 ): Promise<{ changed: CachedAlbum[]; problems: string[] }> {
   const changed: CachedAlbum[] = [];
   const problems: string[] = [];
@@ -74,10 +90,11 @@ export async function refreshAlbums(
   await Promise.all(Array.from({ length: 5 }, async () => {
     for (let old = todo.shift(); old; old = todo.shift()) {
       try {
-        const album = refreshPayees(old, await readFeed(old));
+        const { title } = old;
+        const album = await refreshPayees(old, await readFeed(old), hostExists, (text) => problems.push(`${title}: ${text}`));
         if (album !== old) changed.push(album);
       } catch (error) {
-        problems.push(`${old.title}: ${error instanceof Error ? error.message : error}`);
+        problems.push(`${old.title}: ${error instanceof Error ? error.message : error}`.replace(/\s+/g, ' '));
       }
     }
   }));

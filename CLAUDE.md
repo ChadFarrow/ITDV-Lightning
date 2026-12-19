@@ -135,7 +135,7 @@ syntax such as lookbehind cannot be down-levelled at all.
 **`checks.sh` gates every agent merge** (vibe-kit skill `review-gate`; the gate runs the copy on `main`):
 Node 24, node_modules against the lockfile, `tsc --noEmit` (tsbuildinfo in a temp folder), `next lint
 --max-warnings 0 --no-cache`, the same for `contexts/`, `hooks/` and `utils/` (see "Hook
-dependency arrays"), the ten offline check scripts of the list above (boost-messages,
+dependency arrays"), the eleven offline check scripts of the list above (boost-messages, payee-refresh,
 boostr-notes, streams, hls-rewrite, user-agent, feed-fetch, feed-validator, wallet-store, media-proxy with its ~30 s
 timeout cases, relay-publish), the CSP pin `check-csp.ts`, `backfill-album-dates.ts` on copies in a temp folder (its extractor assertions, then the
 three cache files must equal the tracked ones), `bash -n`, and a check that no step wrote into the worktree

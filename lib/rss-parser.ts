@@ -50,6 +50,8 @@ export interface RSSValue {
   method: string;
   suggested?: string;
   recipients: RSSValueRecipient[];
+  /** How many rows of the block are left out of `recipients`, when there are any (`unreadableRows`). */
+  unreadable?: number;
 }
 
 export interface RSSPodRoll {
@@ -154,6 +156,15 @@ function firstChildElement(parent: Element, names: string[]): Element | undefine
 function recipientElementsOf(block: Element): Element[] {
   return (Array.from(block.childNodes) as Element[])
     .filter((node) => node.nodeName === 'podcast:valueRecipient' || node.nodeName === 'valueRecipient');
+}
+
+/**
+ * How many rows have no type, no address, or a share that is not a whole number. The site cannot pay them, so
+ * a boost pays only the other rows. The nightly payee refresh keeps the old payees then.
+ */
+function unreadableRows(rows: Element[]): number | undefined {
+  const text = (row: Element, name: string) => (row.getAttribute(name) || '').trim();
+  return rows.filter((row) => !text(row, 'type') || !text(row, 'address') || !/^\d+$/.test(text(row, 'split'))).length || undefined;
 }
 
 export class RSSParser {
@@ -717,7 +728,8 @@ export class RSSParser {
                 type: trackValueType as 'lightning',
                 method: trackValueMethod as 'keysend',
                 suggested: trackValueSuggested || undefined,
-                recipients: trackRecipients
+                recipients: trackRecipients,
+                unreadable: unreadableRows(recipientElementsOf(trackValueElement))
               };
             }
           }
@@ -982,7 +994,8 @@ export class RSSParser {
               type: type,
               method: method,
               suggested: suggested || undefined,
-              recipients: recipients
+              recipients: recipients,
+              unreadable: unreadableRows(recipientElementsOf(valueElement))
             };
           }
         }
