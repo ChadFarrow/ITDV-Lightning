@@ -3,7 +3,8 @@
     "deploymentEnabled": {
       "**": false,
       "main": true,
-      "ui-batch": true
+      "ui-batch": true,
+      "fix/no-test-notes": true
     }
   }
 }
