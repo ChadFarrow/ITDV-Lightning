@@ -72,7 +72,7 @@ A Lightning Network-powered Value4Value music platform showcasing independent ar
 - **Payment Methods**: Lightning addresses, node keysends, and multi-recipient splits
 - **Nostr Integration**: NIP-57/NIP-73 boost notes with automatic relay publishing
 - **Value Splits**: Lightning Network value tag parsing for payment distribution
-- **Metadata Collection**: Automatic 2 sat fee collection for platform analytics
+- **Site Fee**: 2 sats per boost, on top of its amount (`lib/site-fee.ts`)
 - **BoostBox Integration**: Boost and stream metadata logged to [tardbox.com](https://tardbox.com) for payment analytics
 - **Deployment**: Vercel with automated builds and edge deployment
 
@@ -134,7 +134,7 @@ The app uses a hybrid approach:
 - **Multi-Recipient Payments**: Automatic value splitting to multiple Lightning addresses/nodes
 - **Nostr Boost Notes**: NIP-57/NIP-73 compliant posts to Nostr relays
 - **Lightning Address Support**: Full LNURL resolution for email-style Lightning payments
-- **Metadata Fee Collection**: Automatic 2 sat fee collection for platform development
+- **Site Fee**: 2 sats per boost, on top of its amount
 - **Payment Performance**: Fixed render loop causing excessive payment recipient checks
 - **Auto Boost NWC Integration**: Fixed auto boost to use NWC bridge instead of triggering WebLN popups
 - **Bridge System**: Seamless integration with Alby Hub for non-keysend wallets (Coinos, Primal, etc.)
@@ -193,7 +193,7 @@ The app uses a hybrid approach:
 - **Lightning Addresses**: Full LNURL support for email-style Lightning payments
 - **Node Keysends**: Direct payments to Lightning node public keys
 - **Value Splits**: Podcasting 2.0 value tag parsing for payment distribution
-- **Metadata Collection**: 2 sat fee per boost for platform analytics and development
+- **Site Fee**: 2 sats per boost, on top of its amount (`lib/site-fee.ts`)
 - **BoostBox Logging**: Payment metadata (boost and stream) posted to [tardbox.com](https://tardbox.com) for analytics
 
 ### Nostr Integration

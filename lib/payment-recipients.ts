@@ -19,8 +19,6 @@ export interface PaymentRecipient {
   /** The recipient's own keysend record: on a shared node it says who gets the sats (`customRecordOf`). */
   customKey?: string;
   customValue?: string;
-  /** Sats, whatever the amount of the boost: the site fee. */
-  fixedAmount?: number;
 }
 
 interface ValueBlock {
@@ -144,4 +142,13 @@ export function albumRecipientsFor(album: PayableAlbum): PaymentRecipient[] | un
   const songs = recipientsFor(withSplit || cityBeach || tracks[0], album);
   const own = ownRecipients(album);
   return splitOf(own) === splitOf(songs) ? own : songs;
+}
+
+/** Why a boost of these sats pays nobody. Undefined when it pays somebody. Then send nothing, and show this. */
+export function whyNobodyIsPaid(sats: number, recipients: PaymentRecipient[] | undefined): string | undefined {
+  const rows = (recipients || []).filter((r) => r.split > 0);
+  if (rows.length === 0) return 'its feed names nobody to pay';
+  const totalSplit = rows.reduce((sum, r) => sum + r.split, 0);
+  if (rows.some((r) => Math.floor((sats * r.split) / totalSplit) > 0)) return undefined;
+  return `${sats} ${sats === 1 ? 'sat is' : 'sats are'} less than 1 sat for each of its ${rows.length} payees`;
 }

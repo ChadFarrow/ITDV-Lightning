@@ -55,8 +55,6 @@ an environment change rather than just code, so don't treat them as fresh discov
 - **Boost gaps left open on 2026-11-16** (the boost metadata fix, see Architecture Notes):
   - An album boost's boostagram (TLV and BoostBox) still sends track 1's item GUID, which Helipad uses
     to name the boost. Its note no longer does (2026-11-17).
-  - The NWC fallback loop in `BitcoinConnect.tsx` ignores `fixedAmount`, so it skips the 2-sat
-    "ITDV Site Metadata" payment.
   - `lib/nwc-service.ts` `payKeysend` reads an amount of 1,000,000 or more as msats.
   - Each split's boostagram gets its own `uuid`, so a receiver cannot group the splits of one boost.
   - /boosts shows "Auto boost for" as the message of the auto-boost notes posted before 2026-11-16 (the

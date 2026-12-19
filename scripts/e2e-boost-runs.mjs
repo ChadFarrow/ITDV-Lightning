@@ -22,7 +22,9 @@
 //   nwc      home page window, phone: an NWC wallet that answers no payment and knows no payment
 // The next lanes play the albums of FIXTURES, and compare each payment with PAYS:
 //   albumPage, homePage, videos (from a card, from the player, and a card while another one plays), nowPlaying,
-//   autoBoost (album, shuffle and artist page), nwcRecords, offline (a payee with no route: the others are paid)
+//   autoBoost (album, shuffle and artist page), nwcRecords, offline (a payee with no route: the others are paid),
+//   nobody (a song that names nobody, or too few sats: a line and no Send)
+// In the lanes above them the server of the site fee never answers with an invoice: the boosts must not notice.
 // The page's timers of 60 s and 20 s and 8 s run faster (TIMERS). Requests for notes, BoostBox and LNURL
 // end in the page, and it opens no socket but to localhost. E2E_SHOT_DIR=<folder> saves screenshots.
 
@@ -55,7 +57,7 @@ function check(lane, condition, message) {
 // ---------- albums that no feed has, and what a boost of them pays ----------
 const NODE = { shared: `02${'a'.repeat(64)}`, plain: `03${'b'.repeat(64)}`, badKey: `02${'c'.repeat(64)}`, gone: `02${'d'.repeat(64)}`,
   back: '035ad2c954e264004986da2d9499e1732e5175e1dcef2453c921c6cdcc3536e9d8' }; // a real node: the app paid it nothing from September 2025 to December 2026
-const SITE_FEE = '03740ea02585ed87b83b2f76317a4562b616bd7b8ec3f925be6596932b2003fc9e 2';
+const SITE_FEE = 'chadf@getalby.com 2'; // an address payment after the others
 const FIXTURES = (() => {
   const value = (method, ...recipients) => ({ value: { type: 'lightning', method, recipients } });
   const row = (type, name, address, split, more) => ({ type, name, address, split, ...more });
@@ -161,8 +163,10 @@ function inPage(webln, timers, fixtures, invoices) {
   } });
   const realFetch = window.fetch.bind(window);
   window.__notes = [];
+  window.__lnurls = []; // the address servers that the app asked: for a keysend album, only the one of the site fee
   window.fetch = (input, init) => {
     const url = String(input?.url || input);
+    if (url.includes('/lnurlp/')) window.__lnurls.push(url);
     if (/\/api\/nostr\/publish|\/api\/boostbox/.test(url)) {
       if (url.includes('nostr')) window.__notes.push(JSON.parse(init.body));
       return Promise.resolve(new Response(JSON.stringify({ success: true, event: {}, eventId: 'e2e', url: '' })));
@@ -174,12 +178,13 @@ function inPage(webln, timers, fixtures, invoices) {
       if (album) return json({ success: true, album: fixtures.find((a) => slug(a.title) === album[1]) });
       if (url.includes('/api/albums-static-cached')) return json({ albums: fixtures.filter((a) => a.title !== 'E2E Offline') });
       const { hostname, pathname, searchParams } = new URL(url, location.href);
-      if (hostname === 'wavlake.example' && pathname.includes('/lnurlp/')) {
-        return json({ tag: 'payRequest', callback: `https://wavlake.example/pay/${pathname.split('/').pop()}`, minSendable: 1000, maxSendable: 1e9, metadata: '[]', commentAllowed: 255 });
+      const payees = hostname === 'wavlake.example' || hostname === 'getalby.com';
+      if (payees && pathname.includes('/lnurlp/')) {
+        return json({ tag: 'payRequest', callback: `https://${hostname}/pay/${pathname.split('/').pop()}`, minSendable: 1000, maxSendable: 1e9, metadata: '[]', commentAllowed: 255 });
       }
-      if (hostname === 'wavlake.example') {
+      if (payees) {
         const msats = searchParams.get('amount');
-        window.__invoices.push({ line: `${pathname.split('/').pop()}@wavlake.example ${msats / 1000}`, invoice: invoices[msats], comment: searchParams.get('comment') });
+        window.__invoices.push({ line: `${pathname.split('/').pop()}@${hostname} ${msats / 1000}`, invoice: invoices[msats], comment: searchParams.get('comment') });
         return json({ pr: invoices[msats] });
       }
     }
@@ -293,13 +298,14 @@ async function openTab(browserContextId, { webln, screen, fixtures = false }) {
       t.dispatchEvent(new Event('input', { bubbles: true }));
     }, message),
     asked: () => run(() => window.__asked.length),
+    fees: () => run(() => window.__lnurls.length),
     answer: async (error = null) => { await run((e) => window.__answer(e), error); await sleep(600); },
     /** The payments since the last call, as lines of PAYS. `count` of them must come. */
     paid: async (lane, count) => {
       await until((n) => window.__paid.keysends.length + window.__paid.invoices.length >= n, [count]);
       await sleep(700); // and no more than that
       const { keysends, invoices, asked } = await run(() => ({ keysends: window.__paid.keysends.splice(0), invoices: window.__paid.invoices.splice(0), asked: window.__invoices.splice(0) }));
-      check(lane, asked.map((a) => a.invoice).sort().join() === invoices.sort().join() && asked.every((a) => a.comment.endsWith(a.comment.startsWith('Auto') ? 'from Auto Boost' : `: ${MESSAGE}`)), `the wallet pays the ${invoices.length} invoices that the app asked for, each one with a comment`);
+      check(lane, asked.map((a) => a.invoice).sort().join() === invoices.sort().join() && asked.every((a) => a.comment.endsWith(/^(Site fee: )?Auto/.test(a.comment) ? 'from Auto Boost' : `: ${MESSAGE}`) && a.comment.startsWith('Site fee: ') === (a.line === SITE_FEE)), `the wallet pays the ${invoices.length} invoices that the app asked for, each one with a comment`);
       const boosts = keysends.map((k) => JSON.parse(k.customRecords['7629169']));
       tab.named = [...new Set(boosts.map((b) => `${b.episode} / ${b.episode_guid}`))].join();
       tab.feeds = [...new Set(boosts.map((b) => b.feed))].join();
@@ -351,6 +357,7 @@ const lanes = {
     await tab.answer();
     check(lane, (await tab.win()) === null, 'paid: the open window closes, as after a normal boost');
     check(lane, (await tab.run(() => window.__notes.length)) === 1, 'one note goes out');
+    check(lane, (await tab.fees()) === 1 && (await tab.toasts()).length === 0, 'the site fee is asked for once, fails, and nobody hears of it');
     await openAlbum(tab);
     check(lane, /^Send/.test((await tab.waitWin('^(Send|Processing)')).button), 'then a new boost is possible');
   },
@@ -429,6 +436,7 @@ const lanes = {
     await tab.answer();
     const toasts = await tab.toasts();
     check(lane, /^Send/.test((await tab.win())?.button) && toasts.length === 1 && /sats sent\./.test(toasts[0]), `a late answer is told, and closes no window: ${JSON.stringify(toasts)}`);
+    check(lane, await tab.fees() === 0, 'the listener put this boost away: the wallet gets no site fee any more');
   },
 
   async late(lane, context) {
@@ -480,6 +488,7 @@ const lanes = {
     check(lane, toasts.length === 1 && /^Boost for “.+”: No payment of this boost was confirmed\. .*User rejected\./.test(toasts[0]), `refused with no window open: ${JSON.stringify(toasts)}`);
     await openSong(tab, 0);
     check(lane, /^Send/.test((await tab.waitWin('^(Send|I looked)')).button), 'the wallet refused every row, so Send is back');
+    check(lane, await tab.fees() === 0, 'nobody was paid: no site fee');
     await tab.press('^Send');
     await sleep(1200);
     await tab.answer('reply timeout: event e2e');
@@ -808,11 +817,21 @@ lanes.nwcRecords = async (lane, context) => {
     equalPays(lane, await paid(before, want.length), want, `${what}, over NWC`);
   }
   await saysWhoIsGone(lane, tab);
+
+  // An extension with no keysend beside the NWC wallet: the app pays row after row over NWC, and the site fee too
+  await tab.go('/album/e2e-old', boostButton);
+  await tab.run(() => { window.webln = { enabled: true, enable: async () => {}, sendPayment: async () => {} }; });
+  const before = wallet.asked('pay_').length;
+  await openAlbum(tab);
+  await tab.waitWin('^Send 50 sats', 30000);
+  await tab.type(MESSAGE);
+  await tab.press('^Send');
+  equalPays(lane, await paid(before, 2), PAYS.old(50, 'album-id'), 'old Wavlake feed, row after row over NWC');
 };
 
 async function saysWhoIsGone(lane, tab) {
   const toasts = (await tab.toasts()).filter((t) => !t.startsWith('⚡'));
-  check(lane, toasts.join() === 'Boost sent, but 1 of 4 payments had a problem. Gone: no route.', `the listener reads who was not paid: ${JSON.stringify(toasts)}`);
+  check(lane, toasts.join() === 'Boost sent, but 1 of 3 payments had a problem. Gone: no route.', `the listener reads who was not paid: ${JSON.stringify(toasts)}`);
 }
 lanes.offline = async (lane, context) => {
   const tab = await openTab(context, { webln: true, screen: PHONE, fixtures: true });
@@ -823,6 +842,31 @@ lanes.offline = async (lane, context) => {
   await tab.press('^Send');
   equalPays(lane, await tab.paid(lane, PAYS.offline.length), PAYS.offline, 'a node that is offline stops no other payee');
   await saysWhoIsGone(lane, tab);
+};
+
+lanes.nobody = async (lane, context) => {
+  const tab = await openTab(context, { webln: true, screen: PHONE, fixtures: true });
+  const line = () => tab.run(() => [...document.querySelectorAll('p')].filter((x) => x.textContent.startsWith('No boost here')).pop()?.textContent);
+  const noSend = async (open, what) => {
+    await open();
+    const box = await tab.waitWin('^Send');
+    check(lane, box?.disabled && await line() === 'No boost here: its feed names nobody to pay.' && box.overflow <= 0, `${what}: a line and no Send ("${await line()}", ${box?.button})`);
+    await tab.press('^Send');
+  };
+  await tab.go('/album/e2e-nobody', boostButton);
+  await noSend(() => openAlbum(tab), 'the album');
+  await tab.shot('album-nobody-phone');
+  await tab.close();
+  await noSend(() => openSong(tab, 0), 'a song');
+  await tab.close();
+  await playAlbum(tab);
+  await openNowPlaying(tab);
+  await noSend(() => tab.run(() => document.querySelector('[data-boost-button]').click()), 'Now Playing');
+  await tab.shot('nowplaying-nobody-phone');
+  await tab.go('/', () => document.querySelectorAll('button[aria-label^="Boost "]').length > 3);
+  await noSend(() => tab.run(() => [...document.querySelectorAll('[aria-label^="View album details"]')].find((x) => x.getAttribute('aria-label').includes('E2E Nobody')).querySelector('button[aria-label^="Boost "]').click()), 'the home page');
+  equalPays(lane, await tab.paid(lane, 0), [], 'the wallet gets nothing, and no site fee');
+  check(lane, await tab.fees() === 0 && (await tab.toasts()).length === 0, 'and no address server is asked');
 };
 
 const profile = join(process.env.TMPDIR || tmpdir(), `chrome-${process.env.CLAUDE_CODE_SESSION_ID || 'e2e'}-boost-runs-${process.pid}`);
