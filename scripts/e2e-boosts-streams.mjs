@@ -22,7 +22,7 @@ import { WebSocket } from 'ws';
 const BASE = process.argv[2] || 'http://127.0.0.1:3123';
 const STORE_DOWN = process.argv.includes('--store-down');
 const EMPTY = process.argv.includes('--empty');
-const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const CHROME = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const PORT = 9339;
 const ITDV_GUID = '41aace28-8679-5ef1-9958-75cf76c2b5f0';
 const ALBUM_GUID = 'b2a87a4c-86f0-5194-9eb3-dcba42ce0695'; // Disco Swag - The Album

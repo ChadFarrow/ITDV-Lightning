@@ -42,10 +42,10 @@ export class ZapReceiptService {
     // Temporarily disable pool to prevent subscription errors
     this.pool = new SimplePool();
     this.relays = relays.length > 0 ? relays : [
-      'wss://relay.damus.io',
-      'wss://relay.nostr.band',
+      'wss://relay.fountain.fm',
+      'wss://relay.primal.net',
       'wss://nos.lol',
-      'wss://relay.snort.social'
+      'wss://relay.damus.io'
     ];
   }
 
