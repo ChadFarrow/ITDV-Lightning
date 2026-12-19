@@ -15,7 +15,9 @@ BoostBox key as `NEXT_PUBLIC_BOOSTBOX_API_KEY`, so it was in the public bundle. 
 (`lib/boostbox-service.ts`) POSTs the fields to this site's `POST /api/boostbox`, and the route stores the
 record on tardbox with `BOOSTBOX_API_KEY`: this app's own key, id `itdv-lightning` in tardbox's
 `BB_APP_KEYS`, scope `store` (Vercel: Production only; `BOOSTBOX_URL` is optional and defaults to
-`https://tardbox.com`). Previews have no key, so there the route answers 503 and stores nothing. The
+`https://tardbox.com`). Outside the live site (`lib/outbound-guard.ts`, `docs/boost-notes.md`) the route stores
+only on a BoostBox of the same machine, which `BOOSTBOX_URL` names (for example `http://localhost:8080`); else it
+answers 200 `"skipped": true` and stores nothing, also when the key is there. The
 route (`lib/boostbox-guard.ts`) sets `app_name` (`APP_NAME`) and `timestamp` itself, refuses a
 cross-origin `Origin` and a body over 32 KB (counted while it streams, `lib/capped-body.ts`), allows 60
 records a minute per IP and 600 per instance, and follows no redirect from tardbox (`redirect: 'error'`:

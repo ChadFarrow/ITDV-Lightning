@@ -8,16 +8,19 @@
 // (lib/nwc-service.ts), the Nostr note text (lib/boost-to-nostr-service.ts), what the
 // listener reads about a row with no confirmed payment (lib/boost-problems.ts), the
 // memory of a boost that has no result yet (lib/boost-runs.ts),
-// /api/nostr/publish end to end, and the BoostBox store:
-// lib/boostbox-service.ts, the /api/boostbox route and lib/boostbox-guard.ts. Nothing
+// /api/nostr/publish end to end, the BoostBox store:
+// lib/boostbox-service.ts, the /api/boostbox route and lib/boostbox-guard.ts, and that
+// only the live site sends either of them out (lib/outbound-guard.ts). Nothing
 // leaves this process: the route's relay sockets, the LNURL payees, the auto boost's
 // wallet and tardbox are fakes.
 
-import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { bech32 } from 'bech32';
 import { generateSecretKey, getPublicKey, nip19, verifyEvent, type Event } from 'nostr-tools';
 import {
+  APP_NAME,
   buildBoostagram,
   buildBoostRecords,
   buildLnurlComment,
@@ -34,6 +37,7 @@ import { boostSentence, parseBoostNote } from '../lib/boost-note';
 import { boostProblemOf, boostProblemText, boostTextFor, fromWebln } from '../lib/boost-problems';
 import { boostTargetOf, createBoostRuns } from '../lib/boost-runs';
 import { albumRecipientsFor, recipientsFor, type PaymentRecipient } from '../lib/payment-recipients';
+import { boostBoxBaseOf, isLiveSite, testNoteOf, testRelaysOf } from '../lib/outbound-guard';
 
 let checks = 0;
 function fail(message: string): never {
@@ -822,9 +826,62 @@ const noName = parseBoostNote(noteFor({ title: 'T' }, undefined, 7))!;
 equal(`${noName.who} | ${noName.sats} | ${noName.what} | ${noName.app}`, 'undefined | 7 | T | ITDV App', 'no sender: "Boosted 7 sats"');
 equal(parseBoostNote('⚡ 500 sats • "Nate\'s got it" by The Doerfels\nFrom: Jam with Nate\n\nSent by: ChadF'), null, 'an old note is left to the old reader');
 
+// --- What leaves the app, and where from (lib/outbound-guard.ts) ------------------------
+// On 2026-12-18 local test boosts put 28 fake notes on public relays: without
+// NEXT_PUBLIC_SITE_NOSTR_NPUB the browser signed with a key of its own and published itself.
+function checkOutboundGuard() {
+  equal(isLiveSite({ VERCEL_ENV: 'production' }), true, 'the production deployment is the live site');
+  for (const VERCEL_ENV of ['preview', 'development', 'Production', '', undefined]) {
+    equal(isLiveSite({ VERCEL_ENV, NODE_ENV: 'production', VERCEL: '1' }), false, `VERCEL_ENV ${JSON.stringify(VERCEL_ENV)} is not the live site, also for a production build`);
+  }
+  equal(testRelaysOf({}).length, 0, 'a test that names no relay has none');
+  equal(testRelaysOf({ NOSTR_TEST_RELAYS: ' ws://localhost:7777, wss://relay.damus.io ,,ws://127.0.0.1:7778/,ws://[::1]:7779' }).join(), 'ws://localhost:7777,ws://127.0.0.1:7778/,ws://[::1]:7779', 'the named relays: of this machine only');
+  for (const relay of ['wss://relay.damus.io', 'ws://relay.example', 'ws://192.168.0.2:7777', 'ws://localhost.relay.example', 'ws://localhost:80@relay.example', 'ws://127.0.0.1@relay.example', 'ws://localhost:7777/@relay.example', 'http://localhost:7777', 'localhost:7777']) {
+    equal(testRelaysOf({ NOSTR_TEST_RELAYS: relay }).length, 0, `a test note never goes to ${relay}`);
+  }
+
+  // The build log says whether the deployment posts: the only sign when VERCEL_ENV is missing on the live site
+  for (const [VERCEL_ENV, line] of [['production', 'the live site'], ['preview', 'off, VERCEL_ENV is preview'], ['', 'off, VERCEL_ENV is missing']]) {
+    const log = execFileSync(process.execPath, ['-e', "require('./next.config.js')"], { cwd: join(__dirname, '..'), env: { ...process.env, VERCEL_ENV }, encoding: 'utf8' });
+    equal(log.split('\n').filter((l) => /^Boost notes/.test(l)).join(), `Boost notes: ${line}`, `the build log for VERCEL_ENV "${VERCEL_ENV}"`);
+  }
+
+  equal(boostBoxBaseOf({ VERCEL_ENV: 'production' }), 'https://tardbox.com', 'the live site stores on tardbox');
+  equal(boostBoxBaseOf({ VERCEL_ENV: 'production', BOOSTBOX_URL: 'https://box.example/' }), 'https://box.example', 'or on the BoostBox that it names');
+  for (const BOOSTBOX_URL of [undefined, '', 'https://tardbox.com', 'https://box.example', 'http://localhost.evil.example', 'http://localhost:80@evil.example', 'ftp://localhost']) {
+    equal(boostBoxBaseOf({ BOOSTBOX_URL }), null, `a test stores nothing on ${BOOSTBOX_URL}`);
+  }
+  for (const BOOSTBOX_URL of ['http://localhost:8080', 'http://127.0.0.1:8080/', 'http://[::1]:8080']) {
+    equal(boostBoxBaseOf({ BOOSTBOX_URL }), BOOSTBOX_URL.replace(/\/$/, ''), `a test can store on ${BOOSTBOX_URL}`);
+  }
+
+  // No other way out. A new file here needs the guard, or a reason why a test can send it.
+  const senders: string[] = [];
+  const walk = (dir: string) => {
+    readdirSync(join(__dirname, '..', dir), { withFileTypes: true }).forEach((entry) => {
+      const file = `${dir}/${entry.name}`;
+      if (entry.isDirectory()) return walk(file);
+      if (!/\.(ts|tsx|js|jsx)$/.test(entry.name)) return;
+      const found = readFileSync(join(__dirname, '..', file), 'utf8').match(/\bpublishToRelays\(|\.publish\(|\[['"]EVENT['"]/g);
+      if (found) senders.push(`${file}: ${Array.from(new Set(found)).sort().join(' ')}`);
+    });
+  };
+  ['app', 'components', 'contexts', 'hooks', 'lib', 'utils'].forEach(walk);
+  equal(senders.sort().join('\n'), [
+    'app/api/nostr/publish/route.ts: publishToRelays(', // asks the guard
+    'lib/nwc-service.ts: .publish(', // a request to the relay of the listener's own wallet
+    "lib/relay-publish.ts: ['EVENT' publishToRelays(", // what the route calls
+  ].join('\n'), 'only these files send an event to a relay');
+}
+
+// Every link in a note: an address in the text or in any tag.
+const linksIn = (event: { content: string; tags: string[][] }) =>
+  [event.content].concat(...event.tags).join('\n').match(/\w+:\/\/\S+|nostr:\S+|\b[\w-]+\.(com|net|org|io|fm|app|social)\b\S*/gi) || [];
+
 // --- /api/nostr/publish, end to end with fake relays ---------------------------------
 async function checkPublishRoute() {
   const published: Event[] = [];
+  const reached: string[] = [];
   class FakeRelay {
     onopen: ((ev: unknown) => void) | null = null;
     onmessage: ((ev: { data: string }) => void) | null = null;
@@ -841,6 +898,7 @@ async function checkPublishRoute() {
       const [type, event] = JSON.parse(data);
       if (type !== 'EVENT') return;
       published.push(event);
+      reached.push(this.url);
       setTimeout(() => this.onmessage?.({ data: JSON.stringify(['OK', event.id, true, '']) }), 0);
     }
     close() {
@@ -850,6 +908,7 @@ async function checkPublishRoute() {
   const realWebSocket = (globalThis as any).WebSocket;
   (globalThis as any).WebSocket = FakeRelay;
   process.env.SITE_NOSTR_NSEC = nip19.nsecEncode(secretKey);
+  process.env.VERCEL_ENV = 'production';
 
   const { POST } = await import('../app/api/nostr/publish/route');
   const { NextRequest } = await import('next/server');
@@ -897,6 +956,50 @@ async function checkPublishRoute() {
 
   const long = await post({ amount: 1, track: { title: 'x', senderName: 'n'.repeat(500) } }, '192.0.2.4');
   check(new RegExp(`\\nn{120} boosted 1 sats`).test(long.data.event.content), 'the sender is cut to 120 characters (format rule 8)');
+  check(linksIn(event).length > 0 && reached.indexOf('wss://relay.damus.io') >= 0, 'the live site: the note links to the site and goes to the public relays');
+
+  // Anywhere else: no relay named, so nothing leaves. The key does not matter.
+  const site = 'https://itdv.podtards.com';
+  const full = {
+    amount: 500,
+    comment: `listen: ${site}/album/them nostr:nevent1xyz`,
+    track: { title: 'itdv.podtards.com', artist: 'A', album: 'Them', url: site, imageUrl: `${site}/a.jpg`, feedUrl: `${site}/f.xml`, publisherUrl: site, guid: 'item-guid', feedGuid: 'feed-guid', publisherGuid: 'pub-guid', senderName: site },
+  };
+  for (const VERCEL_ENV of [undefined, 'preview', 'development']) {
+    if (VERCEL_ENV) process.env.VERCEL_ENV = VERCEL_ENV; else delete process.env.VERCEL_ENV;
+    for (const key of [nip19.nsecEncode(secretKey), undefined]) {
+      if (key) process.env.SITE_NOSTR_NSEC = key; else delete process.env.SITE_NOSTR_NSEC;
+      const sent = reached.length;
+      const off = await post(full, '192.0.2.10');
+      equal(`${off.status} ${off.data.success} ${off.data.skipped}`, '200 false true', `VERCEL_ENV ${VERCEL_ENV}: the answer says that nothing was sent, and is no error`);
+      check(/not the live site/.test(off.data.reason) && !off.data.event, 'and it says why');
+      equal(reached.length, sent, 'no relay gets a note');
+    }
+  }
+  // docs/boost-notes.md: this probe shows on a deployment which of the two it is, and posts nothing
+  equal((await post({ amount: 0, track: { title: 'probe' } }, '192.0.2.11')).status, 200, 'the probe, not live: 200');
+  process.env.SITE_NOSTR_NSEC = nip19.nsecEncode(secretKey);
+  process.env.VERCEL_ENV = 'production';
+  equal((await post({ amount: 0, track: { title: 'probe' } }, '192.0.2.11')).status, 400, 'the probe, live: 400');
+  delete process.env.VERCEL_ENV;
+
+  // A test names its relay: that one only, and a note that nobody can take for a boost
+  process.env.NOSTR_TEST_RELAYS = 'ws://localhost:7777';
+  reached.length = 0;
+  const test = await post(full, '192.0.2.12');
+  equal(test.status, 200, 'a test note is sent');
+  equal(reached.join(), 'ws://localhost:7777', 'to the named relay only');
+  const note: Event = test.data.event;
+  check(verifyEvent(note) && published[published.length - 1].id === note.id, 'the relay gets the signed note of the answer');
+  equal(note.kind, 1, 'a test note is a kind 1');
+  equal(note.content.split('\n')[0], 'TEST NOTE, not a real boost', 'its first line says what it is');
+  equal(JSON.stringify(note.tags), '[["L","com.podtards"],["l","test","com.podtards"],["t","test"]]', 'its tags are the NIP-32 label and the topic: no amount, no podcast, no song, no image');
+  equal(linksIn(note).join(), '', 'it links to nothing, whatever the boost carried');
+  equal(note.content, testNoteOf(APP_NAME).content, 'and holds no word of the boost');
+  check(!/⚡|sats/.test(note.content) && parseBoostNote(note.content) === null, 'no reader takes it for a boost');
+  // The scan above finds the links that it must find
+  equal(linksIn({ content: 'a https://itdv.podtards.com/x b', tags: [['i', 'podcast:guid:1', 'http://x.example'], ['r', 'itdv.podtards.com'], ['client', 'nostr:nevent1']] }).length, 4, 'the link scan sees text and tags');
+  delete process.env.NOSTR_TEST_RELAYS;
 
   (globalThis as any).WebSocket = realWebSocket;
 }
@@ -909,7 +1012,6 @@ async function checkBoostBox() {
   const { POST } = await import('../app/api/boostbox/route');
   const { NextRequest } = await import('next/server');
   const { USER_AGENT } = await import('../lib/user-agent');
-  const { APP_NAME } = await import('../lib/boostagram');
   const realFetch = globalThis.fetch;
 
   // What postToBoostBox sends for one boost (one record: split 1.0, value = total).
@@ -959,6 +1061,7 @@ async function checkBoostBox() {
   }) as typeof fetch;
   process.env.BOOSTBOX_API_KEY = 'test-key-not-real';
   process.env.BOOSTBOX_URL = 'https://tardbox.example/';
+  process.env.VERCEL_ENV = 'production';
   let ipN = 0;
   const post = async (b: unknown, headers: Record<string, string> = {}) => {
     const res = await POST(new NextRequest('http://localhost:3000/api/boostbox', {
@@ -1008,6 +1111,17 @@ async function checkBoostBox() {
   equal((await post(body())).status, 503, 'without the server key the route answers 503');
   equal(sent.length, n, 'and calls nobody');
 
+  // Not the live site: no record leaves, unless the test names a BoostBox on this machine
+  delete process.env.VERCEL_ENV;
+  process.env.BOOSTBOX_API_KEY = 'test-key-not-real';
+  const skipped = await post(body());
+  equal(`${skipped.status} ${skipped.data.skipped}`, '200 true', 'not the live site: the answer says that nothing was stored, and is no error');
+  equal(sent.length, n, 'and nobody is called');
+  process.env.BOOSTBOX_URL = 'http://localhost:8080';
+  equal((await post(body())).status, 201, 'a BoostBox on this machine gets the record of a test');
+  equal(sent[sent.length - 1].url, 'http://localhost:8080/boost', 'and it is the only one');
+  delete process.env.BOOSTBOX_API_KEY;
+
   // The browser side: postToBoostBox posts to the route, with no key.
   const fromBrowser: { url: string; init: RequestInit }[] = [];
   let routeStatus = 201;
@@ -1027,6 +1141,8 @@ async function checkBoostBox() {
   check(buildBoostBoxRecord(sentBody).ok, 'what postToBoostBox sends passes the route\'s checks');
   routeStatus = 503;
   equal(await postToBoostBox(25, meta), null, 'a 503 answers null');
+  routeStatus = 200;
+  equal(await postToBoostBox(25, meta), null, 'a record that was not stored answers null');
   routeStatus = 0;
   equal(await postToBoostBox(25, meta), null, 'a network error answers null, never throws');
   globalThis.fetch = realFetch;
@@ -1053,6 +1169,7 @@ async function checkBoostBox() {
 }
 
 (async () => {
+  checkOutboundGuard();
   await checkLnurlComment();
   await checkLnurlInvoice();
   await checkNwcUnanswered();

@@ -11,6 +11,9 @@
  * Guard: same-origin check, rate limit per IP and per instance, body size cap, and the
  * record built field by field on the server (lib/boostbox-guard.ts). Without the key
  * the route answers 503 and nothing is stored; the payment has already gone out.
+ *
+ * Only the live site stores on tardbox (lib/outbound-guard.ts). Anywhere else the record
+ * goes to a BoostBox of the same machine that BOOSTBOX_URL names, or nowhere.
  */
 import { NextRequest, NextResponse } from 'next/server';
 import {
@@ -21,6 +24,7 @@ import {
   BOOSTBOX_LIMITS,
 } from '@/lib/boostbox-guard';
 import { readCappedText } from '@/lib/capped-body';
+import { boostBoxBaseOf } from '@/lib/outbound-guard';
 import { USER_AGENT } from '@/lib/user-agent';
 
 export const runtime = 'nodejs';
@@ -37,9 +41,15 @@ const json = (status: number, body: Record<string, unknown>, headers: Record<str
   NextResponse.json(body, { status, headers: { 'Cache-Control': 'no-store', ...headers } });
 
 export async function POST(request: NextRequest) {
+  const base = boostBoxBaseOf(process.env);
+  if (!base) {
+    return json(200, {
+      skipped: true,
+      reason: 'No record was stored: this is not the live site, and BOOSTBOX_URL names no BoostBox on this machine',
+    });
+  }
   const apiKey = process.env.BOOSTBOX_API_KEY?.trim();
   if (!apiKey) return json(503, { error: 'BoostBox is not configured' });
-  const base = (process.env.BOOSTBOX_URL?.trim() || 'https://tardbox.com').replace(/\/+$/, '');
 
   if (!isSameOrigin(request.headers.get('origin'), request.headers.get('host'))) {
     return json(403, { error: 'Cross-origin request refused' });
