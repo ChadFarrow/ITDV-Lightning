@@ -30,11 +30,14 @@ export function boostProblemOf(row: { name?: string; address: string }, error: u
  * timeout") rejects as if the payment failed, but that proves nothing: the payment may be paid.
  */
 export function fromWebln<T>(answer: Promise<T>): Promise<T> {
-  return answer.catch((error) => {
+  return Promise.resolve(answer).catch((error) => {
     if (!/timed?[ -]?out/i.test(messageOf(error))) throw error;
     throw { unknown: true, message: 'The wallet did not answer in time, so this may be paid. Look in the wallet before you send it again' };
   });
 }
+
+/** A row that the app did not hand to the wallet any more (`maySend` in lib/boost-runs.ts). */
+export const NOT_SENT = 'Not sent, because you tapped “I looked in my wallet” first';
 
 /** The result of a boost when no window shows it any more: it names the song or the album. */
 export const boostTextFor = (title: string, text: string) => `Boost for “${cut(title, 60)}”: ${text}`;

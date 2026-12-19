@@ -9,7 +9,7 @@ import { useLightning } from '@/contexts/LightningContext';
 import { currentConnectorConfig, loadBitcoinConnect } from '@/lib/bitcoin-connect-loader';
 import { walletSecrets } from '@/lib/wallet-secret-store';
 import { postToBoostBox } from '@/lib/boostbox-service';
-import { boostProblemOf, boostProblemText, boostTextFor, fromWebln, type BoostProblem } from '@/lib/boost-problems';
+import { boostProblemOf, boostProblemText, boostTextFor, fromWebln, NOT_SENT, type BoostProblem } from '@/lib/boost-problems';
 import { boostRuns, boostTargetOf, isSameBoost, type BoostRun, type BoostTarget } from '@/lib/boost-runs';
 import { toast } from '@/components/Toast';
 import {
@@ -243,11 +243,13 @@ export function BitcoinConnectPayment({
     return () => { openWindows.splice(openWindows.indexOf(windowRef), 1); };
   }, []);
 
-  // "I looked in my wallet" becomes Send in the same place, so a double tap must not send
-  const putAwayAtRef = useRef(0);
+  // Send and "I looked in my wallet" take each other's place under the finger: the second tap of a
+  // double tap must not send, and must not put away a boost that the listener did not read about
+  const swappedAtRef = useRef(0);
+  const justSwapped = () => Date.now() - swappedAtRef.current < 1000;
   const putAway = () => {
-    if (!run) return;
-    putAwayAtRef.current = Date.now();
+    if (!run || justSwapped()) return;
+    swappedAtRef.current = Date.now();
     boostRuns.forget(run.id);
   };
 
@@ -391,13 +393,19 @@ export function BitcoinConnectPayment({
   };
 
   const handlePayment = async () => {
-    if (Date.now() - putAwayAtRef.current < 1000) return;
+    if (justSwapped()) return;
     // Remembered before anything else happens. A boost with no result yet: show it, send nothing
     const started = boostRuns.start(target, amount);
     if (!started) {
+      swappedAtRef.current = Date.now();
       setRun(boostRuns.find(target));
       return;
     }
+    // A row can wait a minute for its turn or for the payee's server. Meanwhile the listener can put
+    // this boost away and send a new one, which pays the same rows: then this one sends no more
+    const mustStillSend = () => {
+      if (!boostRuns.maySend(started.id)) throw new Error(NOT_SENT);
+    };
     
     // Use enhanced detection logic similar to context
     const weblnExists = !!(window as any).webln;
@@ -591,6 +599,7 @@ export function BitcoinConnectPayment({
           console.log(`⚡ NWC sending ${recipientAmount} sats to ${recipientData.name || recipientData.address.slice(0, 10)}... (${recipientData.split}/${totalSplit} split)`);
           
           try {
+            mustStillSend();
             let response;
             
             // Handle different payment types for NWC
@@ -602,7 +611,8 @@ export function BitcoinConnectPayment({
               response = await nwcService.payLightningAddress(
                 recipientData.address,
                 recipientAmount,
-                comment
+                comment,
+                mustStillSend
               );
             } else {
               // For node public keys, use keysend with TLV records
@@ -671,6 +681,7 @@ export function BitcoinConnectPayment({
           console.log(`⚡ Sending ${recipientAmount} sats to ${recipientData.name || recipientData.address.slice(0, 10)}... (${recipientData.split}/${totalSplit} split)`);
           
           try {
+            mustStillSend();
             // Handle different payment types
             if (recipientData.type === 'node' || (recipientData.address && recipientData.address.length === 66 && !recipientData.address.includes('@'))) {
               // Use keysend for node public keys
@@ -727,6 +738,7 @@ export function BitcoinConnectPayment({
               
               console.log(`💳 Got invoice for ${recipientData.address}, paying with WebLN`);
               
+              mustStillSend();
               const response = await fromWebln(webln.sendPayment(invoice));
               
               console.log(`💰 Payment sent: ${recipientAmount} sats to ${recipientData.address}`);
@@ -769,6 +781,7 @@ export function BitcoinConnectPayment({
               console.log(`⚡ Sending ${recipientAmount} sats to ${recipientData.name || recipientData.address.slice(0, 10)}... (${recipientData.split}/${totalSplit} split)`);
               
               try {
+                mustStillSend();
                 let response;
                 
                 // Handle different payment types for NWC
@@ -780,7 +793,8 @@ export function BitcoinConnectPayment({
                   response = await nwcService.payLightningAddress(
                     recipientData.address,
                     recipientAmount,
-                    comment
+                    comment,
+                    mustStillSend
                   );
                 } else {
                   // For node public keys, use keysend with TLV records
@@ -880,13 +894,14 @@ export function BitcoinConnectPayment({
           animation-delay: 0.4s;
         }
       `}</style>
-      {run && (
-        <p role="status" className={`mt-4 mb-4 text-sm ${run.unanswered ? 'rounded-lg border border-yellow-500/40 bg-yellow-500/10 p-3 text-yellow-100' : 'text-gray-300'}`}>
+      {/* Always there: a screen reader does not read a live region that comes with its text */}
+      <div role="status">{run && (
+        <p className={`mt-4 mb-4 text-sm ${run.unanswered ? 'rounded-lg border border-yellow-500/40 bg-yellow-500/10 p-3 text-yellow-100' : 'text-gray-300'}`}>
           {run.unanswered
             ? `No full confirmation for your boost of ${run.sats} sats (${sentAt(run)}). It may be paid. Look in your wallet before you boost again.`
             : `Your boost of ${run.sats} sats is on its way. You can close this box, but keep the page open.`}
         </p>
-      )}
+      )}</div>
       <button
         key={`boost-button-${renderKey}-${isConnected}`}
         onClick={run ? putAway : handlePayment}

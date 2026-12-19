@@ -55,6 +55,8 @@ const isFresh = (run: BoostRun) => Date.now() - run.at < KEEP_MS;
 export function createBoostRuns(storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>, noAnswerMs = 60_000) {
   // The boosts of this page that have no result yet
   let mine: BoostRun[] = [];
+  // The ones that the storage really took: a privacy browser can block it
+  let written: string[] = [];
   const listeners: Array<() => void> = [];
 
   const stored = (): BoostRun[] => {
@@ -78,6 +80,7 @@ export function createBoostRuns(storage: Pick<Storage, 'getItem' | 'setItem' | '
 
   const changed = () => listeners.slice().forEach((listener) => listener());
   const isMine = (id: string) => mine.some((r) => r.id === id);
+  const isStored = (id: string) => stored().some((r) => r.id === id);
   const noResult = (id: string) => {
     mine = mine.map((r) => (r.id === id ? { ...r, unanswered: true } : r));
     changed();
@@ -88,6 +91,7 @@ export function createBoostRuns(storage: Pick<Storage, 'getItem' | 'setItem' | '
 
   const forget = (id: string) => {
     mine = mine.filter((r) => r.id !== id);
+    written = written.filter((w) => w !== id);
     store(id);
     changed();
   };
@@ -102,10 +106,19 @@ export function createBoostRuns(storage: Pick<Storage, 'getItem' | 'setItem' | '
       const run: BoostRun = { ...target, id: `${Date.now()}-${Math.random()}`, sats, at: Date.now(), unanswered: false };
       mine = mine.concat(run);
       store(run.id, run);
+      if (isStored(run.id)) written = written.concat(run.id);
       // A WebLN wallet may never answer, and then the promise of its payment never ends
       setTimeout(() => { if (isMine(run.id)) noResult(run.id); }, noAnswerMs);
       changed();
       return run;
+    },
+
+    /**
+     * Ask this right before each row goes to the wallet. False: the listener put the boost away, here
+     * or in another tab, and may have sent a new one. A row sent after that would be paid twice.
+     */
+    maySend(id: string): boolean {
+      return isMine(id) && (written.indexOf(id) === -1 || isStored(id));
     },
 
     /**

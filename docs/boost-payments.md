@@ -50,7 +50,13 @@ and the reason; read it before you add, rename or drop a field. In short:
     reload, or in another tab) reads "may be paid", never "not paid". So does a boost with no answer after 60 s
     (a WebLN wallet may never answer) and one with a row of `mayBePaid`, also when other rows were paid.
   - Such a boost offers no Send, only "I looked in my wallet". Send comes back after that, and not within 1 s:
-    it is in the same place, so a double tap would pay. The record goes away by itself after 24 hours.
+    it is in the same place, so a double tap would pay. The other way round too: a double tap on Send in a
+    second tab must not put away the boost it just showed. The record goes away by itself after 24 hours.
+  - **A boost that was put away hands no more rows to the wallet** (`maySend`). The NWC fallback route pays row
+    after row, and a Lightning address can wait 30 s for its invoice, so rows can still be due when the box shows
+    at 60 s. The listener cannot see those in the wallet, and the new boost pays them again. So each route asks
+    `mustStillSend` right before it calls the wallet, and once more after the wait for an invoice. A new payment
+    call in `handlePayment` does that too. Another tab can put a boost away as well: the record is gone then.
   - It is one boost per song or album, by GUID, else by title. An album boost carries the item GUID of track 1,
     so `boostTargetOf` takes the feed GUID there. Another song can be boosted meanwhile.
   - **A result goes to the windows that show its boost now** (`openWindows`), not to the one that started it.

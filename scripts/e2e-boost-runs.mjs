@@ -17,6 +17,7 @@
 //   partial  one row is paid and the others get no answer
 //   tabs     the same song in two tabs
 //   playing  Now Playing, phone: close and open; the next song while the window is open
+//   stopped  an NWC wallet that gets its rows one by one: "I looked in my wallet" stops the rest
 //   nwc      home page window, phone: an NWC wallet that answers no payment and knows no payment
 // The page's timers of 60 s and 20 s and 8 s run faster (TIMERS). Requests for notes, BoostBox and LNURL
 // end in the page, and it opens no socket but to localhost. E2E_SHOT_DIR=<folder> saves screenshots.
@@ -49,7 +50,18 @@ function check(lane, condition, message) {
 // ---------- fake NWC relay + wallet: answers get_info, answers no payment, knows no payment ----------
 const walletSk = generateSecretKey();
 const walletPk = getPublicKey(walletSk);
-const nwcSeen = [];
+const nwcSeen = []; // { client, method, payee }
+const slowClients = []; // the wallet answers these clients no lookup either
+/** One NWC connection: each lane has its own key, so that a lane counts its own requests. */
+function nwcConnection({ answersLookups = true } = {}) {
+  const secret = generateSecretKey();
+  const client = getPublicKey(secret);
+  if (!answersLookups) slowClients.push(client);
+  return {
+    hash: `#?nwc=${encodeURIComponent(`nostr+walletconnect://${walletPk}?relay=${encodeURIComponent(`wss://localhost:${relayPort}`)}&secret=${Buffer.from(secret).toString('hex')}`)}`,
+    asked: (method) => nwcSeen.filter((r) => r.client === client && r.method.startsWith(method)),
+  };
+}
 if (!process.env.E2E_TLS_CERT || !process.env.E2E_TLS_KEY) throw new Error('Set E2E_TLS_CERT and E2E_TLS_KEY (a self-signed pair for localhost)');
 const httpsServer = createServer({ cert: readFileSync(process.env.E2E_TLS_CERT), key: readFileSync(process.env.E2E_TLS_KEY) });
 const wss = new WebSocketServer({ server: httpsServer });
@@ -63,8 +75,9 @@ wss.on('connection', (socket) => {
     const ev = msg[1];
     socket.send(JSON.stringify(['OK', ev.id, true, '']));
     const request = JSON.parse(await nip04.decrypt(walletSk, ev.pubkey, ev.content));
-    nwcSeen.push(request.method);
-    if (request.method.startsWith('pay_')) return;
+    const boost = request.params?.tlv_records?.find((r) => r.type === 7629169);
+    nwcSeen.push({ client: ev.pubkey, method: request.method, payee: boost && JSON.parse(Buffer.from(boost.value, 'hex').toString()).name });
+    if (request.method.startsWith('pay_') || (request.method === 'lookup_invoice' && slowClients.includes(ev.pubkey))) return;
     const body = request.method === 'get_info'
       ? { result_type: 'get_info', result: { alias: 'e2e', methods: ['get_info', 'pay_invoice', 'pay_keysend', 'lookup_invoice'] } }
       : { result_type: request.method, error: { code: 'NOT_FOUND', message: 'not found' } };
@@ -162,7 +175,7 @@ async function openTab(browserContextId, { webln, screen }) {
       const b = [...document.querySelectorAll('button')].filter((x) => /^(Send \d+ sats|Processing|I looked in my wallet|Connect)/.test(x.textContent.trim())).pop();
       if (!b) return null;
       const r = b.getBoundingClientRect();
-      const status = b.parentElement.querySelector('p[role=status]');
+      const status = b.parentElement.querySelector('[role=status] > p');
       // Is the status line on the screen, with no scroll?
       const at = status?.getBoundingClientRect();
       const seen = !!at && [at.top + 2, at.bottom - 2].every((y) => status.contains(document.elementFromPoint(at.left + at.width / 2, y)));
@@ -187,7 +200,7 @@ async function openTab(browserContextId, { webln, screen }) {
     toasts: () => run(() => [...document.querySelectorAll('[role=alert],[role=status]')].filter((x) => x.querySelector('button[aria-label=Close]')).map((x) => x.textContent)),
     shot: async (name) => {
       if (!SHOTS) return;
-      await run(() => document.querySelector('p[role=status]')?.scrollIntoView({ block: 'center' }));
+      await run(() => document.querySelector('[role=status] > p')?.scrollIntoView({ block: 'center' }));
       await sleep(400);
       const { data } = await cdp('Page.captureScreenshot', { format: 'png' });
       writeFileSync(join(SHOTS, `${name}.png`), Buffer.from(data, 'base64'));
@@ -380,6 +393,7 @@ const lanes = {
     await one.press('^Send');
     await sleep(1200);
     await two.press('^Send');
+    await two.press('^I looked'); // the second tap of a double tap
     await sleep(1200);
     check(lane, await one.asked() > 0 && await two.asked() === 0, 'a second tab, with its window open before, sends nothing');
     check(lane, (await two.win()).button === 'I looked in my wallet', 'it shows the boost of the first tab');
@@ -417,10 +431,10 @@ const lanes = {
 
   async nwc(lane, context) {
     const tab = await openTab(context, { webln: false, screen: PHONE });
-    const url = `nostr+walletconnect://${walletPk}?relay=${encodeURIComponent(`wss://localhost:${relayPort}`)}&secret=${Buffer.from(generateSecretKey()).toString('hex')}`;
+    const wallet = nwcConnection();
     const cards = () => !!document.querySelector('button[aria-label^="Boost "]');
-    await tab.go(`/#?nwc=${encodeURIComponent(url)}`, cards);
-    for (let i = 0; i < 100 && !nwcSeen.includes('get_info'); i++) await sleep(100);
+    await tab.go(`/${wallet.hash}`, cards);
+    for (let i = 0; i < 100 && !wallet.asked('get_info').length; i++) await sleep(100);
     const open = () => tab.run(() => document.querySelector('button[aria-label^="Boost "]').click());
     await open();
     await tab.waitWin('^Send', 30000);
@@ -431,16 +445,40 @@ const lanes = {
     const running = await tab.waitWin('^(Send|Processing|I looked)');
     check(lane, /^Processing/.test(running.button), `the home window opens again on the payment (${running.button})`);
     const box = await tab.waitWin('^I looked', 20000);
-    check(lane, box?.button === 'I looked in my wallet' && nwcSeen.includes('lookup_invoice'), `no answer and nothing found: no Send (${box?.button})`);
+    check(lane, box?.button === 'I looked in my wallet' && wallet.asked('lookup_invoice').length > 0, `no answer and nothing found: no Send (${box?.button})`);
     const toasts = await tab.toasts();
     check(lane, toasts.length === 1 && /may be paid/.test(toasts[0]) && !NOT_PAID.test(toasts[0]), `the toast says it may be paid: ${JSON.stringify(toasts)}`);
     await tab.shot('home-nwc-silent-phone');
-    const paid = nwcSeen.filter((m) => m.startsWith('pay_')).length;
+    const paid = wallet.asked('pay_').length;
     await tab.reload(cards);
     await open();
     check(lane, (await tab.waitWin('^(Send|I looked)', 30000)).button === 'I looked in my wallet', 'and after a reload too');
-    check(lane, nwcSeen.filter((m) => m.startsWith('pay_')).length === paid, `the wallet got each row once (${paid})`);
+    check(lane, wallet.asked('pay_').length === paid, `the wallet got each row once (${paid})`);
   },
+};
+
+lanes.stopped = async (lane, context) => {
+  const tab = await openTab(context, { webln: false, screen: PHONE });
+  const wallet = nwcConnection({ answersLookups: false });
+  await tab.go(`/album/${ALBUM}${wallet.hash}`, boostButton);
+  for (let i = 0; i < 100 && !wallet.asked('get_info').length; i++) await sleep(100);
+  // An extension with no keysend beside the NWC wallet: then the app pays row after row over NWC
+  await tab.run(() => { window.webln = { enabled: true, enable: async () => {}, sendPayment: async () => {} }; });
+  await openAlbum(tab);
+  await tab.waitWin('^Send', 30000);
+  await tab.press('^Send');
+  await tab.waitWin('^I looked', 12000);
+  const first = wallet.asked('pay_').map((r) => r.payee);
+  await tab.press('^I looked');
+  await sleep(1200);
+  await tab.press('^Send');
+  await tab.waitWin('^Processing');
+  await sleep(4000); // the next row of the first boost was due 2.5 s after its last one
+  const second = wallet.asked('pay_').slice(first.length).map((r) => r.payee);
+  check(lane, first.length > 0 && first.length < 5, `rows go out one by one, and the box shows before the last one: ${first.join(', ')}`);
+  check(lane, second.length > 0 && new Set(second).size === second.length && second.every((name, i) => name === [...first, ...second.slice(first.length)][i]), `after "I looked in my wallet" only the new boost sends: ${second.join(', ')}`);
+  const toasts = await tab.toasts();
+  check(lane, toasts.length === 1 && /Not sent/.test(toasts[0]), `the toast of the first boost says which rows were not sent: ${JSON.stringify(toasts)}`);
 };
 
 const profile = join(process.env.TMPDIR || tmpdir(), `chrome-${process.env.CLAUDE_CODE_SESSION_ID || 'e2e'}-boost-runs-${process.pid}`);

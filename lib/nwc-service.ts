@@ -446,9 +446,10 @@ export class NWCService {
   }
 
   /**
-   * Pay Lightning address by resolving to invoice first
+   * Pay Lightning address by resolving to invoice first. The payee's server can take 30 s, so
+   * `beforePay` runs after that: it throws when this row must not be paid any more.
    */
-  async payLightningAddress(lnAddress: string, amount: number, comment?: string): Promise<PaymentResponse> {
+  async payLightningAddress(lnAddress: string, amount: number, comment?: string, beforePay?: () => void): Promise<PaymentResponse> {
     try {
       console.log(`🔗 NWC resolving Lightning address to invoice: ${lnAddress}`);
       
@@ -462,6 +463,7 @@ export class NWCService {
       );
       
       console.log(`💳 NWC got invoice for ${lnAddress}, paying via NWC`);
+      beforePay?.();
       
       return await this.payInvoice(invoice);
     } catch (error) {

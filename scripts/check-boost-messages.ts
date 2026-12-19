@@ -325,6 +325,11 @@ async function checkLnurlInvoice() {
       });
     }
     equal(paid.sort().join(), [rows.right.pr, rows.right2.pr].sort().join(), 'NWC pays the two right invoices, once each, and no other');
+
+    // The listener put the boost away while the payee's server was busy: the invoice is not paid.
+    const asked: string[] = [];
+    const stopped = await nwc.payLightningAddress('right@pay2.example', 50, 'hi', () => { asked.push('asked'); throw new Error('stopped'); });
+    check(stopped.error === 'stopped' && !stopped.unknown && asked.length === 1 && paid.length === 2, 'NWC asks again after the invoice came, and pays nothing when the boost was put away');
   } finally {
     console.error = realError;
     LNURLService.timeoutMs = realLimit;
@@ -457,8 +462,10 @@ async function checkBoostRuns() {
     check(after.find(song)?.unanswered === true && after.find(song)?.sats === 100, 'after a reload the boost is there, with no result');
     equal(after.start(song, 100), null, 'and a tap sends no second boost');
     equal(after.find(otherSong), null, 'another song is free after a reload');
+    check(before.maySend(run.id), 'the first page, still open in another tab, sends its rows');
     after.forget(run.id);
     equal(after.find(song), null, 'the listener looked in the wallet: Send is back');
+    check(!before.maySend(run.id), 'and the first page sends no more rows of it');
     check(after.find(album), 'and the other boost with no result stays');
     check(createBoostRuns(storage, NEVER).find(song) === null, 'also after one more reload');
     equal(before.finish(run.id, false), true, 'the first page, still open in another tab, ends its boost');
@@ -473,11 +480,13 @@ async function checkBoostRuns() {
     await new Promise((resolve) => setTimeout(resolve, 60));
     check(runs.find(song)?.unanswered, 'a wallet that gives no answer: the boost has no result');
     equal(runs.start(song, 100), null, 'and it is still no second send');
+    check(runs.maySend(run.id), 'nobody put it away, so its last rows still go out');
     equal(runs.finish(run.id, false), true, 'a late answer still ends it');
     const late = runs.start(song, 100)!;
     runs.forget(late.id);
     const again = runs.start(song, 100)!;
     equal(runs.finish(late.id, false), false, 'a late answer to a boost that the listener put away ends no other boost');
+    check(!runs.maySend(late.id) && runs.maySend(again.id), 'the boost that was put away hands no more rows to the wallet, the new one does');
     equal(runs.find(song)?.id, again.id, 'the new boost still runs');
     runs.finish(again.id, false);
   }
@@ -508,6 +517,7 @@ async function checkBoostRuns() {
     const runs = createBoostRuns(blocked, NEVER);
     const run = runs.start(song, 100)!;
     equal(runs.find(song)?.id, run.id, 'with no storage, the page itself remembers');
+    check(runs.maySend(run.id), 'and the rows go out');
     runs.finish(run.id, true);
     check(runs.find(song)?.unanswered, 'also a boost with no result');
     for (const broken of ['{', '{}', 'null', '[null, 1, "x", {}]', `[{"id":"a","album":false,"title":"Sing For You","sats":"1","at":${Date.now()}}]`]) {
@@ -529,6 +539,7 @@ async function checkBoostRuns() {
   equal(boostProblemOf(row, new Error('no route')).mayBePaid, false, 'a row that the wallet refused is not');
   const reject = async (error: unknown) => fromWebln(Promise.reject(error)).then(() => fail('it must reject'), (e) => boostProblemOf(row, e));
   equal(await fromWebln(Promise.resolve('paid')), 'paid', 'the answer of a WebLN wallet passes');
+  equal(await fromWebln('paid' as unknown as Promise<string>), 'paid', 'also one that is no promise');
   for (const message of ['reply timeout: event ab12', 'publish timeout: ab12', 'Request timed out']) {
     const problem = await reject(new Error(message));
     check(problem.mayBePaid && /may be paid/.test(problem.reason), `a WebLN wallet that gave up ("${message}") may have paid`);
