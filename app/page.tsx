@@ -1744,7 +1744,6 @@ export default function HomePage() {
                 onSuccess={handleBoostSuccess}
                 className="w-full !mt-6"
                 recipients={albumRecipientsFor(selectedAlbum)}
-                recipient="03740ea02585ed87b83b2f76317a4562b616bd7b8ec3f925be6596932b2003fc9e"
                 enableBoosts={true}
                 boostMetadata={{
                   title: selectedAlbum.title,
@@ -1927,7 +1926,6 @@ export default function HomePage() {
                 onSuccess={handleVideoBoostSuccess}
                 className="w-full !mt-6"
                 recipients={boostVideo.recipients}
-                recipient="03740ea02585ed87b83b2f76317a4562b616bd7b8ec3f925be6596932b2003fc9e"
                 enableBoosts={true}
                 boostMetadata={{
                   title: boostVideo.title,

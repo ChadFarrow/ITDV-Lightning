@@ -11,7 +11,7 @@ Lightning addresses, Now Playing left those out, and a feed with the block on it
 
 - **The song's block, else the album's** (`recipientsFor`). Each row keeps its `type`, and the type decides how
   it is paid. Never look at the block's `method`: feeds write "lnaddress" above keysend rows and "keysend" above
-  addresses. No payable row means `undefined`, never `[]`: the boost window reads `[]` as "pay the site fee only".
+  addresses. No payable row means `undefined`, never `[]`.
 - `albumRecipientsFor` pays what the first song pays. When the album's block is the same split, it takes the
   album's rows: on a Wavlake feed only their `customValue` says "this album" and not "song 1".
 - **A queue carries the list.** A player track has no album, so each place that starts a queue sets
@@ -34,12 +34,19 @@ Lightning addresses, Now Playing left those out, and a feed with the block on it
 - **`customKey` and `customValue` of a row are one more record on the keysend to that row** (`customRecordOf` in
   `lib/boostagram.ts`), as text for WebLN and as hex for NWC. A shared node (Wavlake 16180339, Alby 696969,
   Fountain 906608) reads there whose sats they are. The app dropped the pair until 2026-12-19. Never put it on
-  another row, on the site fee or on an LNURL payment. A key that is no whole number from 65536 up, or is one of
+  another row or on an LNURL payment. A key that is no whole number from 65536 up, or is one of
   the app's own records or the keysend preimage (5482373484), or a value over 128 bytes: no record, and the
   payment goes out without it.
-- **An auto boost never sends the site fee alone**, and a boost where only that fee was paid is no success. With
-  nobody to pay it sends nothing and shows a toast (production removes the console line). When some payees were
-  paid and others not, the toast names the others, as the manual boost does.
+- **Nobody to pay: nothing is sent, and the listener reads why** (`whyNobodyIsPaid`). The boost window shows a line
+  and no Send that works, the auto boost shows a toast (production removes the console line). Never put a payee in
+  the code for such a song: until 2026-12-19 a whole boost went to one node then, and that node had no open channel
+  since April 2026. When some payees were paid and others not, the toast names the others.
+- **The site fee** (`lib/site-fee.ts`: 2 sats to one Lightning address, Chad, 2026-12-19) goes out after a boost that
+  paid somebody, with the wallet of that boost. It is no row of the split: no row in "Show Payment Splits", no
+  boostagram, and nobody waits for it. A fee that fails is not told and does not make a boost "may be paid". Never
+  send it alone, and do not start it after the listener put the boost away, here or in another tab. Its comment has no
+  name and no message of the listener: Helipad lists a paid invoice with its comment. Until 2026-12-19 it was a keysend beside the
+  artists' rows, so the toast counted it, and the NWC route that pays row by row left it out.
 
 ### Boost payment records (`lib/boostagram.ts`)
 The manual boost (`components/BitcoinConnect.tsx`) and the auto boost (`utils/payment-utils.ts`) build

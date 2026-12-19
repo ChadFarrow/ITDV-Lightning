@@ -426,14 +426,6 @@ const NowPlayingScreen: React.FC<NowPlayingScreenProps> = ({ isOpen, onClose }) 
     }
   };
 
-  // Get fallback recipient for payments (same as AlbumCard)
-  const getFallbackRecipient = (): { address: string; amount: number } => {
-    return {
-      address: '03740ea02585ed87b83b2f76317a4562b616bd7b8ec3f925be6596932b2003fc9e',
-      amount: 50
-    };
-  };
-
   // Generate mobile-optimized background styles
   const mobileOpts = getMobileOptimizations();
   const backgroundStyle = extractedColors 
@@ -801,7 +793,6 @@ const NowPlayingScreen: React.FC<NowPlayingScreenProps> = ({ isOpen, onClose }) 
                 onError={handleBoostError}
                 className="w-full"
                 recipients={currentTrack?.recipients || recipientsFor(currentTrack, albumData)}
-                recipient={getFallbackRecipient().address}
                 enableBoosts={true}
                 boostMetadata={{
                   title: currentTrack?.title || 'Unknown Song',

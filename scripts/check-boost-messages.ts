@@ -36,7 +36,8 @@ import { BoostToNostrService, noteTitle, type TrackMetadata } from '../lib/boost
 import { boostSentence, parseBoostNote } from '../lib/boost-note';
 import { boostProblemOf, boostProblemText, boostTextFor, fromWebln } from '../lib/boost-problems';
 import { boostTargetOf, createBoostRuns } from '../lib/boost-runs';
-import { albumRecipientsFor, recipientsFor, type PaymentRecipient } from '../lib/payment-recipients';
+import { albumRecipientsFor, recipientsFor, whyNobodyIsPaid, type PaymentRecipient } from '../lib/payment-recipients';
+import { SITE_FEE } from '../lib/site-fee';
 import { PROMO_TRACK } from '../lib/promo-track';
 import { boostBoxBaseOf, isLiveSite, testNoteOf, testRelaysOf } from '../lib/outbound-guard';
 
@@ -230,6 +231,19 @@ const trackBoost: BoostMetadata = {
   equal(show(albumRecipientsFor({ ...album, tracks: [{ title: 'One' }] })), 'lnaddress:arti:90 lnaddress:wavl:10', 'a first song with no block: the album\'s');
   equal(show(albumRecipientsFor({ ...album, tracks: [] })), 'lnaddress:arti:90 lnaddress:wavl:10', 'no songs: the album\'s');
   equal(albumRecipientsFor({ title: 'Album', tracks: [{ title: 'One' }] }), undefined, 'nobody named: no list');
+
+  // The boost window offers no Send for these, and shows the line
+  const share = (split: number) => ({ address: 'a@b.example', split, type: 'lnaddress' });
+  equal(whyNobodyIsPaid(50, undefined), 'its feed names nobody to pay', 'no list: nobody to pay');
+  equal(whyNobodyIsPaid(50, []), 'its feed names nobody to pay', 'an empty list: nobody to pay');
+  equal(whyNobodyIsPaid(50, [share(0)]), 'its feed names nobody to pay', 'only a share of 0: nobody to pay');
+  equal(whyNobodyIsPaid(1, [share(1), share(1)]), '1 sat is less than 1 sat for each of its 2 payees', 'every share is below 1 sat');
+  equal(whyNobodyIsPaid(1, [share(1)]), undefined, '1 sat for one payee: it is paid');
+  equal(whyNobodyIsPaid(50, [share(99), share(1)]), undefined, 'one payee gets less than 1 sat, the other one is paid');
+
+  // One constant for the site fee, and no payee in the code for a song that names nobody
+  const code = execFileSync('git', ['grep', '-l', '-e', SITE_FEE.address, '-e', '03740ea02585', '--', 'app', 'components', 'contexts', 'hooks', 'lib', 'utils'], { encoding: 'utf8' }).trim();
+  equal(code, 'lib/site-fee.ts', 'the address of the site fee is in one file');
   const id = (customValue: string) => ({ customKey: '16180339', customValue });
   equal(show(albumRecipientsFor({ title: 'Album', ...block(node(A, 100, id('album'))), tracks: [{ title: 'One', ...block(node(A, 100, id('one'))) }] })),
     'node:02aa:100:16180339=album', 'the same split under both: the album boost is for the album, not for its first song');
@@ -686,16 +700,19 @@ async function checkAutoBoost() {
   };
   const realError = console.error; // each refused row logs its reason; it is expected here
   console.error = () => {};
-  const siteFee = { address: '03' + 'c'.repeat(64), split: 0, fixedAmount: 2, name: 'Site fee', fee: true, type: 'node' };
-  const boost = (recipients: PaymentRecipient[], amount = 25) => {
+  const boost = async (recipients: PaymentRecipient[], amount = 25) => {
     sent = []; invoices = []; asked = [];
-    return makeAutoBoostPayment({
+    const answer = await makeAutoBoostPayment({
       amount,
       description: 'Auto boost for Sing For You by The Doerfels',
       recipients,
       boostMetadata: { ...trackBoost, senderName: 'Auto Boost', message: undefined, timestamp: 214 },
     });
+    await new Promise((resolve) => setTimeout(resolve, 20)); // nobody waits for the site fee
+    return answer;
   };
+  const artistsAsked = () => asked.filter((a) => a.address !== SITE_FEE.address).map((a) => `${a.address} ${a.msats}`).join();
+  const feesPaid = () => invoices.filter((invoice) => invoice === `invoice of ${SITE_FEE.address} for ${SITE_FEE.sats * 1000}`).length;
 
   try {
     const result = await boost([
@@ -721,6 +738,8 @@ async function checkAutoBoost() {
       equal(hexToText(walletEncode(payment.customRecords[TLV_TIP_NOTE])), 'Auto boost: Sing For You by The Doerfels', 'auto boost 7629171 is text');
     }
     equal(sent.map((p) => p.amount).join(','), '22,2', 'splits follow the split values (90/100 and 10/100 of 25)');
+    equal(`${asked.length} ${invoices.length} ${feesPaid()}`, '1 1 1', 'then the site fee, once, to its address');
+    equal(asked[0].comment, 'Site fee of itdv.podtards.com', 'its comment says what it is, with no name and no message of the listener');
     const own = [TLV_BOOSTAGRAM, TLV_TIP_NOTE].map(String);
     equal(Object.keys(sent[0].customRecords).sort().join(), own.concat('16180339').sort().join(), 'the recipient with a pair gets its record');
     equal(sent[0].customRecords[16180339], 'track-id', 'as text: the wallet encodes it');
@@ -729,43 +748,60 @@ async function checkAutoBoost() {
     // The new Wavlake format: addresses only.
     const artist = { address: 'artist@wavlake.example', split: 90, name: 'Artist', type: 'lnaddress' };
     const wavlake = { address: 'wavlake@wavlake.example', split: 10, name: 'Wavlake', fee: true, type: 'lnaddress' };
-    check((await boost([artist, wavlake, siteFee])).success, 'an auto boost pays addresses');
-    equal(sent.map((p) => `${p.destination.slice(0, 4)} ${p.amount}`).join(), '03cc 2', 'only the site fee is a keysend');
-    equal(asked.map((a) => `${a.address} ${a.msats}`).join(), 'artist@wavlake.example 22000,wavlake@wavlake.example 2000', 'each address gets its share of the 25 sats');
-    equal(invoices.join(), 'invoice of artist@wavlake.example for 22000,invoice of wavlake@wavlake.example for 2000', 'the wallet pays those invoices, once each');
+    const all = await boost([artist, wavlake]);
+    check(all.success && all.problem === undefined, 'an auto boost pays addresses, with no problem to tell');
+    equal(sent.length, 0, 'and sends no keysend');
+    equal(artistsAsked(), 'artist@wavlake.example 22000,wavlake@wavlake.example 2000', 'each address gets its share of the 25 sats');
+    equal(invoices.join(), `invoice of artist@wavlake.example for 22000,invoice of wavlake@wavlake.example for 2000,invoice of ${SITE_FEE.address} for 2000`, 'the wallet pays those invoices, once each, and the site fee last');
     equal(asked[0].comment, 'Auto boost for Sing For You by The Doerfels from Auto Boost', 'with the comment that the album page sends');
 
     // Both types, and a row whose share is less than 1 sat
-    await boost([{ address: '02' + 'a'.repeat(64), split: 60, type: 'node' }, { ...artist, split: 39 }, { ...wavlake, split: 1 }, siteFee]);
-    equal(sent.map((p) => p.amount).join(), '15,2', 'both types: the node rows');
-    equal(asked.map((a) => a.msats).join(), '9000', 'both types: the address rows, and no payment of 0 sats');
+    await boost([{ address: '02' + 'a'.repeat(64), split: 60, type: 'node' }, { ...artist, split: 39 }, { ...wavlake, split: 1 }]);
+    equal(sent.map((p) => p.amount).join(), '15', 'both types: the node rows');
+    equal(artistsAsked(), 'artist@wavlake.example 9000', 'both types: the address rows, and no payment of 0 sats');
 
     // Nobody to pay: the site fee does not go out alone
     const many = Array.from({ length: 60 }, () => ({ ...artist, split: 5 }));
-    for (const [rows, what] of [[[siteFee], 'its feed names nobody to pay'], [[], 'its feed names nobody to pay'], [[{ ...artist, split: 0 }, siteFee], 'its feed names nobody to pay'], [many.concat(siteFee as any), '25 sats are less than 1 sat for each of its 60 payees']] as Array<[PaymentRecipient[], string]>) {
+    for (const [rows, what] of [[[], 'its feed names nobody to pay'], [[{ ...artist, split: 0 }], 'its feed names nobody to pay'], [many, '25 sats are less than 1 sat for each of its 60 payees']] as Array<[PaymentRecipient[], string]>) {
       const none = await boost(rows);
       check(!none.success && none.nobodyToPay, `${what}: the app knows it`);
       equal(none.error, what, 'and the listener reads why');
       equal(sent.length + asked.length + invoices.length, 0, `${what}: nothing is sent, not even the site fee`);
     }
 
-    // Only the site fee was paid: that is no boost for the artist
-    refuses = (what) => (what.startsWith('invoice') ? 'no route' : undefined);
-    const feeOnly = await boost([artist, siteFee]);
-    equal(`${feeOnly.success} ${feeOnly.error}`, 'false Only the site fee was confirmed. Artist: no route.', 'the artist was not paid: no success, and no word of a boost that was sent');
-    equal(sent.length + invoices.length, 2, 'and no second try');
-    refuses = (what) => (what.startsWith('invoice') ? 'reply timeout: event e2e' : undefined);
-    const unknown = (await boost([artist, siteFee])).error!;
-    check(/^Only the site fee was confirmed\. Artist: .*may be paid/.test(unknown) && !/not paid|was paid|failed/i.test(unknown), `the fee is paid and the artist's row has no answer: ${unknown}`);
-    refuses = (what) => (what.includes('wavlake@') ? 'no route' : undefined);
-    const part = await boost([artist, wavlake, siteFee]);
-    equal(`${part.success} ${part.problem}`, 'true Boost sent, but 1 of 3 payments had a problem. Wavlake: no route.', 'one payee of two was paid: a boost, and the listener hears about the other');
-    refuses = () => undefined;
-    equal((await boost([artist, siteFee])).problem, undefined, 'all paid: no problem to tell');
+    // The artist was not paid: no site fee
+    refuses = () => 'no route';
+    const unpaid = await boost([artist]);
+    equal(`${unpaid.success} ${unpaid.error}`, 'false No payment of this boost was confirmed. Artist: no route.', 'the artist was not paid: no success');
+    equal(`${sent.length + invoices.length} ${feesPaid()}`, '1 0', 'no site fee, and no second try');
     refuses = () => 'reply timeout: event e2e';
-    const silent = await boost([artist, siteFee]);
+    const silent = await boost([artist]);
     check(/^No payment of this boost was confirmed\. .*may be paid/.test(silent.error!) && !/not paid|failed/i.test(silent.error!), `a wallet that gave up may have paid: ${silent.error}`);
-    equal(sent.length + invoices.length, 2, 'and no second try');
+    equal(`${sent.length + invoices.length} ${feesPaid()}`, '1 0', 'no site fee, and no second try');
+    refuses = (what) => (what.includes('wavlake@') ? 'no route' : undefined);
+    const part = await boost([artist, wavlake]);
+    equal(`${part.success} ${part.problem}`, 'true Boost sent, but 1 of 2 payments had a problem. Wavlake: no route.', 'one payee of two was paid: a boost, and the listener hears about the other');
+    equal(feesPaid(), 1, 'and the site fee goes out');
+
+    // The site fee is no part of the boost: its failure is not told, and nobody waits for it
+    const realWarn = console.warn;
+    console.warn = () => {};
+    try {
+      for (const reason of ['no route', 'reply timeout: event e2e']) {
+        refuses = (invoice) => (invoice.includes(SITE_FEE.address) ? reason : undefined);
+        const boosted = await boost([artist]);
+        equal(`${boosted.success} ${boosted.problem} ${boosted.error} ${feesPaid()}`, 'true undefined undefined 1', `the site fee fails (${reason}): the boost is a success, with no word of a problem`);
+      }
+      refuses = () => undefined;
+      const answers = LNURLService.getPaymentInvoice;
+      LNURLService.getPaymentInvoice = async (address, msats, comment) => (address === SITE_FEE.address ? new Promise<string>(() => {}) : answers(address, msats, comment));
+      const timeUp = new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), 2000));
+      equal((await Promise.race([boost([artist]), timeUp]))?.success, true, 'the server of the site fee does not answer: the boost does not wait for it');
+      LNURLService.getPaymentInvoice = async (address, msats, comment) => { if (address === SITE_FEE.address) throw new Error('not found'); return answers(address, msats, comment); };
+      equal((await boost([artist])).success, true, 'or it has no such address: a success too');
+    } finally {
+      console.warn = realWarn;
+    }
   } finally {
     console.error = realError;
     LNURLService.getPaymentInvoice = realInvoice;

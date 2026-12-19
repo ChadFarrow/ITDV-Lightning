@@ -48,9 +48,9 @@ export const boostTextFor = (title: string, text: string) => `Boost for “${cut
 /**
  * What the listener reads when a boost has such rows. Rows with the same reason share one
  * sentence. It never says "not paid" by itself: after a wallet that did not answer, a row
- * may be paid, and only its reason knows that. `start` replaces the first sentence.
+ * may be paid, and only its reason knows that.
  */
-export function boostProblemText(paidRows: number, problems: BoostProblem[], start?: string): string {
+export function boostProblemText(paidRows: number, problems: BoostProblem[]): string {
   const groups: Array<{ reason: string; names: string[] }> = [];
   problems.forEach(({ name, reason }) => {
     const text = reason.trim().replace(/\.$/, '') || 'Unknown error';
@@ -62,5 +62,5 @@ export function boostProblemText(paidRows: number, problems: BoostProblem[], sta
   const result = paidRows > 0
     ? `Boost sent, but ${problems.length} of ${total} payments had a problem.`
     : 'No payment of this boost was confirmed.';
-  return [start || result, ...groups.map((g) => `${g.names.join(', ')}: ${g.reason}.`)].join(' ');
+  return [result, ...groups.map((g) => `${g.names.join(', ')}: ${g.reason}.`)].join(' ');
 }
