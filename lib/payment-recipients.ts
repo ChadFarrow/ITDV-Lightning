@@ -107,8 +107,8 @@ const fixedSplitOf = (album: PayableAlbum | null | undefined) =>
   FIXED_SPLITS.filter((f) => titleOf(album).indexOf(f.title) !== -1).map((f) => f.recipients)[0];
 
 /**
- * A video with no sound file of its own pays what its song pays. The feed can give it the album's block
- * (317 rows once). "CityBeach" also finds "CityBeach - Tomorrow"; of those, the first one with a split
+ * A video with no sound file of its own pays what its song pays. The feed can give it the block of the
+ * whole show. "CityBeach" also finds "CityBeach - Tomorrow"; of those, the first one with a split
  * of its own, which is short.
  */
 function songOfVideo(track: PayableTrack, album: PayableAlbum | null | undefined): PayableTrack | undefined {

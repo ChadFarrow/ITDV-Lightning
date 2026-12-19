@@ -20,6 +20,12 @@ Lightning addresses, Now Playing left those out, and a feed with the block on it
 - **A boost window names and pays one thing.** The video window of the home page took its title and records from
   the video that plays, and its payees from the last card that was tapped, so a boost of B could pay A's artists.
   Now one state (`boostVideo`) holds the video, and the window reads nothing else.
+- **The payees of a block are its direct children** (`recipientElementsOf` in `lib/rss-parser.ts`). The block of a
+  show can hold `<podcast:valueTimeSplit>` elements with the payees of each song in it. `getElementsByTagName` took
+  those too: 317 rows for a show with 21 payees. No boost paid them, because that feed is one of the two in
+  `FIXED_SPLITS`. The next such feed would have split a boost of the show over every song in it.
+- **Never skip a payee in the code because its node is offline.** The app did that with one node from September 2025
+  to December 2026, and told nobody. A row with no route stops no other row, and the toast names it.
 - The parser's `paymentRecipients` come from the same rules. The cached files of before 2026-12-19 hold them
   without the pairs, so `value.recipients` is read first.
 - **`customKey` and `customValue` of a row are one more record on the keysend to that row** (`customRecordOf` in
