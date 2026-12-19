@@ -12,6 +12,9 @@ export const SITE_FEE = {
   comment: 'Site fee of itdv.podtards.com',
 };
 
+/** What the listener reads next to the amount of a boost, so that they know what leaves the wallet. */
+export const siteFeeNote = (boostSats: number) => `+ ${SITE_FEE.sats} sats site fee (${boostSats + SITE_FEE.sats} sats in all)`;
+
 /** Pays a Lightning address with the wallet of the boost. */
 export type PayAddress = (address: string, sats: number, comment: string) => Promise<unknown>;
 

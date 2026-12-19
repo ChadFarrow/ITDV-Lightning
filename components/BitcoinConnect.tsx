@@ -24,7 +24,7 @@ import {
   type BoostMetadata,
 } from '@/lib/boostagram';
 import { whyNobodyIsPaid, type PaymentRecipient } from '@/lib/payment-recipients';
-import { payAddressWithWebln, paySiteFee, SITE_FEE, type PayAddress } from '@/lib/site-fee';
+import { payAddressWithWebln, paySiteFee, siteFeeNote, type PayAddress } from '@/lib/site-fee';
 
 declare global {
   namespace JSX {
@@ -892,7 +892,7 @@ export function BitcoinConnectPayment({
         </p>
       )}{!run && nobody && <p id={sendNoteId} className="mt-4 mb-4 text-sm text-gray-300">No boost here: {nobody}.</p>}</div>
       {/* Not in the live region: a screen reader would read it at each key of the amount */}
-      {!run && !nobody && <p id={sendNoteId} className="mt-4 mb-2 text-sm text-gray-300">+ {SITE_FEE.sats} sats site fee ({amount + SITE_FEE.sats} sats in all)</p>}
+      {!run && !nobody && <p id={sendNoteId} className="mt-4 mb-2 text-sm text-gray-300">{siteFeeNote(amount)}</p>}
       <button
         key={`boost-button-${renderKey}-${isConnected}`}
         onClick={run ? putAway : handlePayment}
