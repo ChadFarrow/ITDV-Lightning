@@ -63,7 +63,7 @@ const ownRecipients = (item: Payable | null | undefined) =>
 const node = (name: string, address: string, split: number, more?: Partial<PaymentRecipient>): PaymentRecipient =>
   ({ address, split, name, type: 'node', ...more });
 
-const DOERFELVERSE = node('DoerfelVerse_Node', '031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5', 95);
+export const DOERFELVERSE = node('DoerfelVerse_Node', '031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5', 95);
 const STEVEN = node('steven@getalby.com', '035ad2c954e264004986da2d9499e1732e5175e1dcef2453c921c6cdcc3536e9d8', 1);
 const THUNDER_ROAD = node('ThunderRoad', '03589f3ddb81f3802f3fc9aaa359b684ed19840b55db88f7c9c2cc671e74ac93e2', 1);
 // A shared Fountain node: without the pair, Fountain does not know whose sats these are

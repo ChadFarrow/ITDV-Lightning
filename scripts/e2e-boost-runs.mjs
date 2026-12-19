@@ -82,6 +82,7 @@ const PAYS = {
   old: (sats, id) => [`${NODE.shared} ${sats} 16180339=${id}`, SITE_FEE],
   new: (artist, wavlake) => [`artist@wavlake.example ${artist}`, `wavlake@wavlake.example ${wavlake}`, SITE_FEE],
   both: (a, b, c, d) => [`${NODE.shared} ${a} 696969=user-a`, `b@wavlake.example ${b}`, `${NODE.plain} ${c}`, `${NODE.badKey} ${d}`, SITE_FEE],
+  promo: (sats) => [`031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5 ${sats}`, SITE_FEE],
   offline: [`${NODE.back} 10`, `${NODE.plain} 25`, SITE_FEE],
 };
 // An invoice that the app can read, for each amount that a row of these boosts can have
@@ -91,7 +92,7 @@ const INVOICES = Object.fromEntries(Array.from({ length: 60 }, (_, i) => (i + 1)
 function keysendLine(lane, destination, sats, records) {
   const { 7629169: boostagram, 7629171: message, 133773310: sphinx, ...own } = records;
   const boost = JSON.parse(boostagram);
-  const rest = boost.action === 'auto' ? /^Auto boost: E2E /.test(message) && !sphinx : message === MESSAGE && boost.message === MESSAGE && !!JSON.parse(sphinx);
+  const rest = boost.action === 'auto' ? /^Auto boost: (E2E|Into the Doerfelverse) /.test(message) && !sphinx : message === MESSAGE && boost.message === MESSAGE && !!JSON.parse(sphinx);
   check(lane, boost.value_msat === sats * 1000 && boost.app_name === 'ITDV App' && rest,
     `keysend to ${boost.name}: ${sats} sats, action ${boost.action}, records ${Object.keys(records).join(', ')}`);
   return [destination, sats, ...Object.entries(own).map(([key, value]) => `${key}=${value}`)].join(' ');
@@ -606,7 +607,8 @@ async function boost(lane, tab, open, want, what) {
   await tab.type(MESSAGE);
   await tab.press('^Send');
   equalPays(lane, await tab.paid(lane, want.length), want, what);
-  check(lane, (await tab.win()) === null && (await tab.toasts()).every((t) => /^⚡ Boost sent successfully/.test(t)), `${what}: the window closes, with no problem to tell`);
+  const toasts = await tab.toasts();
+  check(lane, (await tab.win()) === null && toasts.every((t) => /^⚡ Boost sent successfully/.test(t)), `${what}: the window closes, with no problem to tell ${toasts.filter((t) => !t.startsWith('⚡'))}`);
 }
 
 lanes.albumPage = async (lane, context) => {
@@ -702,7 +704,21 @@ lanes.nowPlaying = async (lane, context) => {
     await openNowPlaying(tab);
     await boost(lane, tab, () => tab.run(() => document.querySelector('[data-boost-button]').click()), want, what);
   }
+  await shuffleAll(tab);
+  await toPromo(tab);
+  await boost(lane, tab, () => tab.run(() => document.querySelector('[data-boost-button]').click()), PAYS.promo(50), 'the promo in "Shuffle All"');
 };
+async function shuffleAll(tab) {
+  await tab.go('/', () => document.querySelectorAll('button[aria-label^="Boost "]').length > 3);
+  await tab.run(() => [...document.querySelectorAll('button[title="Shuffle All Tracks"]')].pop().click());
+  await openNowPlaying(tab);
+  // "🎲 Shuffling … tracks" is no word about a payment
+  await tab.until(() => document.querySelector('button[aria-label=Close]')?.click() || !document.querySelector('button[aria-label=Close]'));
+}
+async function toPromo(tab) {
+  await tab.until(() => /True Crime Promo$/.test(navigator.mediaSession.metadata?.title) || void document.querySelector('button[title="Next track"]').click());
+  await sleep(300);
+}
 
 lanes.autoBoost = async (lane, context) => {
   const tab = await openTab(context, { webln: true, screen: PHONE, fixtures: true });
@@ -753,15 +769,18 @@ lanes.autoBoost = async (lane, context) => {
   await end();
   equalPays(lane, await tab.paid(lane, 3), PAYS.new(22, 2), 'new Wavlake feed, played from the home page');
 
-  await tab.go('/', () => document.querySelectorAll('button[aria-label^="Boost "]').length > 3);
-  await tab.run(() => [...document.querySelectorAll('button[title="Shuffle All Tracks"]')].pop().click());
-  await openNowPlaying(tab);
+  await shuffleAll(tab);
   await turnOn();
   // The queue is in a random order: go on to the first song of the new feed
   await tab.until(() => /^E2E New/.test(navigator.mediaSession.metadata?.title) || void document.querySelector('button[title="Next track"]').click());
   await sleep(300);
   await end();
   equalPays(lane, await tab.paid(lane, 3), PAYS.new(22, 2), 'new Wavlake feed, in "Shuffle All"');
+
+  // The promo: its payee is in the code, not in a feed
+  await toPromo(tab);
+  await end();
+  equalPays(lane, await tab.paid(lane, 2), PAYS.promo(25), 'the promo in "Shuffle All", at its end');
 };
 
 lanes.nwcRecords = async (lane, context) => {
