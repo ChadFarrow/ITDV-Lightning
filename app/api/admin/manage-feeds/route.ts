@@ -6,6 +6,7 @@ import { commitFiles, isGitHubConfigured } from '@/lib/github';
 import { checkFeedOnPodcastIndex } from '@/lib/podcast-index';
 import { buildAlbumIndex } from '@/lib/album-index';
 import { resolveOriginalRelease } from '@/lib/album-date';
+import { hostInDns, withGoodPayees, type CachedAlbum } from '@/lib/payee-refresh';
 import fs from 'fs';
 import path from 'path';
 
@@ -103,9 +104,25 @@ async function writeFiles(files: { path: string; content: string }[], commitMess
   }
 }
 
-// Helper function to prepare updated album files (returns files to write)
-function prepareAlbumFilesForAdd(album: any, feedUrl: string, feedId: string): { path: string; content: string }[] {
-  const files: { path: string; content: string }[] = [];
+// Puts the album in the album files of `files`, the files to write after all feeds of the request. Returns what the
+// person must look at: a list of payees that is wrong in the feed does not replace the old one (lib/payee-refresh.ts).
+async function putAlbumInFiles(album: any, feedUrl: string, feedId: string, files: { path: string; content: string }[]): Promise<string[]> {
+  // An album of this request is in `files`, and not on the disk yet
+  const read = <T>(path: string, defaultValue: T): T => {
+    const file = files.find(f => f.path === path);
+    return file ? JSON.parse(file.content) : readJsonFile<T>(path, defaultValue);
+  };
+  const write = (path: string, data: any) => {
+    const file = { path, content: JSON.stringify(data, null, 2) };
+    const index = files.findIndex(f => f.path === path);
+    if (index >= 0) files[index] = file;
+    else files.push(file);
+  };
+  // The cache holds a private feed with no address, so its id counts too
+  const isThisAlbum = (a: any) => a.feedUrl === feedUrl || a.feedId === feedId;
+  const staticData = read<any>(STATIC_ALBUMS_PATH, { albums: [], count: 0 });
+  const old: CachedAlbum | undefined = staticData.albums?.find(isThisAlbum);
+  const { album: checked, notes } = await withGoodPayees(old, album as CachedAlbum, hostInDns);
 
   // A curated originalReleaseYear in feeds.json beats the date mined from the
   // description, so hand-corrected years survive an admin re-parse.
@@ -114,7 +131,7 @@ function prepareAlbumFilesForAdd(album: any, feedUrl: string, feedId: string): {
 
   // Prepare album with feed metadata
   const albumWithMeta = {
-    ...album,
+    ...checked,
     feedId,
     feedUrl,
     originalRelease: resolveOriginalRelease(album.originalRelease, overrideEntry?.originalReleaseYear),
@@ -122,8 +139,7 @@ function prepareAlbumFilesForAdd(album: any, feedUrl: string, feedId: string): {
   };
 
   // Update static-albums.json
-  const staticData = readJsonFile<any>(STATIC_ALBUMS_PATH, { albums: [], count: 0 });
-  const existingStaticIndex = staticData.albums?.findIndex((a: any) => a.feedUrl === feedUrl);
+  const existingStaticIndex = staticData.albums?.findIndex(isThisAlbum);
   if (existingStaticIndex >= 0) {
     staticData.albums[existingStaticIndex] = albumWithMeta;
   } else {
@@ -132,11 +148,11 @@ function prepareAlbumFilesForAdd(album: any, feedUrl: string, feedId: string): {
   }
   staticData.count = staticData.albums.length;
   staticData.timestamp = new Date().toISOString();
-  files.push({ path: STATIC_ALBUMS_PATH, content: JSON.stringify(staticData, null, 2) });
+  write(STATIC_ALBUMS_PATH, staticData);
 
   // Update albums-static-cached.json
-  const cachedData = readJsonFile<any>(CACHED_ALBUMS_PATH, { albums: [], count: 0 });
-  const existingCachedIndex = cachedData.albums?.findIndex((a: any) => a.feedUrl === feedUrl);
+  const cachedData = read<any>(CACHED_ALBUMS_PATH, { albums: [], count: 0 });
+  const existingCachedIndex = cachedData.albums?.findIndex(isThisAlbum);
   if (existingCachedIndex >= 0) {
     cachedData.albums[existingCachedIndex] = albumWithMeta;
   } else {
@@ -145,13 +161,12 @@ function prepareAlbumFilesForAdd(album: any, feedUrl: string, feedId: string): {
   }
   cachedData.count = cachedData.albums.length;
   cachedData.timestamp = new Date().toISOString();
-  files.push({ path: CACHED_ALBUMS_PATH, content: JSON.stringify(cachedData, null, 2) });
+  write(CACHED_ALBUMS_PATH, cachedData);
 
   // Rebuild album index
-  const indexData = buildAlbumIndex(staticData.albums);
-  files.push({ path: ALBUM_INDEX_PATH, content: JSON.stringify(indexData, null, 2) });
+  write(ALBUM_INDEX_PATH, buildAlbumIndex(staticData.albums));
 
-  return files;
+  return notes;
 }
 
 // Helper function to prepare feeds.json update for adding a feed
@@ -223,6 +238,16 @@ function generateIdFromUrl(url: string): string {
     .toLowerCase();
 }
 
+// The id of the feed with this address. Most feeds have an id that generateIdFromUrl does not make, and
+// data/feeds.json can hold an address twice: the cached album says which entry is the one in use.
+function feedIdOf(feedUrl: string, feeds: Feed[]): string {
+  const generated = generateIdFromUrl(feedUrl);
+  const { albums } = readJsonFile<any>(STATIC_ALBUMS_PATH, { albums: [] });
+  const cachedId = albums.find((a: any) => a.feedUrl === feedUrl)?.feedId;
+  const known = feeds.find(f => f.id === cachedId) || feeds.find(f => f.id === generated) || feeds.find(f => f.originalUrl === feedUrl);
+  return known?.id || generated;
+}
+
 // POST - Add new feed(s)
 export async function POST(request: NextRequest) {
   if (!(await isAuthenticatedRequest(request))) {
@@ -241,6 +266,8 @@ export async function POST(request: NextRequest) {
 
     const addedFeeds = [];
     const errors = [];
+    const notes: string[] = [];
+    const { feeds: knownFeeds } = readJsonFile<FeedsData>(FEEDS_PATH, { feeds: [], lastUpdated: '', version: 1 });
     const allFilesToWrite: { path: string; content: string }[] = [];
     const feedsToAdd: Omit<Feed, 'addedAt' | 'lastUpdated'>[] = [];
 
@@ -249,14 +276,16 @@ export async function POST(request: NextRequest) {
         // Validate URL
         new URL(feedUrl);
 
+        const id = feedIdOf(feedUrl, knownFeeds);
+        if (knownFeeds.some(f => f.id === id)) {
+          throw new Error('This feed is here already. Press "Reparse Feeds" to read it again');
+        }
+
         // Parse feed to get full album data (apply trackFilter from request if present)
         const album = await RSSParser.parseAlbumFeed(feedUrl, trackFilter);
         if (!album) {
           throw new Error('Failed to parse feed');
         }
-
-        // Generate ID
-        const id = generateIdFromUrl(feedUrl);
 
         // Check if feed is indexed on Podcast Index
         const piResult = await checkFeedOnPodcastIndex(feedUrl);
@@ -277,17 +306,7 @@ export async function POST(request: NextRequest) {
           ...(isPrivate && { isPrivate: true }),
         });
 
-        // Prepare album files
-        const albumFiles = prepareAlbumFilesForAdd(album, feedUrl, id);
-        // Merge into allFilesToWrite (replace if same path)
-        for (const file of albumFiles) {
-          const existingIdx = allFilesToWrite.findIndex(f => f.path === file.path);
-          if (existingIdx >= 0) {
-            allFilesToWrite[existingIdx] = file;
-          } else {
-            allFilesToWrite.push(file);
-          }
-        }
+        notes.push(...await putAlbumInFiles(album, feedUrl, id, allFilesToWrite));
 
         addedFeeds.push({ id, url: feedUrl, title: album.title });
       } catch (error) {
@@ -334,6 +353,7 @@ export async function POST(request: NextRequest) {
         success: true,
         added: addedFeeds,
         errors: errors.length > 0 ? errors : undefined,
+        notes,
         deployed: writeResult.deployed,
         message: writeResult.deployed ? 'Changes committed to GitHub. Site will redeploy automatically.' : undefined,
       });
@@ -392,6 +412,8 @@ export async function PUT(request: NextRequest) {
 
     const reparsedFeeds = [];
     const errors = [];
+    const notes: string[] = [];
+    const reparsedPrivateUrls: string[] = [];
     const allFilesToWrite: { path: string; content: string }[] = [];
 
     // Load current feeds.json for updates
@@ -403,8 +425,7 @@ export async function PUT(request: NextRequest) {
         // Validate URL
         new URL(feedUrl);
 
-        // Generate ID from URL
-        const id = generateIdFromUrl(feedUrl);
+        const id = feedIdOf(feedUrl, feedsData.feeds);
 
         // Look up existing feed config so we can apply its trackFilter on reparse
         const existingFeedIndex = feedsData.feeds.findIndex(f => f.id === id);
@@ -419,6 +440,8 @@ export async function PUT(request: NextRequest) {
         }
 
         if (existingFeedIndex >= 0) {
+          // data/feeds.json on the live site does not have the address of a private feed
+          if (feedsData.feeds[existingFeedIndex].isPrivate) reparsedPrivateUrls.push(feedUrl);
           // Update existing feed's lastUpdated timestamp and title
           // Preserve existing isPrivate flag
           feedsData.feeds[existingFeedIndex] = {
@@ -448,17 +471,7 @@ export async function PUT(request: NextRequest) {
           });
         }
 
-        // Prepare album files
-        const albumFiles = prepareAlbumFilesForAdd(album, feedUrl, id);
-        // Merge into allFilesToWrite (replace if same path)
-        for (const file of albumFiles) {
-          const existingIdx = allFilesToWrite.findIndex(f => f.path === file.path);
-          if (existingIdx >= 0) {
-            allFilesToWrite[existingIdx] = file;
-          } else {
-            allFilesToWrite.push(file);
-          }
-        }
+        notes.push(...await putAlbumInFiles(album, feedUrl, id, allFilesToWrite));
 
         reparsedFeeds.push({ id, url: feedUrl, title: album.title });
       } catch (error) {
@@ -474,6 +487,7 @@ export async function PUT(request: NextRequest) {
     if (allFilesToWrite.length > 0) {
       // Collect private URLs for redaction in GitHub commits
       const privateUrls = collectPrivateUrls(feedsData);
+      reparsedPrivateUrls.forEach(url => privateUrls.add(url));
 
       const titles = reparsedFeeds.map(f => f.title).join(', ');
       const writeResult = await writeFiles(allFilesToWrite, `Update static data with reparsed ${titles.length > 50 ? titles.substring(0, 50) + '...' : titles} feed`, privateUrls);
@@ -491,6 +505,7 @@ export async function PUT(request: NextRequest) {
         success: true,
         reparsed: reparsedFeeds,
         errors: errors.length > 0 ? errors : undefined,
+        notes,
         deployed: writeResult.deployed,
         message: writeResult.deployed ? 'Changes committed to GitHub. Site will redeploy automatically.' : undefined,
       });
