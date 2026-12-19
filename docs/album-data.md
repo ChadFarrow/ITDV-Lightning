@@ -22,7 +22,8 @@ the git history says who got paid from when. `lib/payee-refresh.ts` has the rule
 - **One list (of a song or of the album) keeps its old payees when it is wrong:** it names nobody, or it has a new row that
   cannot be a payee: no type or address, a share that is not a whole number, a node key or an address that is none, a
   host that is not in DNS, or a name that is another Lightning address than the row's own (a typing mistake in one of the
-  two). The other lists of the album are taken over.
+  two). So does a song when another song in the feed has its guid and other payees. The other lists of the album are
+  taken over.
 - In both cases the run fails, so GitHub mails it. A problem that the last run had too fails the run on Mondays only (the
   cache of Actions holds the problems of the last run). The log is public: it names the album and the song, and never
   the row. For a change that is right but breaks a rule (an artist took a song out of the
@@ -30,6 +31,9 @@ the git history says who got paid from when. `lib/payee-refresh.ts` has the rule
 - **A revert alone does not hold:** the next night takes the same payees over again. To keep old payees against a feed,
   turn off "refresh payees" under Actions first, then revert.
 - **More than 10 changed albums in one run: nothing is written,** and the run fails.
+- **`checks.sh` must pass on the new data, or no album gets new payees.** It compares the two splits that are typed in
+  `lib/payment-recipients.ts` with the songs of "Autumn Rust" and "The Satellite Spotlight". When one of these feeds names
+  other payees, the run fails each night until somebody changes that file.
 - It takes over payees only. New songs, titles, covers and dates still need the reparse.
 - The job that runs the npm packages cannot write. The job that writes runs no package.
 - The job runs `checks.sh` on the new data before the commit, because a push with the token of Actions starts no

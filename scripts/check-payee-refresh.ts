@@ -103,6 +103,11 @@ async function main() {
     const inAlbum = await one(album(1), () => ({ ...album(1, { tracks: [good, same] }), value: undefined, paymentRecipients: undefined, ...list }));
     equal(inAlbum, { changed: [album(1, { tracks: [good, same] })], problems: ['Album 1: the album: the list in the feed needs a correction'] }, `${what}, in the album: the same`);
   }
+  // A copied song that still has the guid of the first one, before it and after it
+  for (const tracks of [[good, same, song('New', 'two', row(OTHER))], [good, song('New', 'two', row(OTHER)), same]]) {
+    equal(await one(album(1), () => album(1, { tracks })), { changed: [album(1, { tracks: [good, same] })], problems: ['Album 1: the song "Two": another song in the feed has the same guid'] }, 'two songs with one guid and other payees: the song keeps its old payees, and it is reported');
+  }
+  equal((await one(album(1), () => album(1, { tracks: [good, song('Two', 'two', row(OTHER)), song('Two again', 'two', row(OTHER))] }))).changed[0]?.tracks[1].value.recipients[0].address, OTHER, 'two songs with one guid and the same new payees: taken over');
   equal((await one(album(1), () => album(1, pays(row('A@example.com', 100, { name: 'a@Example.com' }))))).changed.length, 1, 'a name that is the same address is no problem');
   equal((await one(album(1), () => album(1, pays(row(OTHER, 100, { name: 'a@example.com' }))))).changed.length, 1, 'a node with an address as its name is no problem');
   equal((await one(album(1, pays(row('a@gone.example'))), () => album(1, pays(row('a@gone.example', 50), row(OTHER, 50))))).changed.length, 1, 'a row that the old list has too is no reason to keep the old list');

@@ -58,7 +58,8 @@ async function isPayee({ type, address, name: label = '' }: PaymentRecipient, ho
 async function refreshPayees(old: CachedAlbum, fresh: CachedAlbum | null, hostExists: HostExists, problem: (text: string) => void): Promise<CachedAlbum> {
   if (!fresh) throw new Error('the feed holds no album');
   if (fresh.feedGuid !== old.feedGuid) throw new Error('the feed has another guid');
-  const songs = new Map(fresh.tracks.map((track): [string, Track] => [keyOf(track), track]));
+  const songs = new Map<string, Track[]>();
+  fresh.tracks.forEach((track) => songs.set(keyOf(track), [...(songs.get(keyOf(track)) || []), track]));
   const lost = old.tracks.filter((track) => !songs.has(keyOf(track)));
   if (lost.length > 0) throw new Error(`not in the feed any more: ${lost.map((track) => track.title).join(', ')}`);
 
@@ -71,7 +72,16 @@ async function refreshPayees(old: CachedAlbum, fresh: CachedAlbum | null, hostEx
     problem(`${what}: the list in the feed needs a correction`);
     return cached;
   }
-  const tracks = await Promise.all(old.tracks.map((track) => takeOver(track, songs.get(keyOf(track))!, `the song "${track.title}"`)));
+  const tracks = await Promise.all(old.tracks.map(async (track) => {
+    const what = `the song "${track.title}"`;
+    const [song, ...others] = songs.get(keyOf(track))!;
+    // Somebody copied a song for a new one and left its guid: which list is the one of this song?
+    if (others.some((other) => listOf(other) !== listOf(song) || other.value?.unreadable !== song.value?.unreadable)) {
+      problem(`${what}: another song in the feed has the same guid`);
+      return track;
+    }
+    return takeOver(track, song, what);
+  }));
   const album = await takeOver(old, fresh, 'the album');
   return album === old && tracks.every((track, i) => track === old.tracks[i]) ? old : { ...album, tracks };
 }
@@ -100,7 +110,7 @@ export async function refreshAlbums(
     }
   }));
   if (changed.length <= MAX_ALBUMS) return { changed, problems };
-  const titles = changed.map((album) => album.title).join(', ');
+  const titles = changed.map((album) => album.title).sort().join(', '); // the same text each night
   return { changed: [], problems: [...problems, `${changed.length} albums have new payees, more than ${MAX_ALBUMS}: ${titles}`] };
 }
 
