@@ -1,0 +1,55 @@
+/**
+ * Reads the feed of every cached album again, and takes over the payees that changed. Nothing else of
+ * the cache changes: no title, cover, date or new song (the admin page's reparse does that).
+ *
+ *   npx tsx scripts/refresh-payees.ts
+ *
+ * .github/workflows/refresh-payees.yml runs it every night and commits the result to main. It sends GET
+ * requests only. The rules are in lib/payee-refresh.ts. Exit 1: an album kept its old payees because of a
+ * problem. In GitHub Actions it exits 0 then, and sets the outputs `albums` (the titles with new payees)
+ * and `problems` (how many).
+ */
+import { appendFileSync, readFileSync, writeFileSync } from 'fs';
+import { refreshAlbums, type CachedAlbum } from '../lib/payee-refresh';
+import { RSSParser } from '../lib/rss-parser';
+
+const FILES = ['public/static-albums.json', 'public/albums-static-cached.json'];
+// The cache holds the address of this feed as PRIVATE_FEED_URL. scripts/reparse-them.ts has it too.
+const PUBLIC_URLS: Record<string, string> = {
+  'www-doerfelverse-com-feeds-them-xml': 'https://www.doerfelverse.com/feeds/them.xml',
+};
+
+async function main() {
+  const say = console.log;
+  console.log = console.warn = console.error = () => {}; // the parser logs each song
+
+  const { feeds } = JSON.parse(readFileSync('data/feeds.json', 'utf8'));
+  const files = FILES.map((path) => {
+    const text = readFileSync(path, 'utf8');
+    return { path, data: JSON.parse(text), end: text.endsWith('\n') ? '\n' : '' };
+  });
+  const cached: CachedAlbum[] = files[0].data.albums;
+  const { changed, problems } = await refreshAlbums(cached, async ({ feedId, feedUrl }) => {
+    const feed = feeds.find((f: { id: string }) => f.id === feedId);
+    return await RSSParser.parseAlbumFeed(PUBLIC_URLS[feedId] || feedUrl, feed?.trackFilter) as CachedAlbum | null;
+  });
+
+  for (const { path, data, end } of changed.length > 0 ? files : []) {
+    data.albums = data.albums.map((old: CachedAlbum) => changed.filter((a) => a.feedId === old.feedId)[0] || old);
+    writeFileSync(path, JSON.stringify(data, null, 2) + end);
+  }
+
+  const titles = changed.map((album) => album.title).sort().join(', ');
+  say(`${cached.length} feeds. New payees: ${titles || 'none'}.`);
+  problems.forEach((problem) => say(`The old payees stay. ${problem}`));
+  if (process.env.GITHUB_OUTPUT) {
+    appendFileSync(process.env.GITHUB_OUTPUT, `albums=${titles.replace(/\s+/g, ' ')}\nproblems=${problems.length}\n`);
+  } else if (problems.length > 0) {
+    process.exitCode = 1;
+  }
+}
+
+main().catch((error) => {
+  process.stderr.write(`${error?.stack || error}\n`);
+  process.exit(1);
+});
