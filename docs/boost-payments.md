@@ -43,9 +43,11 @@ Lightning addresses, Now Playing left those out, and a feed with the block on it
   since April 2026. When some payees were paid and others not, the toast names the others.
 - **The site fee** (`lib/site-fee.ts`: 2 sats to one Lightning address, Chad, 2026-12-19) goes out after a boost that
   paid somebody, with the wallet of that boost. It is no row of the split: no row in "Show Payment Splits", no
-  boostagram, and nobody waits for it. A fee that fails is not told and does not make a boost "may be paid". Never
-  send it alone, and do not start it after the listener put the boost away, here or in another tab. Its comment has no
-  name and no message of the listener: Helipad lists a paid invoice with its comment. Until 2026-12-19 it was a keysend beside the
+  boostagram, and nobody waits for it. The boost window names it above Send, with the sum ("Send 50 sats" takes 52),
+  and the button points at that line for a screen reader. The auto boost has no window: its button and its toast name
+  25 sats, without the fee. A fee that fails is not told and does not make a boost "may be paid". Never send it alone,
+  and do not start it after the listener put the boost away, here or in another tab. Its comment has no name and no
+  message of the listener: Helipad lists a paid invoice with its comment. Until 2026-12-19 it was a keysend beside the
   artists' rows, so the toast counted it, and the NWC route that pays row by row left it out.
 
 ### Boost payment records (`lib/boostagram.ts`)
