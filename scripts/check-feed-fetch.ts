@@ -583,6 +583,21 @@ async function section6() {
   const i = await parse(`${PUBLIC}/both-types.xml`);
   same('a feed with both types: each row keeps its type, its order and its own pair', rowsOf(recipientsFor(i?.tracks[0], i)),
     `node ${ITEM_NODE} 60 696969=abc, lnaddress b@example.com 30, node ${CHANNEL_NODE} 10`);
+
+  // A show with songs in it: the block of the show holds a podcast:valueTimeSplit with the payees of each song.
+  // A boost of the show is for the payees of the show. The app once took all 317 rows of such a block.
+  const withSongs = (name: string, address: string) => valueBlock(name, address).replace('</podcast:value>', `
+        <podcast:valueTimeSplit startTime="60" duration="120">
+          <podcast:valueRecipient name="Song" type="node" address="${'02' + 'd'.repeat(64)}" split="95"/>
+        </podcast:valueTimeSplit>
+        <podcast:valueTimeSplit startTime="180" duration="120">
+          <podcast:valueRecipient name="Another song" type="lnaddress" address="song@example.com" split="100"/>
+        </podcast:valueTimeSplit>
+      </podcast:value>`);
+  FEEDS['/show.xml'] = feedXml(withSongs('Channel', CHANNEL_NODE), item('Whole show', withSongs('Show', ITEM_NODE)) + item('One'));
+  const j = await parse(`${PUBLIC}/show.xml`);
+  same('a show with time splits: a boost of it pays the show, not the songs in it', rowsOf(recipientsFor(j?.tracks[0], j)), `node ${ITEM_NODE} 100`);
+  same('a channel with time splits: an item with no block pays the channel\'s own payees', rowsOf(recipientsFor(j?.tracks[1], j)), `node ${CHANNEL_NODE} 100`);
   globalThis.fetch = realFetch;
 }
 
