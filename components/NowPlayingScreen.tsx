@@ -11,6 +11,7 @@ import { performanceMonitor, getMobileOptimizations, getCachedColors, debounce }
 import { BitcoinConnectPayment } from '@/components/BitcoinConnect';
 import { useBitcoinConnect } from '@/contexts/BitcoinConnectContext';
 import { recipientsFor } from '@/lib/payment-recipients';
+import { siteFeeNote } from '@/lib/site-fee';
 import confetti from 'canvas-confetti';
 
 interface NowPlayingScreenProps {
@@ -66,6 +67,7 @@ const NowPlayingScreen: React.FC<NowPlayingScreenProps> = ({ isOpen, onClose }) 
     toggleShuffle,
     toggleRepeat,
     isAutoBoostEnabled,
+    autoBoostAmount,
     toggleAutoBoost,
   } = useAudio();
 
@@ -685,7 +687,7 @@ const NowPlayingScreen: React.FC<NowPlayingScreenProps> = ({ isOpen, onClose }) 
                     ? 'bg-yellow-400/20 text-yellow-400 border border-yellow-400/30' 
                     : 'bg-white/10 text-white/60 border border-white/20 hover:text-white hover:border-white/30'
                 }`}
-                title={`Auto boost ${isAutoBoostEnabled ? 'enabled' : 'disabled'} - 25 sats`}
+                title={`Auto boost ${isAutoBoostEnabled ? 'enabled' : 'disabled'} - ${autoBoostAmount} sats ${siteFeeNote(autoBoostAmount)}`}
               >
                 <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 24 24">
                   <path d="M7 2v11h3v9l7-12h-4l4-8z"/>

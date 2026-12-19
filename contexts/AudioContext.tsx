@@ -5,6 +5,7 @@ import { toast } from '@/components/Toast';
 import { makeAutoBoostPayment } from '@/utils/payment-utils';
 import { postToBoostBox } from '@/lib/boostbox-service';
 import { recipientsFor, type PaymentRecipient } from '@/lib/payment-recipients';
+import { siteFeeNote } from '@/lib/site-fee';
 import type { RSSValue } from '@/lib/rss-parser';
 
 interface Track {
@@ -544,7 +545,7 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         );
 
         if (paymentResult.problem) toast.warning(`Auto boost for "${track.title}": ${paymentResult.problem}`, 10000);
-        else toast.success(`⚡ Auto boosted "${track.title}" with ${autoBoostAmount} sats!`, 3000);
+        else toast.success(`⚡ Auto boosted "${track.title}" with ${autoBoostAmount} sats ${siteFeeNote(autoBoostAmount)}!`, 3000);
         console.log('✅ Auto boost payment successful:', paymentResult.results);
       } else if (paymentResult.nobodyToPay) {
         // Nothing was sent, not even the site fee. The toast is the log that a listener has:
@@ -635,7 +636,7 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const toggleAutoBoost = () => {
     setIsAutoBoostEnabled(!isAutoBoostEnabled);
     if (!isAutoBoostEnabled) {
-      toast.success('🔥 Auto boost enabled! Songs will auto boost 25 sats when finished');
+      toast.success(`🔥 Auto boost enabled! Songs will auto boost ${autoBoostAmount} sats ${siteFeeNote(autoBoostAmount)} when finished`);
     } else {
       toast.info('Auto boost disabled');
     }

@@ -141,7 +141,7 @@ The app uses a hybrid approach:
 - **Payment Method Prioritization**: Smart detection prioritizes connected NWC wallets over WebLN extensions
 
 ### Auto Boost System (Latest)
-- **Automatic Song-End Payments**: 25 sats automatically sent when songs complete
+- **Automatic Song-End Payments**: 25 sats (+ 2 sats site fee) automatically sent when songs complete
 - **NWC Integration**: Uses connected NWC wallets (Coinos, Alby Hub, etc.) instead of browser extensions
 - **Bridge Compatibility**: Seamless integration with Alby Hub bridge for non-keysend wallets
 - **Dual Payment System**: Both Lightning payments and Nostr boost notes posted automatically

@@ -752,6 +752,12 @@ lanes.autoBoost = async (lane, context) => {
   const tab = await openTab(context, { webln: true, screen: PHONE, fixtures: true });
   const turnOn = () => tab.run(() => document.querySelector('button[title^="Auto boost disabled"]').click());
   const end = () => tab.run(() => { window.__audio.dispatchEvent(new Event('ended')); });
+  const WHOLE = '25 sats + 2 sats site fee (27 sats in all)';
+  const autoTitle = () => tab.run(() => document.querySelector('button[title^="Auto boost"]').title);
+  const autoShot = async (name) => {
+    check(lane, await tab.run(() => document.documentElement.scrollWidth - document.documentElement.clientWidth) <= 0 && await tab.run(() => [...document.querySelectorAll('[role="status"]')].every((t) => { const r = t.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; })), `${name}: the toast fits on the phone`);
+    await tab.shot(name);
+  };
   for (const [path, want, what] of [['e2e-old', PAYS.old(25, 'track-1'), 'old Wavlake feed'], ['e2e-new', PAYS.new(22, 2), 'new Wavlake feed'], ['e2e-both', PAYS.both(12, 7, 2, 2), 'both types']]) {
     await tab.go(`/album/${path}`, boostButton);
     await playAlbum(tab);
@@ -761,11 +767,16 @@ lanes.autoBoost = async (lane, context) => {
     check(lane, await tab.run(() => window.__paid.keysends.length) === 0, 'auto boost is off: the end of a song pays nothing');
     await tab.run(() => document.querySelector('button[title="Previous track"]')?.click());
     await sleep(300);
+    const off = await autoTitle();
     await turnOn();
     await sleep(300);
+    const on = (await tab.toasts()).find((t) => t.startsWith('🔥')) || '';
+    check(lane, off === `Auto boost disabled - ${WHOLE}` && await autoTitle() === `Auto boost enabled - ${WHOLE}` && on.startsWith(`🔥 Auto boost enabled! Songs will auto boost ${WHOLE} when finished`), `the button and a toast say what leaves the wallet: "${off}", "${on}"`);
+    if (path === 'e2e-old') await autoShot('auto-on-phone');
     await end();
     equalPays(lane, await tab.paid(lane, want.length), want, `${what}, at the end of a song`);
-    check(lane, (await tab.toasts()).some((t) => /^⚡ Auto boosted "E2E \w+ 1" with 25 sats!/.test(t)), 'and a toast says so');
+    check(lane, (await tab.toasts()).some((t) => t.startsWith(`⚡ Auto boosted "E2E ${path === 'e2e-old' ? 'Old' : path === 'e2e-new' ? 'New' : 'Both'} 1" with ${WHOLE}!`)), 'and a toast says so');
+    if (path === 'e2e-old') await autoShot('auto-boosted-phone');
   }
 
   await tab.go('/album/e2e-nobody', boostButton);

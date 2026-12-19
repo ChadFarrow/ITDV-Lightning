@@ -37,7 +37,7 @@ import { boostSentence, parseBoostNote } from '../lib/boost-note';
 import { boostProblemOf, boostProblemText, boostTextFor, fromWebln } from '../lib/boost-problems';
 import { boostTargetOf, createBoostRuns } from '../lib/boost-runs';
 import { albumRecipientsFor, recipientsFor, whyNobodyIsPaid, type PaymentRecipient } from '../lib/payment-recipients';
-import { SITE_FEE } from '../lib/site-fee';
+import { SITE_FEE, siteFeeNote } from '../lib/site-fee';
 import { PROMO_TRACK } from '../lib/promo-track';
 import { boostBoxBaseOf, isLiveSite, testNoteOf, testRelaysOf } from '../lib/outbound-guard';
 
@@ -244,6 +244,7 @@ const trackBoost: BoostMetadata = {
   // One constant for the site fee, and no payee in the code for a song that names nobody
   const code = execFileSync('git', ['grep', '-l', '-e', SITE_FEE.address, '-e', '03740ea02585', '--', 'app', 'components', 'contexts', 'hooks', 'lib', 'utils'], { encoding: 'utf8' }).trim();
   equal(code, 'lib/site-fee.ts', 'the address of the site fee is in one file');
+  equal(siteFeeNote(25), '+ 2 sats site fee (27 sats in all)', 'the words for the listener hold the fee and the sum');
   const id = (customValue: string) => ({ customKey: '16180339', customValue });
   equal(show(albumRecipientsFor({ title: 'Album', ...block(node(A, 100, id('album'))), tracks: [{ title: 'One', ...block(node(A, 100, id('one'))) }] })),
     'node:02aa:100:16180339=album', 'the same split under both: the album boost is for the album, not for its first song');
