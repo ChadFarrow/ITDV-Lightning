@@ -19,12 +19,16 @@ export function isLiveSite(env: OutboundEnv): boolean {
   return env.VERCEL_ENV === 'production';
 }
 
-/** The relays that a test names, with a comma between them: NOSTR_TEST_RELAYS=ws://localhost:7777 */
+/**
+ * The relays that a test runs on this machine, with a comma between them:
+ * NOSTR_TEST_RELAYS=ws://localhost:7777. Any other address is ignored, so that a wrong
+ * value sends no test note to a public relay.
+ */
 export function testRelaysOf(env: OutboundEnv): string[] {
   return (env.NOSTR_TEST_RELAYS || '')
     .split(',')
     .map((relay) => relay.trim())
-    .filter((relay) => /^wss?:\/\/\S+$/i.test(relay));
+    .filter((relay) => /^ws:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?\/?$/i.test(relay));
 }
 
 /**

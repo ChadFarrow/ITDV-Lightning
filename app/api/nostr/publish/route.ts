@@ -107,21 +107,19 @@ function decodeSiteSecretKey(): Uint8Array | null {
 export async function POST(request: NextRequest) {
   const live = isLiveSite(process.env);
   const testRelays = testRelaysOf(process.env);
-  // Before every other check, so that a probe shows which of the two a deployment is
-  // (docs/boost-notes.md). Status 200: for a test this is no error.
+  // Before every other check: nothing here needs a key. Status 200: for a test this is no error.
   if (!live && testRelays.length === 0) {
     return NextResponse.json({
       success: false,
       skipped: true,
-      reason: 'No note was sent: this is not the live site, and NOSTR_TEST_RELAYS names no relay',
+      reason: 'No note was sent: this is not the live site, and NOSTR_TEST_RELAYS names no relay on this machine',
     });
   }
 
   const secretKey = decodeSiteSecretKey();
   if (!secretKey) {
-    // The client does not fall back to another key: when NEXT_PUBLIC_SITE_NOSTR_NPUB
-    // is set, this is the only way a boost note gets posted, so a missing
-    // SITE_NOSTR_NSEC means no notes at all. Say so without leaking whether the
+    // The client does not fall back to another key: this is the only way a boost
+    // note gets posted, so a missing SITE_NOSTR_NSEC means no notes at all. Say so without leaking whether the
     // var is unset or malformed.
     return NextResponse.json(
       { success: false, error: 'Site Nostr identity is not configured' },

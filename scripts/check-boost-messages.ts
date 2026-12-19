@@ -14,6 +14,7 @@
 // leaves this process: the route's relay sockets, the LNURL payees, the auto boost's
 // wallet and tardbox are fakes.
 
+import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { bech32 } from 'bech32';
@@ -834,7 +835,16 @@ function checkOutboundGuard() {
     equal(isLiveSite({ VERCEL_ENV, NODE_ENV: 'production', VERCEL: '1' }), false, `VERCEL_ENV ${JSON.stringify(VERCEL_ENV)} is not the live site, also for a production build`);
   }
   equal(testRelaysOf({}).length, 0, 'a test that names no relay has none');
-  equal(testRelaysOf({ NOSTR_TEST_RELAYS: ' ws://localhost:7777, wss://relay.example ,,https://x.example,relay.example' }).join(), 'ws://localhost:7777,wss://relay.example', 'the named relays: ws:// and wss:// only');
+  equal(testRelaysOf({ NOSTR_TEST_RELAYS: ' ws://localhost:7777, wss://relay.damus.io ,,ws://127.0.0.1:7778/,ws://[::1]:7779' }).join(), 'ws://localhost:7777,ws://127.0.0.1:7778/,ws://[::1]:7779', 'the named relays: of this machine only');
+  for (const relay of ['wss://relay.damus.io', 'ws://relay.example', 'ws://192.168.0.2:7777', 'ws://localhost.relay.example', 'ws://localhost:80@relay.example', 'ws://127.0.0.1@relay.example', 'ws://localhost:7777/@relay.example', 'http://localhost:7777', 'localhost:7777']) {
+    equal(testRelaysOf({ NOSTR_TEST_RELAYS: relay }).length, 0, `a test note never goes to ${relay}`);
+  }
+
+  // The build log says whether the deployment posts: the only sign when VERCEL_ENV is missing on the live site
+  for (const [VERCEL_ENV, line] of [['production', 'the live site'], ['preview', 'off, VERCEL_ENV is preview'], ['', 'off, VERCEL_ENV is missing']]) {
+    const log = execFileSync(process.execPath, ['-e', "require('./next.config.js')"], { cwd: join(__dirname, '..'), env: { ...process.env, VERCEL_ENV }, encoding: 'utf8' });
+    equal(log.split('\n').filter((l) => /^Boost notes/.test(l)).join(), `Boost notes: ${line}`, `the build log for VERCEL_ENV "${VERCEL_ENV}"`);
+  }
 
   equal(boostBoxBaseOf({ VERCEL_ENV: 'production' }), 'https://tardbox.com', 'the live site stores on tardbox');
   equal(boostBoxBaseOf({ VERCEL_ENV: 'production', BOOSTBOX_URL: 'https://box.example/' }), 'https://box.example', 'or on the BoostBox that it names');

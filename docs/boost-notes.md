@@ -13,8 +13,14 @@ without `NEXT_PUBLIC_SITE_NOSTR_NPUB` signed with a key of its own and published
   from a test. `check-boost-messages.ts` fails when another file sends an event to a relay.
 - **The live site** is `VERCEL_ENV === "production"`, read per request. `NODE_ENV` does not tell: a local
   `next start` has `production` too. Only there the boost note is signed and goes to the public relays.
+- **The build log says which one a deployment is** (`next.config.js`): `Boost notes: the live site`, or
+  `Boost notes: off, VERCEL_ENV is preview`. On Vercel, `VERCEL_ENV is missing` means that the project
+  setting "Automatically expose System Environment Variables" is off. On production that is a fault: the live
+  site then posts no boost note and stores no record, and shows no error. Read that line after each deploy
+  that touches the guard (`vercel inspect <deployment> --logs`).
 - **Anywhere else** (`next dev`, `next start`, a preview) the route sends to the relays of
-  `NOSTR_TEST_RELAYS` only (a comma between them, for example `ws://localhost:7777`). With none named it
+  `NOSTR_TEST_RELAYS` only (a comma between them, for example `ws://localhost:7777`). It takes `ws://` relays of
+  the same machine and ignores the rest, so a wrong value sends nothing to a public relay. With none named it
   sends nothing and answers 200 `{"skipped": true, "reason": …}`, which the hook does not treat as an error.
 - **A test note is not a boost note** (Chad's standard for all his apps). Its first line is
   `TEST NOTE, not a real boost`. Its only tags are the NIP-32 label of the note itself, `["L","com.podtards"]`
@@ -97,9 +103,8 @@ which also keeps the LNURL comment from doubling a feed's quotes (`""Nate's got 
 
 **To check production without posting**, POST `{"amount":0,"track":{"title":"probe"}}` to the route:
 503 "Site Nostr identity is not configured" means the key is missing, 400 "Invalid amount" means it was
-found. 200 `"skipped": true` means that the deployment is not the live site for `lib/outbound-guard.ts`: on
-production that is a fault (`VERCEL_ENV` is missing), and no boost gets a note. Run the probe after each
-deploy that touches the guard. To confirm a real boost, ask the relays for its event id. Do not rely on the Vercel runtime logs
+found. 200 `"skipped": true` means that the deployment is not the live site for `lib/outbound-guard.ts`; the
+build log says so too. To confirm a real boost, ask the relays for its event id. Do not rely on the Vercel runtime logs
 for this route: `next.config.js` sets `compiler.removeConsole` for production, so every `console.*` call is
 deleted from the build and logs nothing on Vercel (found 2026-11-24). A server line that must reach the
 logs uses `serverLog`/`serverError` from `lib/server-log.ts`, which write to the process streams; the
