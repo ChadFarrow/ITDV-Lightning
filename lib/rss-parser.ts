@@ -3,6 +3,7 @@ import { RSSCache } from './rss-cache';
 import { extractAlbumDate, AlbumDateInfo } from './album-date';
 import { fetchUntrustedText, fetchUntrustedJson, FeedFetchError } from './feed-fetch';
 import { httpUrlOrUndefined } from './http-url';
+import { recipientsOfValue, type PaymentRecipient } from './payment-recipients';
 
 export interface RSSTrack {
   title: string;
@@ -18,7 +19,7 @@ export interface RSSTrack {
   startTime?: number; // Add time segment support
   value?: RSSValue; // Track-level podcast:value data
   endTime?: number;   // Add time segment support
-  paymentRecipients?: Array<{ address: string; split: number; name?: string; fee?: boolean }>; // Pre-processed track payment recipients
+  paymentRecipients?: PaymentRecipient[]; // Pre-processed track payment recipients
   // Podcast GUIDs for Nostr boost tagging
   guid?: string; // Item GUID from RSS <guid> element  
   podcastGuid?: string; // podcast:guid at item level
@@ -103,7 +104,7 @@ export interface RSSAlbum {
   feedId?: string;
   feedUrl?: string;
   lastUpdated?: string;
-  paymentRecipients?: Array<{ address: string; split: number; name?: string; fee?: boolean }>;
+  paymentRecipients?: PaymentRecipient[];
   // Podcast GUIDs for Nostr boost tagging
   feedGuid?: string; // Feed-level GUID
   publisherGuid?: string; // Publisher GUID
@@ -717,23 +718,7 @@ export class RSSParser {
         }
         
         // Process track-level podcast:value data server-side to create paymentRecipients
-        let trackPaymentRecipients: Array<{ address: string; split: number; name?: string; fee?: boolean }> | undefined;
-        
-        if (trackValue && trackValue.type === 'lightning' && trackValue.method === 'keysend' && trackValue.recipients && trackValue.recipients.length > 0) {
-          trackPaymentRecipients = trackValue.recipients
-            .filter(r => r.type === 'node' || r.type === 'lnaddress') // Include both node and lnaddress recipients
-            .map(r => ({
-              address: r.address,
-              split: r.split,
-              name: r.name,
-              fee: r.fee,
-              type: r.type // Preserve the original type for payment routing
-            }));
-          
-          if (trackPaymentRecipients.length > 0) {
-            verboseLog(`💰 Processed ${trackPaymentRecipients.length} payment recipients for track "${trackTitle}"`);
-          }
-        }
+        const trackPaymentRecipients = recipientsOfValue(trackValue);
         
         // Extract GUID information for Nostr boost tagging
         // Get the standard item guid (serves as item:guid)
@@ -1096,23 +1081,7 @@ export class RSSParser {
       }
       
       // Process podcast:value data server-side to create paymentRecipients
-      let paymentRecipients: Array<{ address: string; split: number; name?: string; fee?: boolean }> | undefined;
-      
-      if (value && value.type === 'lightning' && value.method === 'keysend' && value.recipients && value.recipients.length > 0) {
-        paymentRecipients = value.recipients
-          .filter(r => r.type === 'node' || r.type === 'lnaddress') // Include both node and lnaddress recipients
-          .map(r => ({
-            address: r.address,
-            split: r.split,
-            name: r.name,
-            fee: r.fee,
-            type: r.type // Preserve the original type for payment routing
-          }));
-        
-        if (paymentRecipients.length > 0) {
-          verboseLog(`💰 Processed ${paymentRecipients.length} payment recipients for "${title}"`);
-        }
-      }
+      const paymentRecipients = recipientsOfValue(value);
 
       // Check if channel-level link is a video URL and create a separate video-only track
       // This must happen after all tracks are created and after value/paymentRecipients are declared, but before filtering

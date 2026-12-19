@@ -2,16 +2,9 @@
  * Utility functions for Lightning payments
  */
 
-import { buildBoostagram, TLV_BOOSTAGRAM, TLV_TIP_NOTE, type BoostMetadata } from '@/lib/boostagram';
-
-interface PaymentRecipient {
-  address: string;
-  split: number;
-  name?: string;
-  fee?: boolean;
-  type?: string;
-  fixedAmount?: number;
-}
+import { buildBoostagram, buildLnurlComment, customRecordOf, TLV_BOOSTAGRAM, TLV_TIP_NOTE, type BoostMetadata } from '@/lib/boostagram';
+import { boostProblemOf, boostProblemText, fromWebln, type BoostProblem } from '@/lib/boost-problems';
+import type { PaymentRecipient } from '@/lib/payment-recipients';
 
 /**
  * Records for one auto-boost keysend, as UTF-8 text keyed by TLV type: the shape WebLN
@@ -23,115 +16,98 @@ interface PaymentRecipient {
  * replaced passed an array as customRecords, which a wallet reads as TLV types 0, 1
  * and 2. The full set as text is what the manual boost sends through the same WebLN.
  */
-function createAutoBoostRecords(metadata: BoostMetadata, recipientName: string | undefined, amountSats: number, totalSats: number) {
+function createAutoBoostRecords(metadata: BoostMetadata, recipient: PaymentRecipient, amountSats: number, totalSats: number) {
   const customRecords: Record<number, string> = {};
   customRecords[TLV_TIP_NOTE] = `Auto boost: ${metadata.title || 'Unknown Track'} by ${metadata.artist || 'Unknown Artist'}`;
   customRecords[TLV_BOOSTAGRAM] = JSON.stringify(
-    buildBoostagram(metadata, { action: 'auto', amountSats, totalSats, recipientName })
+    buildBoostagram(metadata, { action: 'auto', amountSats, totalSats, recipientName: recipient.name })
   );
-  return customRecords;
+  return { ...customRecords, ...customRecordOf(recipient) };
 }
 
 /**
- * Make a Lightning payment using WebLN for auto boost
+ * Make a Lightning payment using WebLN for auto boost. `recipients` holds the site fee too (its
+ * `fixedAmount`). With nobody else to pay, nothing is sent: the answer has `nobodyToPay`, and the reason in `error`.
  */
 export async function makeAutoBoostPayment({
   amount,
   description,
   recipients,
-  fallbackRecipient,
   boostMetadata,
 }: {
   amount: number;
   description: string;
-  recipients?: PaymentRecipient[];
-  fallbackRecipient: string;
-  boostMetadata?: BoostMetadata;
-}): Promise<{ success: boolean; results?: any[]; error?: string }> {
+  recipients: PaymentRecipient[];
+  boostMetadata: BoostMetadata;
+}): Promise<{ success: boolean; results?: any[]; error?: string; nobodyToPay?: boolean }> {
   try {
-    // Check connection state
-    const weblnExists = !!(window as any).webln;
-    const weblnEnabled = weblnExists && !!(window as any).webln?.enabled;
+    const webln = (window as any).webln;
 
     // Auto boost requires WebLN wallet connection
-    if (!weblnExists) {
+    if (!webln) {
       return {
         success: false,
         error: 'Auto boost requires a WebLN wallet connection. Please connect your wallet to enable auto boost.'
       };
     }
 
-    // Determine payments to make
-    let paymentsToMake: PaymentRecipient[] = [];
+    const totalSplit = recipients.reduce((sum, r) => sum + r.split, 0);
+    const payments = recipients
+      .map((recipient) => ({ recipient, sats: recipient.fixedAmount || Math.floor((amount * recipient.split) / totalSplit) }))
+      .filter((p) => p.recipient.address && p.sats > 0);
 
-    if (recipients && recipients.length > 0) {
-      paymentsToMake = recipients.filter(r => r.address && (r.split > 0 || r.fixedAmount));
+    // Never the site fee alone: also not when every share of the artists is less than 1 sat
+    if (payments.every((p) => p.recipient.fixedAmount)) {
+      const named = recipients.filter((r) => !r.fixedAmount && r.split > 0).length;
+      return {
+        success: false,
+        nobodyToPay: true,
+        error: named ? `${amount} sats are less than 1 sat for each of its ${named} payees` : 'its feed names nobody to pay'
+      };
     }
 
-    // Fallback to single recipient if no valid recipients
-    if (paymentsToMake.length === 0) {
-      paymentsToMake = [{
-        address: fallbackRecipient,
-        split: 100,
-        name: 'Default',
-        type: 'node'
-      }];
+    if (!webln.enabled) {
+      await webln.enable();
+    }
+    if (typeof webln.keysend !== 'function') {
+      throw new Error('Keysend not available for auto boost payments');
     }
 
-    const totalSplit = paymentsToMake.reduce((sum, r) => sum + r.split, 0);
-    const results: any[] = [];
-
-    // Use WebLN for payments
-    if (weblnExists) {
-      const webln = (window as any).webln;
-
-      // Ensure WebLN is enabled
-      if (!weblnEnabled) {
-        await webln.enable();
-      }
-
-      // Check if we can use keysend (for node addresses)
-      const hasKeysend = typeof webln.keysend === 'function';
-      
-      if (hasKeysend) {
-        const paymentPromises = paymentsToMake.map(async (recipientData) => {
-          const recipientAmount = (recipientData as any).fixedAmount || Math.floor((amount * recipientData.split) / totalSplit);
-          
-          // Create TLV records for boost metadata
-          const customRecords = boostMetadata ? createAutoBoostRecords(boostMetadata, recipientData.name, recipientAmount, amount) : {};
-          
-          const response = await webln.keysend({
-            destination: recipientData.address,
-            amount: recipientAmount,
-            customRecords
-          });
-          
-          return { recipient: recipientData.name || recipientData.address, amount: recipientAmount, response };
-        });
-
-        const paymentResults = await Promise.allSettled(paymentPromises);
-        
-        paymentResults.forEach((result, index) => {
-          if (result.status === 'fulfilled') {
-            results.push(result.value);
-          } else {
-            const recipientName = paymentsToMake[index].name || paymentsToMake[index].address;
-            console.error(`❌ WebLN auto boost payment failed to ${recipientName}:`, result.reason);
-          }
-        });
-
-        if (results.length > 0) {
-          return { success: true, results };
-        } else {
-          throw new Error('All WebLN auto boost payments failed');
-        }
+    // Each row once, and no second try: a row that failed may still be paid
+    const answers = await Promise.allSettled(payments.map(async ({ recipient, sats }) => {
+      let response;
+      if (recipient.type === 'lnaddress') {
+        // As the manual boost pays it (components/BitcoinConnect.tsx)
+        const { LNURLService } = await import('@/lib/lnurl-service');
+        const invoice = await LNURLService.getPaymentInvoice(recipient.address, sats * 1000, buildLnurlComment(description, boostMetadata));
+        response = await fromWebln(webln.sendPayment(invoice));
       } else {
-        throw new Error('Keysend not available for auto boost payments');
+        response = await fromWebln(webln.keysend({
+          destination: recipient.address,
+          amount: sats,
+          customRecords: createAutoBoostRecords(boostMetadata, recipient, sats, amount)
+        }));
       }
-    } else {
-      throw new Error('No payment method available for auto boost');
-    }
+      return { recipient: recipient.name || recipient.address, amount: sats, response };
+    }));
 
+    const results: any[] = [];
+    const problems: BoostProblem[] = [];
+    let artistPaid = false;
+    answers.forEach((answer, index) => {
+      const { recipient } = payments[index];
+      if (answer.status === 'fulfilled') {
+        results.push(answer.value);
+        if (!recipient.fixedAmount) artistPaid = true;
+      } else {
+        problems.push(boostProblemOf(recipient, answer.reason));
+        console.error(`❌ WebLN auto boost payment failed to ${recipient.name || recipient.address}:`, answer.reason);
+      }
+    });
+
+    // The site fee alone is no boost
+    if (!artistPaid) throw new Error(boostProblemText(results.length, problems));
+    return { success: true, results };
   } catch (error) {
     console.error('Auto boost payment failed:', error);
     return { 

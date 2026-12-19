@@ -26,6 +26,7 @@ import { fetchUntrustedText, fetchUntrustedJson, FeedFetchError } from '../lib/f
 import { RSSParser } from '../lib/rss-parser';
 import { RSSCache } from '../lib/rss-cache';
 import { USER_AGENT } from '../lib/user-agent';
+import { recipientsFor, type PaymentRecipient } from '../lib/payment-recipients';
 
 let bad = 0;
 let passed = 0;
@@ -542,6 +543,46 @@ async function section6() {
   JSON.stringify(fundingUrls) === JSON.stringify(['https://example.com/support', 'http://example.com/tip'])
     ? ok('podcast:funding keeps http(s) links only: javascript:, data:, a text fallback and a relative path are dropped')
     : fail(`podcast:funding links kept: ${JSON.stringify(fundingUrls)}`);
+
+  // Who a boost pays, from the feed to the list that every way to pay uses (lib/payment-recipients.ts).
+  // `artist=…` in a row is its routing pair: on a shared node only that pair says who gets the sats.
+  const rowsOf = (list?: PaymentRecipient[]) => (list || [])
+    .map((r) => `${r.type} ${r.address} ${r.split}${r.fee ? ' fee' : ''}${r.customKey ? ` ${r.customKey}=${r.customValue}` : ''}`).join(', ');
+  const same = (what: string, got: string, want: string) => (got === want ? ok(what) : fail(`${what}\n   want ${want}\n   got  ${got}`));
+  const wavlakeOld = (id: string) => `
+      <podcast:value type="lightning" method="keysend">
+        <podcast:valueRecipient name="Wavlake" type="node" address="${CHANNEL_NODE}" split="100" customKey="16180339" customValue="${id}"/>
+      </podcast:value>`;
+  const wavlakeNew = (method: string) => `
+      <podcast:value type="lightning" method="${method}">
+        <podcast:valueRecipient name="Artist" type="lnaddress" address="artist@wavlake.example" split="90"/>
+        <podcast:valueRecipient name="Wavlake" type="lnaddress" address="wavlake@wavlake.example" split="10" fee="true"/>
+      </podcast:value>`;
+  const newRows = 'lnaddress artist@wavlake.example 90, lnaddress wavlake@wavlake.example 10 fee';
+
+  FEEDS['/wavlake-old.xml'] = feedXml(wavlakeOld('album-id'), item('One', wavlakeOld('track-id')));
+  const g = await parse(`${PUBLIC}/wavlake-old.xml`);
+  same('old Wavlake feed: the album keeps its customKey and customValue', rowsOf(g?.paymentRecipients), `node ${CHANNEL_NODE} 100 16180339=album-id`);
+  same('old Wavlake feed: the song keeps its own pair', rowsOf(g?.tracks[0]?.paymentRecipients), `node ${CHANNEL_NODE} 100 16180339=track-id`);
+  same('old Wavlake feed: a boost of the song pays with the song\'s pair', rowsOf(recipientsFor(g?.tracks[0], g)), `node ${CHANNEL_NODE} 100 16180339=track-id`);
+
+  // The new format has the block on the channel only. Its rows are addresses, whatever `method` says.
+  for (const method of ['keysend', 'lnaddress']) {
+    FEEDS[`/wavlake-new-${method}.xml`] = feedXml(wavlakeNew(method), item('One') + item('Two'));
+    const h = await parse(`${PUBLIC}/wavlake-new-${method}.xml`);
+    same(`new Wavlake feed, method="${method}": the album has both addresses`, rowsOf(h?.paymentRecipients), newRows);
+    same(`new Wavlake feed, method="${method}": a song with no block pays the album's`, rowsOf(recipientsFor(h?.tracks[1], h)), newRows);
+  }
+
+  FEEDS['/both-types.xml'] = feedXml(valueBlock('Channel', CHANNEL_NODE), item('One', `
+      <podcast:value type="lightning" method="keysend">
+        <podcast:valueRecipient name="A" type="node" address="${ITEM_NODE}" split="60" customKey="696969" customValue="abc"/>
+        <podcast:valueRecipient name="B" type="lnaddress" address="b@example.com" split="30"/>
+        <podcast:valueRecipient name="C" type="node" address="${CHANNEL_NODE}" split="10"/>
+      </podcast:value>`));
+  const i = await parse(`${PUBLIC}/both-types.xml`);
+  same('a feed with both types: each row keeps its type, its order and its own pair', rowsOf(recipientsFor(i?.tracks[0], i)),
+    `node ${ITEM_NODE} 60 696969=abc, lnaddress b@example.com 30, node ${CHANNEL_NODE} 10`);
   globalThis.fetch = realFetch;
 }
 

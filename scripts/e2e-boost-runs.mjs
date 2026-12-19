@@ -1,5 +1,6 @@
-// Browser test: a boost that has no result yet stays known (lib/boost-runs.ts, docs/boost-payments.md).
-// No real wallet, no payment, no note.
+// Browser test of the boosts (docs/boost-payments.md): a boost that has no result yet stays known
+// (lib/boost-runs.ts), and each payment goes to the right payee with the right amount and records
+// (lib/payment-recipients.ts). No real wallet, no payment, no note.
 //
 //   E2E_TLS_CERT=<cert.pem> E2E_TLS_KEY=<key.pem> node scripts/e2e-boost-runs.mjs <base-url>
 //
@@ -19,6 +20,8 @@
 //   playing  Now Playing, phone: close and open; the next song while the window is open
 //   stopped  an NWC wallet that gets its rows one by one: "I looked in my wallet" stops the rest
 //   nwc      home page window, phone: an NWC wallet that answers no payment and knows no payment
+// The next lanes play the four albums of FIXTURES, and compare each payment with PAYS:
+//   albumPage, homePage, nowPlaying, autoBoost (album, shuffle and artist page), nwcRecords
 // The page's timers of 60 s and 20 s and 8 s run faster (TIMERS). Requests for notes, BoostBox and LNURL
 // end in the page, and it opens no socket but to localhost. E2E_SHOT_DIR=<folder> saves screenshots.
 
@@ -28,6 +31,7 @@ import { createServer } from 'node:https';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { WebSocket, WebSocketServer } from 'ws';
+import { bech32 } from 'bech32';
 import { finalizeEvent, generateSecretKey, getPublicKey, matchFilter, nip04 } from 'nostr-tools';
 
 const BASE = (process.argv[2] || 'http://127.0.0.1:3000').replace(/\/$/, '');
@@ -47,16 +51,62 @@ function check(lane, condition, message) {
   console.log(`${condition ? '  ok  ' : '  FAIL'} [${lane}] ${message}`);
 }
 
+// ---------- four albums that no feed has, and what a boost of them pays ----------
+const NODE = { shared: `02${'a'.repeat(64)}`, plain: `03${'b'.repeat(64)}`, badKey: `02${'c'.repeat(64)}` };
+const SITE_FEE = '03740ea02585ed87b83b2f76317a4562b616bd7b8ec3f925be6596932b2003fc9e 2';
+const FIXTURES = (() => {
+  const value = (method, ...recipients) => ({ value: { type: 'lightning', method, recipients } });
+  const row = (type, name, address, split, more) => ({ type, name, address, split, ...more });
+  const pair = (customKey, customValue) => ({ customKey, customValue });
+  const album = (title, block, ...tracks) => ({
+    title, artist: 'E2E Doerfel', description: '', coverArt: '/placeholder-episode.jpg', releaseDate: '2026-01-01', feedGuid: `feed ${title}`, feedUrl: 'https://feeds.example/x.xml', ...block,
+    tracks: tracks.map((track, i) => ({ title: `${title} ${i + 1}`, duration: '3:00', trackNumber: i + 1, url: '/e2e-silence.mp3', guid: `${title} ${i + 1}`, ...track })),
+  });
+  const wavlake = (id) => value('keysend', row('node', 'Wavlake', NODE.shared, 100, pair('16180339', id)));
+  return [
+    album('E2E Old', wavlake('album-id'), wavlake('track-1'), wavlake('track-2')),
+    album('E2E New', value('lnaddress', row('lnaddress', 'Artist', 'artist@wavlake.example', 90), row('lnaddress', 'Wavlake', 'wavlake@wavlake.example', 10, { fee: true })), {}, {}),
+    album('E2E Both', {}, value('keysend', row('node', 'A', NODE.shared, 50, pair('696969', 'user-a')), row('lnaddress', 'B', 'b@wavlake.example', 30), row('node', 'C', NODE.plain, 10), row('node', 'D', NODE.badKey, 10, pair('7629169', 'not a boostagram'))),
+      { url: undefined, videoUrl: '/e2e.mp4', ...wavlake('video') }),
+    album('E2E Nobody', {}, {}, {}),
+  ];
+})();
+const MESSAGE = 'hello from e2e';
+/** Payee, sats and the payee's own record of each payment, for a boost of these sats. */
+const PAYS = {
+  old: (sats, id) => [`${NODE.shared} ${sats} 16180339=${id}`, SITE_FEE],
+  new: (artist, wavlake) => [`artist@wavlake.example ${artist}`, `wavlake@wavlake.example ${wavlake}`, SITE_FEE],
+  both: (a, b, c, d) => [`${NODE.shared} ${a} 696969=user-a`, `b@wavlake.example ${b}`, `${NODE.plain} ${c}`, `${NODE.badKey} ${d}`, SITE_FEE],
+};
+// An invoice that the app can read, for each amount that a row of these boosts can have
+const INVOICES = Object.fromEntries(Array.from({ length: 60 }, (_, i) => (i + 1) * 1000)
+  .map((msats) => [msats, bech32.encode(`lnbc${msats * 10}p`, Array.from({ length: 300 }, (_, i) => (i * 7) % 32), 2000)]));
+/** One keysend as a line of PAYS. The records are text by their number; the app's own three must be there. */
+function keysendLine(lane, destination, sats, records) {
+  const { 7629169: boostagram, 7629171: message, 133773310: sphinx, ...own } = records;
+  const boost = JSON.parse(boostagram);
+  const rest = boost.action === 'auto' ? /^Auto boost: E2E /.test(message) && !sphinx : message === MESSAGE && boost.message === MESSAGE && !!JSON.parse(sphinx);
+  check(lane, boost.value_msat === sats * 1000 && boost.app_name === 'ITDV App' && rest,
+    `keysend to ${boost.name}: ${sats} sats, action ${boost.action}, records ${Object.keys(records).join(', ')}`);
+  return [destination, sats, ...Object.entries(own).map(([key, value]) => `${key}=${value}`)].join(' ');
+}
+const equalPays = (lane, got, want, what) => {
+  const [a, b] = [got, want].map((list) => [...list].sort().join('\n       '));
+  check(lane, a === b, a === b ? `${what}: ${want.map((l) => l.replace(/([0-9a-f]{8})[0-9a-f]{58}/, '$1…')).join(', ')}` : `${what}\n  want ${b}\n  got  ${a}`);
+};
+
 // ---------- fake NWC relay + wallet: answers get_info, answers no payment, knows no payment ----------
 const walletSk = generateSecretKey();
 const walletPk = getPublicKey(walletSk);
-const nwcSeen = []; // { client, method, payee }
+const nwcSeen = []; // { client, method, payee, params }
 const slowClients = []; // the wallet answers these clients no lookup either
+const payingClients = []; // the wallet pays for these clients
 /** One NWC connection: each lane has its own key, so that a lane counts its own requests. */
-function nwcConnection({ answersLookups = true } = {}) {
+function nwcConnection({ answersLookups = true, pays = false } = {}) {
   const secret = generateSecretKey();
   const client = getPublicKey(secret);
   if (!answersLookups) slowClients.push(client);
+  if (pays) payingClients.push(client);
   return {
     hash: `#?nwc=${encodeURIComponent(`nostr+walletconnect://${walletPk}?relay=${encodeURIComponent(`wss://localhost:${relayPort}`)}&secret=${Buffer.from(secret).toString('hex')}`)}`,
     asked: (method) => nwcSeen.filter((r) => r.client === client && r.method.startsWith(method)),
@@ -76,10 +126,12 @@ wss.on('connection', (socket) => {
     socket.send(JSON.stringify(['OK', ev.id, true, '']));
     const request = JSON.parse(await nip04.decrypt(walletSk, ev.pubkey, ev.content));
     const boost = request.params?.tlv_records?.find((r) => r.type === 7629169);
-    nwcSeen.push({ client: ev.pubkey, method: request.method, payee: boost && JSON.parse(Buffer.from(boost.value, 'hex').toString()).name });
-    if (request.method.startsWith('pay_') || (request.method === 'lookup_invoice' && slowClients.includes(ev.pubkey))) return;
+    nwcSeen.push({ client: ev.pubkey, method: request.method, params: request.params, payee: boost && JSON.parse(Buffer.from(boost.value, 'hex').toString()).name });
+    const paid = payingClients.includes(ev.pubkey) && request.method.startsWith('pay_');
+    if ((request.method.startsWith('pay_') && !paid) || (request.method === 'lookup_invoice' && slowClients.includes(ev.pubkey))) return;
     const body = request.method === 'get_info'
       ? { result_type: 'get_info', result: { alias: 'e2e', methods: ['get_info', 'pay_invoice', 'pay_keysend', 'lookup_invoice'] } }
+      : paid ? { result_type: request.method, result: { preimage: request.params.preimage || '00'.repeat(32) } }
       : { result_type: request.method, error: { code: 'NOT_FOUND', message: 'not found' } };
     const reply = finalizeEvent({
       kind: 23195, created_at: Math.floor(Date.now() / 1000), tags: [['p', ev.pubkey], ['e', ev.id]],
@@ -91,7 +143,7 @@ wss.on('connection', (socket) => {
 const relayPort = await new Promise((resolve) => httpsServer.listen(0, '127.0.0.1', () => resolve(httpsServer.address().port)));
 
 // ---------- what runs in each page before its own code ----------
-function inPage(webln, timers) {
+function inPage(webln, timers, fixtures, invoices) {
   const realTimeout = window.setTimeout.bind(window);
   window.setTimeout = (fn, ms, ...args) => realTimeout(fn, timers[ms] || ms, ...args);
   const RealSocket = window.WebSocket;
@@ -107,9 +159,32 @@ function inPage(webln, timers) {
       if (url.includes('nostr')) window.__notes.push(JSON.parse(init.body));
       return Promise.resolve(new Response(JSON.stringify({ success: true, event: {}, eventId: 'e2e', url: '' })));
     }
+    const json = (body) => Promise.resolve(new Response(JSON.stringify(body)));
+    if (fixtures) {
+      const slug = (title) => title.toLowerCase().replace(/ /g, '-');
+      const album = /\/api\/album\/(e2e-[^?]*)/.exec(url);
+      if (album) return json({ success: true, album: fixtures.find((a) => slug(a.title) === album[1]) });
+      if (url.includes('/api/albums-static-cached')) return json({ albums: fixtures });
+      const { hostname, pathname, searchParams } = new URL(url, location.href);
+      if (hostname === 'wavlake.example' && pathname.includes('/lnurlp/')) {
+        return json({ tag: 'payRequest', callback: `https://wavlake.example/pay/${pathname.split('/').pop()}`, minSendable: 1000, maxSendable: 1e9, metadata: '[]', commentAllowed: 255 });
+      }
+      if (hostname === 'wavlake.example') {
+        const msats = searchParams.get('amount');
+        window.__invoices.push({ line: `${pathname.split('/').pop()}@wavlake.example ${msats / 1000}`, invoice: invoices[msats], comment: searchParams.get('comment') });
+        return json({ pr: invoices[msats] });
+      }
+    }
     if (url.includes('/lnurlp/')) return Promise.reject(new Error('e2e: no LNURL host'));
     return realFetch(input, init);
   };
+  window.__invoices = []; // what the payees were asked for
+  if (fixtures) {
+    // The player plays nothing, and the test ends a song by hand
+    const RealAudio = window.Audio;
+    window.Audio = function (...args) { return (window.__audio = new RealAudio(...args)); };
+    HTMLMediaElement.prototype.play = () => Promise.resolve();
+  }
   localStorage.setItem('lightning_enabled', 'true');
   window.__asked = [];
   if (!webln) return;
@@ -120,6 +195,13 @@ function inPage(webln, timers) {
     (window.__waiting ||= []).push((error) => (error ? reject(new Error(error)) : resolve({ preimage: '00' })));
   });
   window.__answer = (error) => { for (const a of (window.__waiting || []).splice(0)) a(error); };
+  if (fixtures) {
+    // A wallet that pays at once. __paid holds the exact arguments
+    window.__paid = { keysends: [], invoices: [] };
+    const pay = (list) => async (what) => { list.push(structuredClone(what)); return { preimage: '00' }; };
+    window.webln = { enabled: true, enable: async () => {}, keysend: pay(window.__paid.keysends), sendPayment: pay(window.__paid.invoices) };
+    return;
+  }
   window.webln = { enabled: true, enable: async () => {}, keysend: (args) => ask(`${args.destination} ${JSON.parse(args.customRecords['7629169']).name}`), sendPayment: ask };
 }
 
@@ -137,14 +219,14 @@ function send(method, params = {}, sessionId) {
   });
 }
 
-async function openTab(browserContextId, { webln, screen }) {
+async function openTab(browserContextId, { webln, screen, fixtures = false }) {
   const { targetId } = await send('Target.createTarget', { url: 'about:blank', browserContextId });
   const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
   const cdp = (method, params) => send(method, params, sessionId);
   await cdp('Page.enable');
   await cdp('Runtime.enable');
   await cdp('Emulation.setDeviceMetricsOverride', screen);
-  await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `(${inPage})(${!!webln}, ${JSON.stringify(TIMERS)})` });
+  await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `(${inPage})(${[!!webln, TIMERS, fixtures ? FIXTURES : null, fixtures ? INVOICES : null].map((x) => JSON.stringify(x)).join()})` });
   const run = async (fn, ...args) => {
     const r = await cdp('Runtime.evaluate', { expression: `(${fn})(...${JSON.stringify(args)})`, returnByValue: true, awaitPromise: true });
     if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
@@ -197,8 +279,21 @@ async function openTab(browserContextId, { webln, screen }) {
       const overlay = [...document.querySelectorAll('.fixed.inset-0')].filter((x) => x.querySelector('textarea')).pop();
       (overlay.querySelector('button[title=Close]') || overlay.querySelector('button')).click();
     }),
+    type: (message) => run((text) => {
+      const t = [...document.querySelectorAll('textarea')].pop();
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(t, text);
+      t.dispatchEvent(new Event('input', { bubbles: true }));
+    }, message),
     asked: () => run(() => window.__asked.length),
     answer: async (error = null) => { await run((e) => window.__answer(e), error); await sleep(600); },
+    /** The payments since the last call, as lines of PAYS. `count` of them must come. */
+    paid: async (lane, count) => {
+      await until((n) => window.__paid.keysends.length + window.__paid.invoices.length >= n, [count]);
+      await sleep(700); // and no more than that
+      const { keysends, invoices, asked } = await run(() => ({ keysends: window.__paid.keysends.splice(0), invoices: window.__paid.invoices.splice(0), asked: window.__invoices.splice(0) }));
+      check(lane, asked.map((a) => a.invoice).sort().join() === invoices.sort().join() && asked.every((a) => a.comment.endsWith(a.comment.startsWith('Auto') ? 'from Auto Boost' : `: ${MESSAGE}`)), `the wallet pays the ${invoices.length} invoices that the app asked for, each one with a comment`);
+      return keysends.map((k) => keysendLine(lane, k.destination, k.amount, k.customRecords)).concat(asked.map((a) => a.line));
+    },
     toasts: () => run(() => [...document.querySelectorAll('[role=alert],[role=status]')].filter((x) => x.querySelector('button[aria-label=Close]')).map((x) => x.textContent)),
     shot: async (name) => {
       if (!SHOTS) return;
@@ -261,11 +356,7 @@ const lanes = {
     await openSong(tab, 1);
     const other = await tab.waitWin('^(Send|Processing)');
     check(lane, /^Send/.test(other.button) && !other.status, 'another song offers Send, with no word on the first one');
-    await tab.run(() => {
-      const t = [...document.querySelectorAll('textarea')].pop();
-      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(t, 'for song two');
-      t.dispatchEvent(new Event('input', { bubbles: true }));
-    });
+    await tab.type('for song two');
     await tab.answer();
     const kept = await tab.run(() => [...document.querySelectorAll('textarea')].pop()?.value);
     check(lane, kept === 'for song two' && /^Send/.test((await tab.win())?.button), 'the first song is paid: the window of the second one stays, with its message');
@@ -496,6 +587,162 @@ lanes.stopped = async (lane, context) => {
   check(lane, second.length > 0 && new Set(second).size === second.length && second.every((name, i) => name === [...first, ...second.slice(first.length)][i]), `after "I looked in my wallet" only the new boost sends: ${second.join(', ')}`);
   const toasts = await tab.toasts();
   check(lane, toasts.length === 1 && /Not sent/.test(toasts[0]), `the toast of the first boost says which rows were not sent: ${JSON.stringify(toasts)}`);
+};
+
+// Open the window, press Send, and compare what the wallet got. The window has 50 sats.
+async function boost(lane, tab, open, want, what) {
+  await open();
+  await tab.waitWin('^Send 50 sats');
+  await tab.type(MESSAGE);
+  await tab.press('^Send');
+  equalPays(lane, await tab.paid(lane, want.length), want, what);
+  check(lane, (await tab.win()) === null && (await tab.toasts()).every((t) => /^⚡ Boost sent successfully/.test(t)), `${what}: the window closes, with no problem to tell`);
+}
+
+lanes.albumPage = async (lane, context) => {
+  const tab = await openTab(context, { webln: true, screen: PHONE, fixtures: true });
+  const album = () => openAlbum(tab);
+  const song = (n) => () => openSong(tab, n);
+  await tab.go('/album/e2e-old', boostButton);
+  await boost(lane, tab, album, PAYS.old(50, 'album-id'), 'old Wavlake feed, the album');
+  await boost(lane, tab, song(1), PAYS.old(50, 'track-2'), 'old Wavlake feed, song 2');
+  await tab.go('/album/e2e-new', boostButton);
+  await boost(lane, tab, album, PAYS.new(45, 5), 'new Wavlake feed, the album');
+  await boost(lane, tab, song(1), PAYS.new(45, 5), 'new Wavlake feed, a song with no block');
+  await openAlbum(tab);
+  await tab.waitWin('^Send');
+  await tab.run(() => [...document.querySelectorAll('button')].find((x) => /Show Payment Splits/.test(x.textContent)).click());
+  await sleep(300);
+  const splits = await tab.run(() => [...document.querySelectorAll('button')].find((x) => /Hide Payment Splits/.test(x.textContent)).parentElement.textContent);
+  check(lane, /among 2 recipients.*Artist.*90\.0%.*45 sats.*Wavlake.*10\.0%.*5 sats/.test(splits), `"Show Payment Splits" lists the same rows: ${splits}`);
+  check(lane, (await tab.win()).overflow <= 0, 'no sideways scroll at 390 px');
+  await tab.run(() => [...document.querySelectorAll('button')].find((x) => /Hide Payment Splits/.test(x.textContent)).scrollIntoView());
+  await tab.shot('album-splits-phone');
+  await tab.go('/album/e2e-both', boostButton);
+  await boost(lane, tab, song(0), PAYS.both(25, 15, 5, 5), 'both types, a row with no pair and one with a bad customKey');
+};
+
+lanes.homePage = async (lane, context) => {
+  const tab = await openTab(context, { webln: true, screen: DESKTOP, fixtures: true });
+  const card = (title) => () => tab.run((t) => {
+    const at = [...document.querySelectorAll('[aria-label^="View album details"]')].find((x) => x.getAttribute('aria-label').includes(t));
+    at.querySelector('button[aria-label^="Boost "]').click();
+  }, title);
+  await tab.go('/', () => document.querySelectorAll('button[aria-label^="Boost "]').length > 3);
+  await boost(lane, tab, card('E2E Old'), PAYS.old(50, 'album-id'), 'old Wavlake feed');
+  await boost(lane, tab, card('E2E New'), PAYS.new(45, 5), 'new Wavlake feed');
+  await boost(lane, tab, card('E2E Both'), PAYS.both(25, 15, 5, 5), 'both types');
+  await card('E2E New')();
+  await tab.waitWin('^Send');
+  await tab.run(() => [...document.querySelectorAll('button')].find((x) => /Show Payment Splits/.test(x.textContent)).click());
+  await tab.shot('home-splits-desktop');
+  await tab.close();
+  await tab.run(() => [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Video').click());
+  await tab.until(() => !!document.querySelector('button[title="Boost this video"]'));
+  await boost(lane, tab, () => tab.run(() => document.querySelector('button[title="Boost this video"]').click()), PAYS.old(50, 'video'), 'a video');
+};
+
+const playAlbum = (tab) => tab.run(() => [...document.querySelectorAll('button')].find((x) => /^Play/.test(x.textContent.trim())).click());
+const openNowPlaying = (tab) => tab.until(() => {
+  if (document.querySelector('[data-boost-button]')) return true;
+  [...document.querySelectorAll('.fixed.bottom-0 .cursor-pointer, .fixed.bottom-0 [title*="ow playing" i]')].forEach((x) => x.click());
+  return false;
+});
+
+lanes.nowPlaying = async (lane, context) => {
+  const tab = await openTab(context, { webln: true, screen: PHONE, fixtures: true });
+  for (const [path, want, what] of [['e2e-old', PAYS.old(50, 'track-1'), 'old Wavlake feed'], ['e2e-new', PAYS.new(45, 5), 'new Wavlake feed'], ['e2e-both', PAYS.both(25, 15, 5, 5), 'both types']]) {
+    await tab.go(`/album/${path}`, boostButton);
+    await playAlbum(tab);
+    await openNowPlaying(tab);
+    await boost(lane, tab, () => tab.run(() => document.querySelector('[data-boost-button]').click()), want, what);
+  }
+};
+
+lanes.autoBoost = async (lane, context) => {
+  const tab = await openTab(context, { webln: true, screen: PHONE, fixtures: true });
+  const turnOn = () => tab.run(() => document.querySelector('button[title^="Auto boost disabled"]').click());
+  const end = () => tab.run(() => { window.__audio.dispatchEvent(new Event('ended')); });
+  for (const [path, want, what] of [['e2e-old', PAYS.old(25, 'track-1'), 'old Wavlake feed'], ['e2e-new', PAYS.new(22, 2), 'new Wavlake feed'], ['e2e-both', PAYS.both(12, 7, 2, 2), 'both types']]) {
+    await tab.go(`/album/${path}`, boostButton);
+    await playAlbum(tab);
+    await openNowPlaying(tab);
+    await end();
+    await sleep(800);
+    check(lane, await tab.run(() => window.__paid.keysends.length) === 0, 'auto boost is off: the end of a song pays nothing');
+    await tab.run(() => document.querySelector('button[title="Previous track"]')?.click());
+    await sleep(300);
+    await turnOn();
+    await sleep(300);
+    await end();
+    equalPays(lane, await tab.paid(lane, want.length), want, `${what}, at the end of a song`);
+    check(lane, (await tab.toasts()).some((t) => /^⚡ Auto boosted "E2E \w+ 1" with 25 sats!/.test(t)), 'and a toast says so');
+  }
+
+  await tab.go('/album/e2e-nobody', boostButton);
+  await playAlbum(tab);
+  await openNowPlaying(tab);
+  await turnOn();
+  await sleep(300);
+  await end();
+  await sleep(1500);
+  equalPays(lane, await tab.paid(lane, 0), [], 'a feed that names nobody: nothing, not even the site fee');
+  const toasts = await tab.toasts();
+  check(lane, toasts.some((t) => /^No auto boost for "E2E Nobody 1": its feed names nobody to pay/.test(t)) && !toasts.some((t) => /boosted "/.test(t)), `and a toast says so: ${JSON.stringify(toasts)}`);
+  await tab.shot('auto-nobody-phone');
+
+  // The song's own list comes along from every place that starts a queue
+  await tab.go('/publisher/e2e-doerfel', () => !!document.querySelector('button[title="Play E2E New"]'));
+  await tab.run(() => document.querySelector('button[title="Play E2E New"]').click());
+  await openNowPlaying(tab);
+  await turnOn();
+  await sleep(300);
+  await end();
+  equalPays(lane, await tab.paid(lane, 3), PAYS.new(22, 2), 'new Wavlake feed, played from the artist page');
+
+  await tab.go('/', () => document.querySelectorAll('button[aria-label^="Boost "]').length > 3);
+  await tab.run(() => document.querySelector('[aria-label^="View album details for E2E New"] button[aria-label="Play"]').click());
+  await openNowPlaying(tab);
+  await turnOn();
+  await sleep(300);
+  await end();
+  equalPays(lane, await tab.paid(lane, 3), PAYS.new(22, 2), 'new Wavlake feed, played from the home page');
+
+  await tab.go('/', () => document.querySelectorAll('button[aria-label^="Boost "]').length > 3);
+  await tab.run(() => [...document.querySelectorAll('button[title="Shuffle All Tracks"]')].pop().click());
+  await openNowPlaying(tab);
+  await turnOn();
+  // The queue is in a random order: go on to the first song of the new feed
+  await tab.until(() => /^E2E New/.test(navigator.mediaSession.metadata?.title) || void document.querySelector('button[title="Next track"]').click());
+  await sleep(300);
+  await end();
+  equalPays(lane, await tab.paid(lane, 3), PAYS.new(22, 2), 'new Wavlake feed, in "Shuffle All"');
+};
+
+lanes.nwcRecords = async (lane, context) => {
+  const tab = await openTab(context, { webln: false, screen: DESKTOP, fixtures: true });
+  const wallet = nwcConnection({ pays: true });
+  const paid = async (from, count) => {
+    for (let i = 0; i < 200 && wallet.asked('pay_').length < from + count; i++) await sleep(100);
+    await sleep(700);
+    const asked = await tab.run(() => window.__invoices.splice(0));
+    return wallet.asked('pay_').slice(from).map(({ method, params }) => {
+      if (method === 'pay_invoice') return asked.splice(asked.findIndex((a) => a.invoice === params.invoice), 1)[0]?.line;
+      check(lane, params.tlv_records.every((r) => Number.isInteger(r.type) && /^([0-9a-f]{2})+$/.test(r.value)), 'each record has a number and hex');
+      return keysendLine(lane, params.pubkey, params.amount / 1000, Object.fromEntries(params.tlv_records.map((r) => [r.type, Buffer.from(r.value, 'hex').toString()])));
+    });
+  };
+  for (const [path, open, want, what] of [['e2e-old', () => openAlbum(tab), PAYS.old(50, 'album-id'), 'old Wavlake feed, the album'], ['e2e-new', () => openSong(tab, 0), PAYS.new(45, 5), 'new Wavlake feed, a song'], ['e2e-both', () => openSong(tab, 0), PAYS.both(25, 15, 5, 5), 'both types']]) {
+    const infos = wallet.asked('get_info').length;
+    await tab.go(`/album/${path}${wallet.hash}`, boostButton);
+    for (let i = 0; i < 100 && wallet.asked('get_info').length === infos; i++) await sleep(100);
+    const before = wallet.asked('pay_').length;
+    await open();
+    await tab.waitWin('^Send 50 sats', 30000);
+    await tab.type(MESSAGE);
+    await tab.press('^Send');
+    equalPays(lane, await paid(before, want.length), want, `${what}, over NWC`);
+  }
 };
 
 const profile = join(process.env.TMPDIR || tmpdir(), `chrome-${process.env.CLAUDE_CODE_SESSION_ID || 'e2e'}-boost-runs-${process.pid}`);

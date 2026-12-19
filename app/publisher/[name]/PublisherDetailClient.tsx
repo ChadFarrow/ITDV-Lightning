@@ -6,6 +6,7 @@ import Image from 'next/image';
 import { ArrowLeft } from 'lucide-react';
 import { useAudio } from '@/contexts/AudioContext';
 import { getDisplayYear, type AlbumDateInfo } from '@/lib/album-date';
+import { recipientsFor } from '@/lib/payment-recipients';
 
 interface Track {
   title: string;
@@ -172,7 +173,8 @@ export default function PublisherDetailClient({ publisherName, initialPublisher 
       ...track,
       artist: album.artist,
       album: album.title,
-      image: track.image || album.coverArt
+      image: track.image || album.coverArt,
+      recipients: recipientsFor(track, album)
     }));
     
     playAlbum(tracks, 0, album.title);

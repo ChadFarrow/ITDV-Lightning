@@ -10,6 +10,7 @@ import { extractColorsFromImage, createAlbumBackground, createTextOverlay, creat
 import { performanceMonitor, getMobileOptimizations, getCachedColors, debounce } from '@/lib/performance-utils';
 import { BitcoinConnectPayment } from '@/components/BitcoinConnect';
 import { useBitcoinConnect } from '@/contexts/BitcoinConnectContext';
+import { recipientsFor } from '@/lib/payment-recipients';
 import confetti from 'canvas-confetti';
 
 interface NowPlayingScreenProps {
@@ -425,65 +426,6 @@ const NowPlayingScreen: React.FC<NowPlayingScreenProps> = ({ isOpen, onClose }) 
     }
   };
 
-  // Get Lightning payment recipients from RSS value data
-  const getPaymentRecipients = (): Array<{ address: string; split: number; name?: string; fee?: boolean }> | null => {
-    // Debug: Log current track structure
-    console.log('🔍 Current track data:', currentTrack, {
-      hasCurrentTrack: !!currentTrack,
-      hasValue: !!currentTrack?.value,
-      trackTitle: currentTrack?.title
-    });
-    
-    // First, check if current track has value data
-    if (currentTrack?.value && currentTrack.value.type === 'lightning' && currentTrack.value.method === 'keysend') {
-      console.log('🔍 Checking current track for podcast:value data:', currentTrack.title, { 
-        hasValue: !!currentTrack.value,
-        valueType: currentTrack.value?.type,
-        valueMethod: currentTrack.value?.method,
-        recipients: currentTrack.value?.recipients?.length || 0
-      });
-      
-      const recipients = currentTrack.value.recipients
-        .filter((r: any) => r.type === 'node') // Only include node recipients
-        .map((r: any) => ({
-          address: r.address,
-          split: r.split,
-          name: r.name,
-          fee: r.fee,
-          type: 'node' // Include the type field for payment routing
-        }));
-      
-      console.log('✅ Found podcast:value recipients from current track:', recipients);
-      return recipients;
-    }
-    
-    // Fall back to album-level value data if available
-    if (albumData?.value && albumData.value.type === 'lightning' && albumData.value.method === 'keysend') {
-      console.log('🔍 Checking album for podcast:value data:', albumData.title, { 
-        hasValue: !!albumData.value,
-        valueType: albumData.value?.type,
-        valueMethod: albumData.value?.method,
-        recipients: albumData.value?.recipients?.length || 0
-      });
-      
-      const recipients = albumData.value.recipients
-        .filter((r: any) => r.type === 'node') // Only include node recipients
-        .map((r: any) => ({
-          address: r.address,
-          split: r.split,
-          name: r.name,
-          fee: r.fee,
-          type: 'node' // Include the type field for payment routing
-        }));
-      
-      console.log('✅ Found podcast:value recipients from album:', recipients);
-      return recipients;
-    }
-    
-    console.log('❌ No podcast:value data found, using fallback');
-    return null; // Will use fallback single recipient
-  };
-
   // Get fallback recipient for payments (same as AlbumCard)
   const getFallbackRecipient = (): { address: string; amount: number } => {
     return {
@@ -858,7 +800,7 @@ const NowPlayingScreen: React.FC<NowPlayingScreenProps> = ({ isOpen, onClose }) 
                 onSuccess={handleBoostSuccess}
                 onError={handleBoostError}
                 className="w-full"
-                recipients={getPaymentRecipients() || undefined}
+                recipients={currentTrack?.recipients || recipientsFor(currentTrack, albumData)}
                 recipient={getFallbackRecipient().address}
                 enableBoosts={true}
                 boostMetadata={{

@@ -2,8 +2,8 @@
 //
 //   npx tsx scripts/check-boost-messages.ts
 //
-// It covers the keysend records (lib/boostagram.ts, the auto boost in
-// utils/payment-utils.ts), the LNURL comment, invoice amount and time limit
+// It covers who a boost pays (lib/payment-recipients.ts), the keysend records
+// (lib/boostagram.ts, the auto boost in utils/payment-utils.ts), the LNURL comment, invoice amount and time limit
 // (lib/lnurl-service.ts, lib/lnurl-invoice.ts), an NWC payment with no answer
 // (lib/nwc-service.ts), the Nostr note text (lib/boost-to-nostr-service.ts), what the
 // listener reads about a row with no confirmed payment (lib/boost-problems.ts), the
@@ -13,12 +13,15 @@
 // leaves this process: the route's relay sockets, the LNURL payees, the auto boost's
 // wallet and tardbox are fakes.
 
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { bech32 } from 'bech32';
 import { generateSecretKey, getPublicKey, nip19, verifyEvent, type Event } from 'nostr-tools';
 import {
   buildBoostagram,
   buildBoostRecords,
   buildLnurlComment,
+  customRecordOf,
   feedTitleOf,
   toHexTlvRecords,
   TLV_BOOSTAGRAM,
@@ -30,6 +33,7 @@ import { BoostToNostrService, noteTitle, type TrackMetadata } from '../lib/boost
 import { boostSentence, parseBoostNote } from '../lib/boost-note';
 import { boostProblemOf, boostProblemText, boostTextFor, fromWebln } from '../lib/boost-problems';
 import { boostTargetOf, createBoostRuns } from '../lib/boost-runs';
+import { albumRecipientsFor, recipientsFor, type PaymentRecipient } from '../lib/payment-recipients';
 
 let checks = 0;
 function fail(message: string): never {
@@ -156,6 +160,91 @@ const trackBoost: BoostMetadata = {
   }
   const emoji = toHexTlvRecords({ [TLV_TIP_NOTE]: 'ünïcode ⚡' })[0].value;
   equal(hexToText(emoji), 'ünïcode ⚡', 'hex encoding is UTF-8');
+}
+
+// --- The recipient's own record (customKey and customValue in the feed) ---------------
+// One shared node serves many artists, and only this record says which one gets the sats.
+{
+  const wavlake = { customKey: '16180339', customValue: '6bece1b8-5385-4a33-9224-09e7f3ee6965' };
+  equal(JSON.stringify(customRecordOf(wavlake)), `{"16180339":"${wavlake.customValue}"}`, 'a Wavlake pair is one record');
+  const records = { ...buildBoostRecords(trackBoost, { action: 'boost', amountSats: 90, totalSats: 121 }), ...customRecordOf(wavlake) };
+  equal(Object.keys(records).sort().join(), [TLV_BOOSTAGRAM, TLV_TIP_NOTE, TLV_SPHINX, 16180339].map(String).sort().join(), 'WebLN: it comes beside the three records of the app');
+  const nwc = toHexTlvRecords(records).filter((r) => r.type === 16180339);
+  equal(nwc.map((r) => hexToText(r.value)).join(), wavlake.customValue, 'NWC: one record with a number as its type and the text as hex');
+
+  const value = 'artist';
+  for (const key of ['65536', ' 696969 ', 906608, '9007199254740991']) {
+    equal(JSON.stringify(customRecordOf({ customKey: key, customValue: value })), `{"${String(key).trim()}":"artist"}`, `customKey ${JSON.stringify(key)} is sent`);
+  }
+  const bad: Array<[unknown, string]> = [
+    [undefined, 'no key'], ['', 'an empty key'], ['abc', 'text'], ['16180339x', 'a number with text'], ['-16180339', 'a negative number'],
+    ['16180339.5', 'a fraction'], [16180339.5, 'a fraction, as a number'], ['1e6', 'an exponent'], ['0x10000', 'hex digits'], ['016180339', 'a leading zero'],
+    ['0', 'zero'], ['65535', 'below the range of custom records'], ['9007199254740992', 'a number that JavaScript cannot hold'],
+    [String(TLV_BOOSTAGRAM), 'the boostagram'], [String(TLV_TIP_NOTE), 'the message'], [String(TLV_SPHINX), 'the Sphinx record'],
+    ['5482373484', 'the preimage of the keysend itself'], [{}, 'an object'], [null, 'null'],
+  ];
+  for (const [key, what] of bad) equal(JSON.stringify(customRecordOf({ customKey: key, customValue: value })), '{}', `customKey ${JSON.stringify(key)}: ${what}, so no record`);
+  for (const none of [undefined, null, '', '   ', 5, {}]) equal(JSON.stringify(customRecordOf({ customKey: '16180339', customValue: none })), '{}', `customValue ${JSON.stringify(none)}: no record`);
+  equal(Object.keys(customRecordOf({ customKey: '16180339', customValue: 'ü'.repeat(64) })).length, 1, 'a customValue of 128 bytes fits');
+  equal(JSON.stringify(customRecordOf({ customKey: '16180339', customValue: 'ü'.repeat(64) + 'x' })), '{}', 'a longer one could make the whole payment fail, so no record');
+  for (const none of [{}, undefined]) equal(JSON.stringify(customRecordOf(none)), '{}', 'a recipient without a pair: no record');
+}
+
+// --- Who a boost pays (lib/payment-recipients.ts) --------------------------------------
+{
+  const A = '02' + 'a'.repeat(64);
+  const B = '03' + 'b'.repeat(64);
+  const block = (...recipients: unknown[]) => ({ value: { type: 'lightning', method: 'keysend', recipients } }) as any;
+  const node = (address: string, split: number, more = {}) => ({ type: 'node', address, split, ...more });
+  const to = (address: string, split: number, more = {}) => ({ type: 'lnaddress', address, split, ...more });
+  const show = (rows?: PaymentRecipient[]) => rows && rows.map((r) => `${r.type}:${r.address.slice(0, 4)}:${r.split}${r.customKey ? `:${r.customKey}=${r.customValue}` : ''}`).join(' ');
+  const pays = (track: any, album: any, want: string | undefined, message: string) => equal(show(recipientsFor(track, album)), want, message);
+
+  const album = { title: 'Album', ...block(to('artist@x.example', 90), to('wavlake@x.example', 10, { fee: true })) };
+  pays({ title: 'One', ...block(node(A, 100, { customKey: '16180339', customValue: 'one' })) }, album, 'node:02aa:100:16180339=one', 'the song has a block: the song\'s');
+  pays({ title: 'One' }, album, 'lnaddress:arti:90 lnaddress:wavl:10', 'the song has none: the album\'s, with its types');
+  pays({ title: 'One', ...block() }, album, 'lnaddress:arti:90 lnaddress:wavl:10', 'a block with no rows is none');
+  pays({ title: 'One', ...block(node(A, 0), node('', 5), { type: 'wallet', address: 'x', split: 5 }, node(B, NaN)) }, album, 'lnaddress:arti:90 lnaddress:wavl:10', 'a block with no row that can be paid is none');
+  pays({ title: 'One', ...block(to('b@x.example', 40), node(A, 60), node(B, 0)) }, album, 'lnaddress:b@x.:40 node:02aa:60', 'both types: in the order of the feed, without the row of 0');
+  pays({ title: 'One', paymentRecipients: [node(B, 7)] }, undefined, 'node:03bb:7', 'a list with no block (an older cache) still counts');
+  pays({ title: 'One' }, { title: 'Album' }, undefined, 'nobody named: no list, never an empty one');
+  pays(undefined, undefined, undefined, 'nothing playing: no list');
+  equal(recipientsFor({ title: 'One', ...block(node(A, 1, { name: 'Ann', fee: true })) }, album)![0].name, 'Ann', 'the name stays');
+
+  // A video with no sound file of its own pays what the song with its title pays, not its album-wide block
+  const videos = { title: 'Live', ...block(node(B, 1)), tracks: [
+    { title: 'Set', videoUrl: 'v', ...block(...Array.from({ length: 60 }, () => node(B, 1))) },
+    { title: 'Set - One', url: 'a', ...block(node(A, 95)) },
+    { title: 'Song', url: 'a', videoUrl: 'v', ...block(node(A, 5)) },
+    { title: 'Song - Other', url: 'a', ...block(node(B, 9)) },
+  ] };
+  pays(videos.tracks[0], videos, 'node:02aa:95', 'a video pays the split of its song');
+  pays(videos.tracks[2], videos, 'node:02aa:5', 'a song that also has a video pays its own split');
+
+  equal(show(albumRecipientsFor({ title: 'Album', ...album, tracks: [{ title: 'One', ...block(node(A, 95)) }, { title: 'Two', ...block(node(B, 3)) }] })), 'node:02aa:95', 'an album boost pays the split of its first song');
+  equal(show(albumRecipientsFor({ ...album, tracks: [{ title: 'One' }] })), 'lnaddress:arti:90 lnaddress:wavl:10', 'a first song with no block: the album\'s');
+  equal(show(albumRecipientsFor({ ...album, tracks: [] })), 'lnaddress:arti:90 lnaddress:wavl:10', 'no songs: the album\'s');
+  equal(albumRecipientsFor({ title: 'Album', tracks: [{ title: 'One' }] }), undefined, 'nobody named: no list');
+  const id = (customValue: string) => ({ customKey: '16180339', customValue });
+  equal(show(albumRecipientsFor({ title: 'Album', ...block(node(A, 100, id('album'))), tracks: [{ title: 'One', ...block(node(A, 100, id('one'))) }] })),
+    'node:02aa:100:16180339=album', 'the same split under both: the album boost is for the album, not for its first song');
+  equal(show(albumRecipientsFor({ title: 'Album', ...block(node(A, 90, id('album'))), tracks: [{ title: 'One', ...block(node(A, 95, id('one'))) }] })),
+    'node:02aa:95:16180339=one', 'another split: the one of the first song, as before');
+}
+
+// The real albums: a song pays the rows of its own block, each with its pair. This also holds the two
+// splits that are typed in lib/payment-recipients.ts to what the songs of those feeds say.
+{
+  const { albums } = JSON.parse(readFileSync(join(__dirname, '../public/static-albums.json'), 'utf8'));
+  const show = (rows: any[]) => rows.map((r) => `${r.type} ${r.address} ${r.split} ${r.name} ${JSON.stringify(customRecordOf(r))}`).join('\n');
+  let pairs = 0;
+  for (const album of albums) for (const track of album.tracks) {
+    const own = (track.value?.recipients || []).filter((r: any) => /^(node|lnaddress)$/.test(r.type) && r.split > 0);
+    if (own.length === 0 || !track.url) continue;
+    equal(show(recipientsFor(track, album) || []), show(own), `${album.title} / ${track.title}: the rows of its own block`);
+    for (const r of own) if (r.customKey) { pairs++; check(show([r]).includes(r.customValue), `${album.title} / ${track.title}: the pair of ${r.name} is sent`); }
+  }
+  check(pairs > 0, 'the cached feeds hold pairs');
 }
 
 // --- LNURL comment ------------------------------------------------------------------
@@ -556,51 +645,112 @@ async function checkBoostRuns() {
   globalThis.setTimeout = realSetTimeout;
 }
 
-// --- Auto boost keysend (utils/payment-utils.ts) ----------------------------------
+// --- Auto boost (utils/payment-utils.ts) --------------------------------------------
 async function checkAutoBoost() {
-  const sent: Array<{ destination: string; amount: number; customRecords: Record<string, string> }> = [];
+  const { makeAutoBoostPayment } = await import('../utils/payment-utils');
+  const { LNURLService } = await import('../lib/lnurl-service');
+  type Keysend = { destination: string; amount: number; customRecords: Record<string, string> };
+  let sent: Keysend[] = [];
+  let invoices: string[] = []; // the invoices that the wallet pays
+  let asked: Array<{ address: string; msats: number; comment?: string }> = []; // the invoices that the app asks a payee for
+  let refuses: (what: string) => string | undefined = () => undefined;
+  const pay = async (what: string) => {
+    const reason = refuses(what);
+    if (reason) throw new Error(reason);
+    return { preimage: '00' };
+  };
   (globalThis as any).window = {
     webln: {
       enabled: true,
       enable: async () => {},
-      keysend: async (args: any) => {
-        sent.push(args);
-        return { preimage: '00' };
-      },
+      keysend: (args: Keysend) => { sent.push(args); return pay(args.destination); },
+      sendPayment: (invoice: string) => { invoices.push(invoice); return pay(invoice); },
     },
   };
-  const { makeAutoBoostPayment } = await import('../utils/payment-utils');
-  const result = await makeAutoBoostPayment({
-    amount: 25,
-    description: 'Auto boost for Sing For You by The Doerfels',
-    recipients: [
-      { address: '02' + 'a'.repeat(64), split: 90, name: 'The Doerfels', type: 'node' },
-      { address: '03' + 'b'.repeat(64), split: 10, name: 'Sovereign Feeds', type: 'node' },
-    ],
-    fallbackRecipient: '03' + 'c'.repeat(64),
-    boostMetadata: { ...trackBoost, senderName: 'Auto Boost', message: undefined, timestamp: 214 },
-  });
-  delete (globalThis as any).window;
+  const realInvoice = LNURLService.getPaymentInvoice;
+  LNURLService.getPaymentInvoice = async (address, msats, comment) => {
+    asked.push({ address, msats, comment });
+    return `invoice of ${address} for ${msats}`;
+  };
+  const realError = console.error; // each refused row logs its reason; it is expected here
+  console.error = () => {};
+  const siteFee = { address: '03' + 'c'.repeat(64), split: 0, fixedAmount: 2, name: 'Site fee', fee: true, type: 'node' };
+  const boost = (recipients: PaymentRecipient[], amount = 25) => {
+    sent = []; invoices = []; asked = [];
+    return makeAutoBoostPayment({
+      amount,
+      description: 'Auto boost for Sing For You by The Doerfels',
+      recipients,
+      boostMetadata: { ...trackBoost, senderName: 'Auto Boost', message: undefined, timestamp: 214 },
+    });
+  };
 
-  check(result.success, 'auto boost payment succeeds with the fake wallet');
-  equal(sent.length, 2, 'one keysend per split');
-  for (const payment of sent) {
-    const text = payment.customRecords[TLV_BOOSTAGRAM];
-    check(!/^[0-9a-f]+$/.test(text), 'auto boost 7629169 is text, not hex (the wallet hex-encodes it)');
-    // What arrives at the receiver after the wallet encodes it:
-    const received = JSON.parse(hexToText(walletEncode(text)));
-    equal(received.action, 'auto', 'auto boost action is "auto", as BoostBox gets');
-    equal(received.podcast, 'Disco Swag - The Album', 'auto boost podcast is the feed title');
-    equal(received.guid, trackBoost.podcastFeedGuid, 'auto boost sends the feed GUID');
-    equal(received.episode_guid, trackBoost.itemGuid, 'auto boost sends the item GUID');
-    equal(received.feed, trackBoost.feedUrl, 'auto boost sends the feed');
-    equal(received.album, 'Disco Swag - The Album', 'auto boost sends the album');
-    equal(received.sender_name, 'Auto Boost', 'auto boost sender');
-    equal(received.value_msat, payment.amount * 1000, 'auto boost value_msat is this split');
-    equal(received.value_msat_total, 25_000, 'auto boost value_msat_total is the boost');
-    equal(hexToText(walletEncode(payment.customRecords[TLV_TIP_NOTE])), 'Auto boost: Sing For You by The Doerfels', 'auto boost 7629171 is text');
+  try {
+    const result = await boost([
+      { address: '02' + 'a'.repeat(64), split: 90, name: 'The Doerfels', type: 'node', customKey: '16180339', customValue: 'track-id' },
+      { address: '03' + 'b'.repeat(64), split: 10, name: 'Sovereign Feeds', type: 'node' },
+    ]);
+    check(result.success, 'auto boost payment succeeds with the fake wallet');
+    equal(sent.length, 2, 'one keysend per split');
+    for (const payment of sent) {
+      const text = payment.customRecords[TLV_BOOSTAGRAM];
+      check(!/^[0-9a-f]+$/.test(text), 'auto boost 7629169 is text, not hex (the wallet hex-encodes it)');
+      // What arrives at the receiver after the wallet encodes it:
+      const received = JSON.parse(hexToText(walletEncode(text)));
+      equal(received.action, 'auto', 'auto boost action is "auto", as BoostBox gets');
+      equal(received.podcast, 'Disco Swag - The Album', 'auto boost podcast is the feed title');
+      equal(received.guid, trackBoost.podcastFeedGuid, 'auto boost sends the feed GUID');
+      equal(received.episode_guid, trackBoost.itemGuid, 'auto boost sends the item GUID');
+      equal(received.feed, trackBoost.feedUrl, 'auto boost sends the feed');
+      equal(received.album, 'Disco Swag - The Album', 'auto boost sends the album');
+      equal(received.sender_name, 'Auto Boost', 'auto boost sender');
+      equal(received.value_msat, payment.amount * 1000, 'auto boost value_msat is this split');
+      equal(received.value_msat_total, 25_000, 'auto boost value_msat_total is the boost');
+      equal(hexToText(walletEncode(payment.customRecords[TLV_TIP_NOTE])), 'Auto boost: Sing For You by The Doerfels', 'auto boost 7629171 is text');
+    }
+    equal(sent.map((p) => p.amount).join(','), '22,2', 'splits follow the split values (90/100 and 10/100 of 25)');
+    const own = [TLV_BOOSTAGRAM, TLV_TIP_NOTE].map(String);
+    equal(Object.keys(sent[0].customRecords).sort().join(), own.concat('16180339').sort().join(), 'the recipient with a pair gets its record');
+    equal(sent[0].customRecords[16180339], 'track-id', 'as text: the wallet encodes it');
+    equal(Object.keys(sent[1].customRecords).sort().join(), own.sort().join(), 'the other recipient does not');
+
+    // The new Wavlake format: addresses only.
+    const artist = { address: 'artist@wavlake.example', split: 90, name: 'Artist', type: 'lnaddress' };
+    const wavlake = { address: 'wavlake@wavlake.example', split: 10, name: 'Wavlake', fee: true, type: 'lnaddress' };
+    check((await boost([artist, wavlake, siteFee])).success, 'an auto boost pays addresses');
+    equal(sent.map((p) => `${p.destination.slice(0, 4)} ${p.amount}`).join(), '03cc 2', 'only the site fee is a keysend');
+    equal(asked.map((a) => `${a.address} ${a.msats}`).join(), 'artist@wavlake.example 22000,wavlake@wavlake.example 2000', 'each address gets its share of the 25 sats');
+    equal(invoices.join(), 'invoice of artist@wavlake.example for 22000,invoice of wavlake@wavlake.example for 2000', 'the wallet pays those invoices, once each');
+    equal(asked[0].comment, 'Auto boost for Sing For You by The Doerfels from Auto Boost', 'with the comment that the album page sends');
+
+    // Both types, and a row whose share is less than 1 sat
+    await boost([{ address: '02' + 'a'.repeat(64), split: 60, type: 'node' }, { ...artist, split: 39 }, { ...wavlake, split: 1 }, siteFee]);
+    equal(sent.map((p) => p.amount).join(), '15,2', 'both types: the node rows');
+    equal(asked.map((a) => a.msats).join(), '9000', 'both types: the address rows, and no payment of 0 sats');
+
+    // Nobody to pay: the site fee does not go out alone
+    const many = Array.from({ length: 60 }, () => ({ ...artist, split: 5 }));
+    for (const [rows, what] of [[[siteFee], 'its feed names nobody to pay'], [[], 'its feed names nobody to pay'], [[{ ...artist, split: 0 }, siteFee], 'its feed names nobody to pay'], [many.concat(siteFee as any), '25 sats are less than 1 sat for each of its 60 payees']] as Array<[PaymentRecipient[], string]>) {
+      const none = await boost(rows);
+      check(!none.success && none.nobodyToPay, `${what}: the app knows it`);
+      equal(none.error, what, 'and the listener reads why');
+      equal(sent.length + asked.length + invoices.length, 0, `${what}: nothing is sent, not even the site fee`);
+    }
+
+    // Only the site fee was paid: that is no boost for the artist
+    refuses = (what) => (what.startsWith('invoice') ? 'no route' : undefined);
+    const feeOnly = await boost([artist, siteFee]);
+    equal(`${feeOnly.success} ${feeOnly.error}`, 'false Boost sent, but 1 of 2 payments had a problem. Artist: no route.', 'the artist was not paid: no success');
+    equal(sent.length + invoices.length, 2, 'and no second try');
+    refuses = () => 'reply timeout: event e2e';
+    const silent = await boost([artist, siteFee]);
+    check(/^No payment of this boost was confirmed\. .*may be paid/.test(silent.error!) && !/not paid|failed/i.test(silent.error!), `a wallet that gave up may have paid: ${silent.error}`);
+    equal(sent.length + invoices.length, 2, 'and no second try');
+  } finally {
+    console.error = realError;
+    LNURLService.getPaymentInvoice = realInvoice;
+    delete (globalThis as any).window;
   }
-  equal(sent.map((p) => p.amount).join(','), '22,2', 'splits follow the split values (90/100 and 10/100 of 25)');
 }
 
 // --- Nostr note text ----------------------------------------------------------------

@@ -17,6 +17,7 @@ import { Zap, Video, Play, Info } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { isLightningEnabled } from '@/lib/feature-flags';
 import { safeLocalStorage } from '@/lib/safe-storage';
+import { albumRecipientsFor, recipientsFor, type PaymentRecipient } from '@/lib/payment-recipients';
 import VideoPlayer from '@/components/VideoPlayer';
 
 // Lazy load Lightning components - not needed on initial page load
@@ -62,7 +63,7 @@ interface Track {
   trackNumber: number;
   image?: string;
   value?: any; // Track-level podcast:value data
-  paymentRecipients?: Array<{ address: string; split: number; name?: string; fee?: boolean }>; // Pre-processed track payment recipients
+  paymentRecipients?: PaymentRecipient[]; // Pre-processed track payment recipients
   startTime?: number; // Chapter/segment start time in seconds
   endTime?: number; // Chapter/segment end time in seconds
   // Podcast GUIDs for Nostr boost tagging
@@ -170,6 +171,9 @@ export default function HomePage() {
     setShowBoostModal(true);
   }, []);
   
+  // Who the video boost window pays: the video that it was opened for, not the one that plays
+  const videoBoostRecipients = () => recipientsFor(selectedVideoTrack || currentVideo, selectedVideoTrack?.album);
+
   // Handle boost success
   const handleBoostSuccess = (response: any, problem?: string) => {
     setShowBoostModal(false);
@@ -310,6 +314,7 @@ export default function HomePage() {
             artist: album.artist || 'Unknown Artist',
             album: album.title,
             value: track.value,
+            recipients: recipientsFor(track, album),
             guid: track.guid,
             podcastGuid: track.podcastGuid,
             feedGuid: track.feedGuid,
@@ -781,7 +786,8 @@ export default function HomePage() {
         ...track,
         artist: album.artist,
         album: album.title,
-        image: track.image || album.coverArt
+        image: track.image || album.coverArt,
+        recipients: recipientsFor(track, album)
       }));
       
       globalPlayAlbum(audioTracks, startIndex, album.title);
@@ -1753,148 +1759,7 @@ export default function HomePage() {
                 </button>
                 
                 {showSplits && (() => {
-                  const recipients = (() => {
-                    // Special case: Autumn Rust uses specific recipients for all boosts
-                    if (selectedAlbum.title?.toLowerCase().includes('autumn rust')) {
-                      return [
-                        {
-                          address: '03b6f613e88bd874177c28c6ad83b3baba43c4c656f56be1f8df84669556054b79',
-                          split: 1,
-                          name: 'boostbot@fountain.fm',
-                          type: 'node'
-                        },
-                        {
-                          address: '03589f3ddb81f3802f3fc9aaa359b684ed19840b55db88f7c9c2cc671e74ac93e2',
-                          split: 1,
-                          name: 'ThunderRoad',
-                          type: 'node'
-                        },
-                        {
-                          address: '02c7bb6f29f09d92d40d62d64443b688891259dea324406b4678df6235794f24bf',
-                          split: 1,
-                          name: 'ericpp@getalby.com',
-                          type: 'node'
-                        },
-                        {
-                          address: '03d55f4d4c870577e98ac56605a54c5ed20c8897e41197a068fd61bdb580efaa67',
-                          split: 1,
-                          name: 'BoostBot',
-                          type: 'node'
-                        },
-                        {
-                          address: '035ad2c954e264004986da2d9499e1732e5175e1dcef2453c921c6cdcc3536e9d8',
-                          split: 1,
-                          name: 'steven@getalby.com',
-                          type: 'node'
-                        },
-                        {
-                          address: '031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5',
-                          split: 95,
-                          name: 'DoerfelVerse_Node',
-                          type: 'node'
-                        }
-                      ];
-                    }
-                    
-                    // Special case: The Satellite Spotlight uses specific recipients for all boosts
-                    if (selectedAlbum.title?.toLowerCase().includes('satellite spotlight')) {
-                      return [
-                        {
-                          address: '031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5',
-                          split: 95,
-                          name: 'DoerfelVerse_Node',
-                          type: 'node'
-                        },
-                        {
-                          address: '02c7bb6f29f09d92d40d62d64443b688891259dea324406b4678df6235794f24bf',
-                          split: 1,
-                          name: 'Ericpp',
-                          type: 'node'
-                        },
-                        {
-                          address: '035ad2c954e264004986da2d9499e1732e5175e1dcef2453c921c6cdcc3536e9d8',
-                          split: 1,
-                          name: 'steven@getalby.com',
-                          type: 'node'
-                        },
-                        {
-                          address: '03589f3ddb81f3802f3fc9aaa359b684ed19840b55db88f7c9c2cc671e74ac93e2',
-                          split: 1,
-                          name: 'ThunderRoad',
-                          type: 'node'
-                        },
-                        {
-                          address: '03b6f613e88bd874177c28c6ad83b3baba43c4c656f56be1f8df84669556054b79',
-                          split: 1,
-                          name: 'boostbot@fountain.fm',
-                          type: 'node'
-                        },
-                        {
-                          address: '03ae9f91a0cb8ff43840e3c322c4c61f019d8c1c3cea15a25cfc425ac605e61a4a',
-                          split: 1,
-                          name: 'Podcastindex.org',
-                          type: 'node'
-                        }
-                      ];
-                    }
-                    
-                    // For album boosts, use a track's recipients instead of album-level recipients
-                    // This ensures we use track-level value blocks (e.g., 6 recipients) instead of channel-level (e.g., 317 recipients)
-                    if (selectedAlbum.tracks && selectedAlbum.tracks.length > 0) {
-                      // Try to find CityBeach track first (for The Satellite Spotlight album)
-                      const cityBeachTrack = selectedAlbum.tracks.find((t: any) => 
-                        t.title?.trim().toLowerCase().includes('citybeach') && !t.videoUrl
-                      );
-                      
-                      // Use CityBeach track if found, otherwise use first track
-                      let trackToUse = cityBeachTrack || selectedAlbum.tracks[0];
-                      
-                      // For Disco Swag album, ensure we use track-level recipients (95/5) instead of channel-level (90/10)
-                      // Try to find any track with track-level value/paymentRecipients
-                      if (selectedAlbum.title?.toLowerCase().includes('disco swag')) {
-                        const trackWithValue = selectedAlbum.tracks.find((t: any) => 
-                          (t.paymentRecipients && t.paymentRecipients.length > 0) ||
-                          (t.value && t.value.type === 'lightning' && t.value.method === 'keysend' && t.value.recipients && t.value.recipients.length > 0)
-                        );
-                        if (trackWithValue) {
-                          trackToUse = trackWithValue;
-                        }
-                      }
-                      
-                      // Check if track has paymentRecipients (pre-processed)
-                      if (trackToUse.paymentRecipients && trackToUse.paymentRecipients.length > 0) {
-                        return trackToUse.paymentRecipients;
-                      }
-                      
-                      // Check if track has value.recipients
-                      if (trackToUse.value && trackToUse.value.type === 'lightning' && trackToUse.value.method === 'keysend') {
-                        return trackToUse.value.recipients
-                          .filter((r: any) => r.type === 'node')
-                          .map((r: any) => ({
-                            address: r.address,
-                            split: r.split,
-                            name: r.name,
-                            fee: r.fee,
-                            type: 'node'
-                          }));
-                      }
-                    }
-                    
-                    // Fallback to album-level recipients if no track recipients found
-                    if (selectedAlbum.value && selectedAlbum.value.type === 'lightning' && selectedAlbum.value.method === 'keysend') {
-                      return selectedAlbum.value.recipients
-                        .filter((r: any) => r.type === 'node')
-                        .map((r: any) => ({
-                          address: r.address,
-                          split: r.split,
-                          name: r.name,
-                          fee: r.fee,
-                          type: 'node'
-                        }));
-                    }
-                    
-                    return [];
-                  })();
+                  const recipients = albumRecipientsFor(selectedAlbum) || [];
                   
                   if (recipients.length === 0) {
                     return (
@@ -1956,148 +1821,7 @@ export default function HomePage() {
                 description={`Boost for ${selectedAlbum.title} by ${selectedAlbum.artist}`}
                 onSuccess={handleBoostSuccess}
                 className="w-full !mt-6"
-                recipients={(() => {
-                  // Special case: Autumn Rust uses specific recipients for all boosts
-                  if (selectedAlbum.title?.toLowerCase().includes('autumn rust')) {
-                    return [
-                      {
-                        address: '03b6f613e88bd874177c28c6ad83b3baba43c4c656f56be1f8df84669556054b79',
-                        split: 1,
-                        name: 'boostbot@fountain.fm',
-                        type: 'node'
-                      },
-                      {
-                        address: '03589f3ddb81f3802f3fc9aaa359b684ed19840b55db88f7c9c2cc671e74ac93e2',
-                        split: 1,
-                        name: 'ThunderRoad',
-                        type: 'node'
-                      },
-                      {
-                        address: '02c7bb6f29f09d92d40d62d64443b688891259dea324406b4678df6235794f24bf',
-                        split: 1,
-                        name: 'ericpp@getalby.com',
-                        type: 'node'
-                      },
-                      {
-                        address: '03d55f4d4c870577e98ac56605a54c5ed20c8897e41197a068fd61bdb580efaa67',
-                        split: 1,
-                        name: 'BoostBot',
-                        type: 'node'
-                      },
-                      {
-                        address: '035ad2c954e264004986da2d9499e1732e5175e1dcef2453c921c6cdcc3536e9d8',
-                        split: 1,
-                        name: 'steven@getalby.com',
-                        type: 'node'
-                      },
-                      {
-                        address: '031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5',
-                        split: 95,
-                        name: 'DoerfelVerse_Node',
-                        type: 'node'
-                      }
-                    ];
-                  }
-                  
-                  // Special case: The Satellite Spotlight uses specific recipients for all boosts
-                  if (selectedAlbum.title?.toLowerCase().includes('satellite spotlight')) {
-                    return [
-                      {
-                        address: '031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5',
-                        split: 95,
-                        name: 'DoerfelVerse_Node',
-                        type: 'node'
-                      },
-                      {
-                        address: '02c7bb6f29f09d92d40d62d64443b688891259dea324406b4678df6235794f24bf',
-                        split: 1,
-                        name: 'Ericpp',
-                        type: 'node'
-                      },
-                      {
-                        address: '035ad2c954e264004986da2d9499e1732e5175e1dcef2453c921c6cdcc3536e9d8',
-                        split: 1,
-                        name: 'steven@getalby.com',
-                        type: 'node'
-                      },
-                      {
-                        address: '03589f3ddb81f3802f3fc9aaa359b684ed19840b55db88f7c9c2cc671e74ac93e2',
-                        split: 1,
-                        name: 'ThunderRoad',
-                        type: 'node'
-                      },
-                      {
-                        address: '03b6f613e88bd874177c28c6ad83b3baba43c4c656f56be1f8df84669556054b79',
-                        split: 1,
-                        name: 'boostbot@fountain.fm',
-                        type: 'node'
-                      },
-                      {
-                        address: '03ae9f91a0cb8ff43840e3c322c4c61f019d8c1c3cea15a25cfc425ac605e61a4a',
-                        split: 1,
-                        name: 'Podcastindex.org',
-                        type: 'node'
-                      }
-                    ];
-                  }
-                  
-                  // For album boosts, use a track's recipients instead of album-level recipients
-                  // This ensures we use track-level value blocks (e.g., 6 recipients) instead of channel-level (e.g., 317 recipients)
-                  if (selectedAlbum.tracks && selectedAlbum.tracks.length > 0) {
-                    // Try to find CityBeach track first (for The Satellite Spotlight album)
-                    const cityBeachTrack = selectedAlbum.tracks.find((t: any) => 
-                      t.title?.trim().toLowerCase().includes('citybeach') && !t.videoUrl
-                    );
-                    
-                    // Use CityBeach track if found, otherwise use first track
-                    let trackToUse = cityBeachTrack || selectedAlbum.tracks[0];
-                    
-                    // For Disco Swag album, ensure we use track-level recipients (95/5) instead of channel-level (90/10)
-                    // Try to find any track with track-level value/paymentRecipients
-                    if (selectedAlbum.title?.toLowerCase().includes('disco swag')) {
-                      const trackWithValue = selectedAlbum.tracks.find((t: any) => 
-                        (t.paymentRecipients && t.paymentRecipients.length > 0) ||
-                        (t.value && t.value.type === 'lightning' && t.value.method === 'keysend' && t.value.recipients && t.value.recipients.length > 0)
-                      );
-                      if (trackWithValue) {
-                        trackToUse = trackWithValue;
-                      }
-                    }
-                    
-                    // Check if track has paymentRecipients (pre-processed)
-                    if (trackToUse.paymentRecipients && trackToUse.paymentRecipients.length > 0) {
-                      return trackToUse.paymentRecipients;
-                    }
-                    
-                    // Check if track has value.recipients
-                    if (trackToUse.value && trackToUse.value.type === 'lightning' && trackToUse.value.method === 'keysend') {
-                      return trackToUse.value.recipients
-                        .filter((r: any) => r.type === 'node')
-                        .map((r: any) => ({
-                          address: r.address,
-                          split: r.split,
-                          name: r.name,
-                          fee: r.fee,
-                          type: 'node'
-                        }));
-                    }
-                  }
-                  
-                  // Fallback to album-level recipients if no track recipients found
-                  if (selectedAlbum.value && selectedAlbum.value.type === 'lightning' && selectedAlbum.value.method === 'keysend') {
-                    return selectedAlbum.value.recipients
-                      .filter((r: any) => r.type === 'node')
-                      .map((r: any) => ({
-                        address: r.address,
-                        split: r.split,
-                        name: r.name,
-                        fee: r.fee,
-                        type: 'node'
-                      }));
-                  }
-                  
-                  return undefined;
-                })()}
+                recipients={albumRecipientsFor(selectedAlbum)}
                 recipient="03740ea02585ed87b83b2f76317a4562b616bd7b8ec3f925be6596932b2003fc9e"
                 enableBoosts={true}
                 boostMetadata={{
@@ -2229,129 +1953,7 @@ export default function HomePage() {
                 </button>
                 
                 {showVideoSplits && (() => {
-                  const recipients = (() => {
-                    const video = currentVideo || selectedVideoTrack;
-                    const album = selectedVideoTrack?.album;
-                    
-                    // Special case: Autumn Rust uses specific recipients for all boosts (audio and video)
-                    if (album && album.title && album.title.toLowerCase().includes('autumn rust')) {
-                      return [
-                        {
-                          address: '03b6f613e88bd874177c28c6ad83b3baba43c4c656f56be1f8df84669556054b79',
-                          split: 1,
-                          name: 'boostbot@fountain.fm',
-                          type: 'node'
-                        },
-                        {
-                          address: '03589f3ddb81f3802f3fc9aaa359b684ed19840b55db88f7c9c2cc671e74ac93e2',
-                          split: 1,
-                          name: 'ThunderRoad',
-                          type: 'node'
-                        },
-                        {
-                          address: '02c7bb6f29f09d92d40d62d64443b688891259dea324406b4678df6235794f24bf',
-                          split: 1,
-                          name: 'ericpp@getalby.com',
-                          type: 'node'
-                        },
-                        {
-                          address: '03d55f4d4c870577e98ac56605a54c5ed20c8897e41197a068fd61bdb580efaa67',
-                          split: 1,
-                          name: 'BoostBot',
-                          type: 'node'
-                        },
-                        {
-                          address: '035ad2c954e264004986da2d9499e1732e5175e1dcef2453c921c6cdcc3536e9d8',
-                          split: 1,
-                          name: 'steven@getalby.com',
-                          type: 'node'
-                        },
-                        {
-                          address: '031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5',
-                          split: 95,
-                          name: 'DoerfelVerse_Node',
-                          type: 'node'
-                        }
-                      ];
-                    }
-                    
-                    // Special case: The Satellite Spotlight uses specific recipients for all boosts (audio and video)
-                    if (album && album.title && album.title.toLowerCase().includes('satellite spotlight')) {
-                      return [
-                        {
-                          address: '031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5',
-                          split: 95,
-                          name: 'DoerfelVerse_Node',
-                          type: 'node'
-                        },
-                        {
-                          address: '02c7bb6f29f09d92d40d62d64443b688891259dea324406b4678df6235794f24bf',
-                          split: 1,
-                          name: 'Ericpp',
-                          type: 'node'
-                        },
-                        {
-                          address: '035ad2c954e264004986da2d9499e1732e5175e1dcef2453c921c6cdcc3536e9d8',
-                          split: 1,
-                          name: 'steven@getalby.com',
-                          type: 'node'
-                        },
-                        {
-                          address: '03589f3ddb81f3802f3fc9aaa359b684ed19840b55db88f7c9c2cc671e74ac93e2',
-                          split: 1,
-                          name: 'ThunderRoad',
-                          type: 'node'
-                        },
-                        {
-                          address: '03b6f613e88bd874177c28c6ad83b3baba43c4c656f56be1f8df84669556054b79',
-                          split: 1,
-                          name: 'boostbot@fountain.fm',
-                          type: 'node'
-                        },
-                        {
-                          address: '03ae9f91a0cb8ff43840e3c322c4c61f019d8c1c3cea15a25cfc425ac605e61a4a',
-                          split: 1,
-                          name: 'Podcastindex.org',
-                          type: 'node'
-                        }
-                      ];
-                    }
-                    
-                    // Prioritize paymentRecipients (site-specific, ~5 splits) over value.recipients (main feed)
-                    // Try track's paymentRecipients first (site-specific)
-                    if (selectedVideoTrack?.paymentRecipients && selectedVideoTrack.paymentRecipients.length > 0) {
-                      return selectedVideoTrack.paymentRecipients;
-                    }
-                    // Try video's paymentRecipients if available (check if property exists)
-                    if (video && 'paymentRecipients' in video && video.paymentRecipients && video.paymentRecipients.length > 0) {
-                      return video.paymentRecipients;
-                    }
-                    // Fallback to value.recipients only if paymentRecipients not available
-                    if (video?.value && video.value.type === 'lightning' && video.value.method === 'keysend') {
-                      return video.value.recipients
-                        .filter((r: any) => r.type === 'node')
-                        .map((r: any) => ({
-                          address: r.address,
-                          split: r.split,
-                          name: r.name,
-                          fee: r.fee,
-                          type: 'node'
-                        }));
-                    }
-                    // Try track's value.recipients as last resort
-                    if (selectedVideoTrack?.value && selectedVideoTrack.value.type === 'lightning' && selectedVideoTrack.value.method === 'keysend') {
-                      return selectedVideoTrack.value.recipients
-                        .filter((r: any) => r.type === 'node')
-                        .map((r: any) => ({
-                          address: r.address,
-                          split: r.split,
-                          name: r.name,
-                          fee: r.fee,
-                          type: 'node'
-                        }));
-                    }
-                    return [];
-                  })();
+                  const recipients = videoBoostRecipients() || [];
                   
                   if (recipients.length === 0) {
                     return (
@@ -2420,129 +2022,7 @@ export default function HomePage() {
                 })()}`}
                 onSuccess={handleVideoBoostSuccess}
                 className="w-full !mt-6"
-                recipients={(() => {
-                  const video = currentVideo || selectedVideoTrack;
-                  const album = selectedVideoTrack?.album;
-                  
-                  // Special case: Autumn Rust uses specific recipients for all boosts (audio and video)
-                  if (album && album.title && album.title.toLowerCase().includes('autumn rust')) {
-                    return [
-                      {
-                        address: '03b6f613e88bd874177c28c6ad83b3baba43c4c656f56be1f8df84669556054b79',
-                        split: 1,
-                        name: 'boostbot@fountain.fm',
-                        type: 'node'
-                      },
-                      {
-                        address: '03589f3ddb81f3802f3fc9aaa359b684ed19840b55db88f7c9c2cc671e74ac93e2',
-                        split: 1,
-                        name: 'ThunderRoad',
-                        type: 'node'
-                      },
-                      {
-                        address: '02c7bb6f29f09d92d40d62d64443b688891259dea324406b4678df6235794f24bf',
-                        split: 1,
-                        name: 'ericpp@getalby.com',
-                        type: 'node'
-                      },
-                      {
-                        address: '03d55f4d4c870577e98ac56605a54c5ed20c8897e41197a068fd61bdb580efaa67',
-                        split: 1,
-                        name: 'BoostBot',
-                        type: 'node'
-                      },
-                      {
-                        address: '035ad2c954e264004986da2d9499e1732e5175e1dcef2453c921c6cdcc3536e9d8',
-                        split: 1,
-                        name: 'steven@getalby.com',
-                        type: 'node'
-                      },
-                      {
-                        address: '031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5',
-                        split: 95,
-                        name: 'DoerfelVerse_Node',
-                        type: 'node'
-                      }
-                    ];
-                  }
-                  
-                  // Special case: The Satellite Spotlight uses specific recipients for all boosts (audio and video)
-                  if (album && album.title && album.title.toLowerCase().includes('satellite spotlight')) {
-                    return [
-                      {
-                        address: '031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5',
-                        split: 95,
-                        name: 'DoerfelVerse_Node',
-                        type: 'node'
-                      },
-                      {
-                        address: '02c7bb6f29f09d92d40d62d64443b688891259dea324406b4678df6235794f24bf',
-                        split: 1,
-                        name: 'Ericpp',
-                        type: 'node'
-                      },
-                      {
-                        address: '035ad2c954e264004986da2d9499e1732e5175e1dcef2453c921c6cdcc3536e9d8',
-                        split: 1,
-                        name: 'steven@getalby.com',
-                        type: 'node'
-                      },
-                      {
-                        address: '03589f3ddb81f3802f3fc9aaa359b684ed19840b55db88f7c9c2cc671e74ac93e2',
-                        split: 1,
-                        name: 'ThunderRoad',
-                        type: 'node'
-                      },
-                      {
-                        address: '03b6f613e88bd874177c28c6ad83b3baba43c4c656f56be1f8df84669556054b79',
-                        split: 1,
-                        name: 'boostbot@fountain.fm',
-                        type: 'node'
-                      },
-                      {
-                        address: '03ae9f91a0cb8ff43840e3c322c4c61f019d8c1c3cea15a25cfc425ac605e61a4a',
-                        split: 1,
-                        name: 'Podcastindex.org',
-                        type: 'node'
-                      }
-                    ];
-                  }
-                  
-                  // Prioritize paymentRecipients (site-specific, ~5 splits) over value.recipients (main feed)
-                  // Try track's paymentRecipients first (site-specific)
-                  if (selectedVideoTrack?.paymentRecipients && selectedVideoTrack.paymentRecipients.length > 0) {
-                    return selectedVideoTrack.paymentRecipients;
-                  }
-                  // Try video's paymentRecipients if available (check if property exists)
-                  if (video && 'paymentRecipients' in video && video.paymentRecipients && video.paymentRecipients.length > 0) {
-                    return video.paymentRecipients;
-                  }
-                  // Fallback to value.recipients only if paymentRecipients not available
-                  if (video?.value && video.value.type === 'lightning' && video.value.method === 'keysend') {
-                    return video.value.recipients
-                      .filter((r: any) => r.type === 'node')
-                      .map((r: any) => ({
-                        address: r.address,
-                        split: r.split,
-                        name: r.name,
-                        fee: r.fee,
-                        type: 'node'
-                      }));
-                  }
-                  // Try track's value.recipients as last resort
-                  if (selectedVideoTrack?.value && selectedVideoTrack.value.type === 'lightning' && selectedVideoTrack.value.method === 'keysend') {
-                    return selectedVideoTrack.value.recipients
-                      .filter((r: any) => r.type === 'node')
-                      .map((r: any) => ({
-                        address: r.address,
-                        split: r.split,
-                        name: r.name,
-                        fee: r.fee,
-                        type: 'node'
-                      }));
-                  }
-                  return undefined;
-                })()}
+                recipients={videoBoostRecipients()}
                 recipient="03740ea02585ed87b83b2f76317a4562b616bd7b8ec3f925be6596932b2003fc9e"
                 enableBoosts={true}
                 boostMetadata={{

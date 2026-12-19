@@ -16,12 +16,14 @@ import {
   appNameOf,
   buildBoostRecords,
   buildLnurlComment,
+  customRecordOf,
   senderNameOf,
   toHexTlvRecords,
   TLV_BOOSTAGRAM,
   TLV_TIP_NOTE,
   type BoostMetadata,
 } from '@/lib/boostagram';
+import type { PaymentRecipient } from '@/lib/payment-recipients';
 
 declare global {
   namespace JSX {
@@ -216,7 +218,7 @@ export function BitcoinConnectPayment({
   onError?: (error: string) => void;
   className?: string;
   recipient?: string;
-  recipients?: Array<{ address: string; split: number; name?: string; fee?: boolean; type?: string; fixedAmount?: number }>;
+  recipients?: PaymentRecipient[];
   enableBoosts?: boolean;
   boostMetadata?: BoostMetadata;
 }) {
@@ -274,7 +276,9 @@ export function BitcoinConnectPayment({
   // The records for one keysend to one split recipient, as UTF-8 text keyed by TLV type:
   // the shape WebLN keysend takes. NWC wants hex, so those paths wrap this in
   // toHexTlvRecords. lib/boostagram.ts builds them for the manual and the auto boost.
-  const createBoostRecords = (recipientName: string, recipientAmount: number): Record<number, string> => {
+  const createBoostRecords = (recipientData: PaymentRecipient, recipientAmount: number): Record<number, string> => {
+    const recipientName = recipientData.name || 'Recipient';
+    const ownRecord = customRecordOf(recipientData);
     if (boostMetadata) {
       const records = buildBoostRecords(boostMetadata, {
         action: 'boost',
@@ -284,13 +288,13 @@ export function BitcoinConnectPayment({
       });
       console.log('🔍 HELIPAD DEBUG - Exact TLV 7629169 data being sent:');
       console.log(records[TLV_BOOSTAGRAM]);
-      return records;
+      return { ...records, ...ownRecord };
     }
 
     // Fallback for non-boost payments - simple message
     const records: Record<number, string> = {};
-    records[TLV_TIP_NOTE] = `${description}${recipientName ? ` - ${recipientName}` : ''}`;
-    return records;
+    records[TLV_TIP_NOTE] = `${description} - ${recipientName}`;
+    return { ...records, ...ownRecord };
   };
 
   useEffect(() => {
@@ -434,7 +438,7 @@ export function BitcoinConnectPayment({
       const webln = (window as any).webln;
       
       // Determine recipients to use
-      let paymentsToMake = recipients || [{ address: recipient, split: 100, name: 'Single recipient' }];
+      let paymentsToMake: PaymentRecipient[] = recipients || [{ address: recipient, split: 100, name: 'Single recipient' }];
       
       // Always add 2 sat payment to site owner for metadata collection
       const siteOwnerRecipient = {
@@ -617,7 +621,7 @@ export function BitcoinConnectPayment({
             } else {
               // For node public keys, use keysend with TLV records
               console.log(`⚡ NWC sending keysend to node: ${recipientData.address}`);
-              const tlvRecords = toHexTlvRecords(createBoostRecords(recipientData.name || 'Recipient', recipientAmount));
+              const tlvRecords = toHexTlvRecords(createBoostRecords(recipientData, recipientAmount));
 
               // Direct keysend payment
               console.log('⚡ Using direct keysend payment');
@@ -685,7 +689,7 @@ export function BitcoinConnectPayment({
             // Handle different payment types
             if (recipientData.type === 'node' || (recipientData.address && recipientData.address.length === 66 && !recipientData.address.includes('@'))) {
               // Use keysend for node public keys
-              const customRecords = createBoostRecords(recipientData.name || 'Recipient', recipientAmount);
+              const customRecords = createBoostRecords(recipientData, recipientAmount);
               
               // DEBUG: Log WebLN keysend data for Sovereign Feeds
               if (recipientData.name === 'Sovereign Feeds') {
@@ -799,7 +803,7 @@ export function BitcoinConnectPayment({
                 } else {
                   // For node public keys, use keysend with TLV records
                   console.log(`⚡ NWC fallback sending keysend to node: ${recipientData.address}`);
-                  const tlvRecords = toHexTlvRecords(createBoostRecords(recipientData.name || 'Recipient', recipientAmount));
+                  const tlvRecords = toHexTlvRecords(createBoostRecords(recipientData, recipientAmount));
 
                   // Direct keysend payment
                   console.log('⚡ Using direct keysend payment (fallback)');

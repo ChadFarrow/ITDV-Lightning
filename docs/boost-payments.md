@@ -1,8 +1,31 @@
 # Boost payment records: `lib/boostagram.ts`
 
-Read before you edit `lib/boostagram.ts`, `components/BitcoinConnect.tsx`, `lib/boost-runs.ts`, `utils/payment-utils.ts` or `lib/lnurl-service.ts`, or add a boostagram field.
+Read before you edit `lib/payment-recipients.ts`, `lib/boostagram.ts`, `components/BitcoinConnect.tsx`, `lib/boost-runs.ts`, `utils/payment-utils.ts` or `lib/lnurl-service.ts`, add a boostagram field, or add a place that boosts or starts a queue.
 
 Moved word for word from `CLAUDE.md` on 2026-12-05. An "above" or "below" here can name a paragraph that is now in another doc; the table in `CLAUDE.md` names every doc.
+
+### Who a boost pays (`lib/payment-recipients.ts`)
+Every way to pay takes its list from here: the album page, the home page, Now Playing and the auto boost. Until
+2026-12-19 each one had its own copy (eight of them), and they disagreed: the auto boost sent a keysend to
+Lightning addresses, Now Playing left those out, and a feed with the block on its channel paid the site alone.
+
+- **The song's block, else the album's** (`recipientsFor`). Each row keeps its `type`, and the type decides how
+  it is paid. Never look at the block's `method`: feeds write "lnaddress" above keysend rows and "keysend" above
+  addresses. No payable row means `undefined`, never `[]`: the boost window reads `[]` as "pay the site fee only".
+- `albumRecipientsFor` pays what the first song pays. When the album's block is the same split, it takes the
+  album's rows: on a Wavlake feed only their `customValue` says "this album" and not "song 1".
+- **A queue carries the list.** A player track has no album, so each place that starts a queue sets
+  `recipients: recipientsFor(track, album)`. A new place must do it too, or its auto boosts lose the album's block.
+- The parser's `paymentRecipients` come from the same rules. The cached files of before 2026-12-19 hold them
+  without the pairs, so `value.recipients` is read first.
+- **`customKey` and `customValue` of a row are one more record on the keysend to that row** (`customRecordOf` in
+  `lib/boostagram.ts`), as text for WebLN and as hex for NWC. A shared node (Wavlake 16180339, Alby 696969,
+  Fountain 906608) reads there whose sats they are. The app dropped the pair until 2026-12-19. Never put it on
+  another row, on the site fee or on an LNURL payment. A key that is no whole number from 65536 up, or is one of
+  the app's own records or the keysend preimage (5482373484), or a value over 128 bytes: no record, and the
+  payment goes out without it.
+- **An auto boost never sends the site fee alone**, and a boost where only that fee was paid is no success. With
+  nobody to pay it sends nothing and shows a toast (production removes the console line).
 
 ### Boost payment records (`lib/boostagram.ts`)
 The manual boost (`components/BitcoinConnect.tsx`) and the auto boost (`utils/payment-utils.ts`) build
@@ -68,6 +91,7 @@ and the reason; read it before you add, rename or drop a field. In short:
   - A wallet's error that says "timeout" proves nothing (`gaveUp`): the wallet gave up on its own node. WebLN has
     no lookup, so the row may be paid (`fromWebln`). Over NWC it is the same as no answer: the lookup decides.
 
-`npx tsx scripts/check-boost-messages.ts` asserts the records, the LNURL comment, the note text and the
+`npx tsx scripts/check-boost-messages.ts` asserts who a boost pays (also for every cached song), the records, the LNURL comment, the note text and the
 publish route (with fake relays and a throwaway key), and `lib/boost-runs.ts`. Run it after you touch any of
-these files. `scripts/e2e-boost-runs.mjs` drives the boost windows with a fake wallet (see its header).
+these files. `scripts/e2e-boost-runs.mjs` drives the boost windows and the auto boost with a fake
+wallet, and compares each payment: payee, sats and records (see its header).
