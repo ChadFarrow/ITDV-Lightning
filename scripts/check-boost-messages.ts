@@ -37,6 +37,7 @@ import { boostSentence, parseBoostNote } from '../lib/boost-note';
 import { boostProblemOf, boostProblemText, boostTextFor, fromWebln } from '../lib/boost-problems';
 import { boostTargetOf, createBoostRuns } from '../lib/boost-runs';
 import { albumRecipientsFor, recipientsFor, type PaymentRecipient } from '../lib/payment-recipients';
+import { PROMO_TRACK } from '../lib/promo-track';
 import { boostBoxBaseOf, isLiveSite, testNoteOf, testRelaysOf } from '../lib/outbound-guard';
 
 let checks = 0;
@@ -249,6 +250,13 @@ const trackBoost: BoostMetadata = {
     for (const r of own) if (r.customKey) { pairs++; check(show([r]).includes(r.customValue), `${album.title} / ${track.title}: the pair of ${r.name} is sent`); }
   }
   check(pairs > 0, 'the cached feeds hold pairs');
+
+  // The promo of "Shuffle All" is in no feed. Its node must be one that the feeds give to the Doerfels
+  const rows = albums.flatMap((a: any) => [a, ...a.tracks]).flatMap((x: any) => x.value?.recipients || []);
+  const promo = recipientsFor(PROMO_TRACK) || [];
+  equal(promo.map((r) => `${r.type} ${r.split} ${r.name}`).join(), 'node 100 The Doerfels', 'the promo pays one payee');
+  const names = rows.filter((r: any) => r.address === promo[0].address).map((r: any) => r.name);
+  check(names.includes('The Doerfels') && !names.some((n: string) => /steven|sovereign/i.test(n)), 'the node of the promo is The Doerfels\' node in the feeds');
 }
 
 // --- LNURL comment ------------------------------------------------------------------
