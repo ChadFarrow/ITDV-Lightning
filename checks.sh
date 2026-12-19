@@ -38,7 +38,8 @@
 #                  boost-messages (keysend records, LNURL comment, note text, the
 #                  publish route with fake relays and a throwaway key),
 #                  boostr-notes, streams, hls-rewrite, user-agent, feed-fetch
-#                  (SSRF guard, time and size limits), feed-validator (the tag
+#                  (SSRF guard, time and size limits), payee-refresh (when the
+#                  nightly job keeps the old payees), feed-validator (the tag
 #                  list of /feed-validator against the namespace spec),
 #                  media-proxy (the three
 #                  proxy routes, with the ~30 s timeout cases: CHECK_SKIP_SLOW is
@@ -331,7 +332,7 @@ TSX=./node_modules/.bin/tsx
 step typecheck ./node_modules/.bin/tsc --noEmit --tsBuildInfoFile "$tmp/tsbuildinfo"
 step lint bash "$tmp/lint.sh"
 step lint-ratchet bash "$tmp/lint-ratchet.sh"
-for c in boost-messages boostr-notes streams hls-rewrite user-agent feed-fetch feed-validator media-proxy wallet-store; do
+for c in boost-messages boostr-notes streams hls-rewrite user-agent feed-fetch payee-refresh feed-validator media-proxy wallet-store; do
   step "$c" bash "$tmp/check.sh" "$c" "$blocked" "$tmp/report.js" "$tmp/$c.out" "$TSX" "scripts/check-$c.ts"
 done
 step relay-publish bash "$tmp/check.sh" relay-publish "$blocked" "$tmp/report.js" "$tmp/relay-publish.out" \

@@ -10,7 +10,38 @@ Three JSON files in `public/` serve the album list and must stay consistent:
 - `albums-static-cached.json` — secondary cache, written alongside `static-albums.json` by admin endpoints. Drift here is the bug source for duplicate-album incidents.
 - `album-index.json` — slug → array-position lookup built from `static-albums.json`. Rebuild after any edit with `node scripts/build-album-index.js`.
 
-Writers: `app/api/admin/manage-feeds/route.ts` (POST/PUT/DELETE), `scripts/regenerate-static-cache-direct.ts` (full rebuild from `data/feeds.json`), `scripts/reparse-affected.ts` (single- or multi-feed reparse with assertions), `scripts/backfill-album-dates.ts` (re-derives `originalRelease` from cached description text, no network).
+Writers: `app/api/admin/manage-feeds/route.ts` (POST/PUT/DELETE), `scripts/regenerate-static-cache-direct.ts` (full rebuild from `data/feeds.json`), `scripts/reparse-affected.ts` (single- or multi-feed reparse with assertions), `scripts/backfill-album-dates.ts` (re-derives `originalRelease` from cached description text, no network), `scripts/refresh-payees.ts` (the payees only, every night: next section).
+
+### The nightly payee refresh (`.github/workflows/refresh-payees.yml`, since 2026-12-19)
+The site never reads a feed by itself: the cache has what the feed said on the day of the last reparse. On 2026-12-19
+three albums paid the payees of December 2025. Now a GitHub Actions job reads every feed at 04:23 EST and commits new
+payees to `main`, with no PR (Chad's choice: the feed says who gets paid, as in every other app). Each change is a commit, so
+the git history says who got paid from when. `lib/payee-refresh.ts` has the rules:
+- **An album keeps all its old payees when the feed is not its feed any more:** no answer, no album, another feed GUID,
+  or a song that is gone.
+- **One list (of a song or of the album) keeps its old payees when it is wrong:** it names nobody, or it has a new row that
+  cannot be a payee: no type or address, a share that is not a whole number, a node key or an address that is none, a
+  host that is not in DNS, or a name that is another Lightning address than the row's own (a typing mistake in one of the
+  two). So does a song when another song in the feed has its guid and other payees. The other lists of the album are
+  taken over.
+- In both cases the run fails, so GitHub mails it. A problem that the last run had too fails the run on Mondays only (the
+  cache of Actions holds the problems of the last run). The log is public: it names the album and the song, and never
+  the row. For a change that is right but breaks a rule (an artist took a song out of the
+  feed), press reparse in the admin page: it has none of these rules.
+- **A revert alone does not hold:** the next night takes the same payees over again. To keep old payees against a feed,
+  turn off "refresh payees" under Actions first, then revert.
+- **More than 10 changed albums in one run: nothing is written,** and the run fails.
+- **`checks.sh` must pass on the new data, or no album gets new payees.** It compares the two splits that are typed in
+  `lib/payment-recipients.ts` with the songs of "Autumn Rust" and "The Satellite Spotlight". When one of these feeds names
+  other payees, the run fails each night until somebody changes that file.
+- It takes over payees only. New songs, titles, covers and dates still need the reparse.
+- The job that runs the npm packages cannot write. The job that writes runs no package.
+- The job runs `checks.sh` on the new data before the commit, because a push with the token of Actions starts no
+  workflow. Vercel deploys the commit of the bot, because the repo is public (Vercel checks the commit author in private
+  repos only: vercel.com/docs/git). The job waits for that deploy, and fails without it.
+- It cannot see that a feed was taken over by somebody else: then the site pays the new payees, as every app does.
+- GitHub turns off the schedule of a public repo after 60 days with no activity in it. Turn it on again under Actions,
+  "refresh payees".
 
 ### Per-album track filtering via `data/feeds.json`
 A feed entry can include `"trackFilter": "<term>"`. The parser at `lib/rss-parser.ts` keeps tracks whose title contains that term (case-insensitive) plus any chapter tracks (`videoUrl + startTime + endTime`). Used for compilation feeds — Satellite Spotlight filtered to CityBeach, Autumn Rust filtered to The Doerfels. Configure at the data layer; do not add new title-string heuristics to the parser.

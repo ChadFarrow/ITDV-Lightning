@@ -1,0 +1,120 @@
+name: refresh payees
+
+# Every night: read the feeds of the albums again, and commit new payees to main. Vercel deploys that
+# commit. The rules (when the old payees stay) are in lib/payee-refresh.ts; docs/album-data.md has the
+# reasons. Nothing but payees changes, and there is at most one commit in a run.
+#
+# Two jobs on purpose. `read` runs the npm packages and cannot write to the repo. `write` can, and runs no
+# package: it takes the patch of `read`, for the two cache files only.
+#
+# A run fails, and GitHub mails it, when an album or a list kept its old payees because of a problem, when
+# more than 10 albums changed, when checks.sh fails on the new data, or when Vercel does not deploy the
+# commit. Good new payees of the other albums are still written. A problem that the last run had too fails
+# the run on Mondays only: the cache of Actions holds the problems of the last run.
+#
+# On a pull request that changes the job, only `read` runs: it shows what the job would write.
+on:
+  schedule:
+    - cron: '23 9 * * *' # 04:23 EST, 05:23 EDT
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/refresh-payees.yml
+      - scripts/refresh-payees.ts
+      - lib/payee-refresh.ts
+
+permissions:
+  contents: read
+
+concurrency: refresh-payees-${{ github.ref }}
+
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      albums: ${{ steps.refresh.outputs.albums }}
+      problems: ${{ steps.refresh.outputs.problems }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      # No install scripts, as in checks.yml
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      # A cache cannot be changed, so each run saves its own, and reads the newest one
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/payee-problems.txt
+          key: payee-problems-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: payee-problems-
+      - id: refresh
+        env:
+          LAST_PROBLEMS: ${{ runner.temp }}/payee-problems.txt
+        run: npx tsx scripts/refresh-payees.ts
+      # A push with the token of Actions starts no other workflow, so the checks run here
+      - if: steps.refresh.outputs.albums != ''
+        run: bash checks.sh
+      - if: steps.refresh.outputs.albums != ''
+        run: git diff -- public/static-albums.json public/albums-static-cached.json > payees.patch
+      - if: steps.refresh.outputs.albums != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: payees
+          path: payees.patch
+          retention-days: 7
+
+  write:
+    needs: read
+    if: needs.read.outputs.albums != '' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      statuses: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: payees
+          path: ${{ runner.temp }}
+      - name: Commit to main
+        env:
+          ALBUMS: ${{ needs.read.outputs.albums }}
+        run: |
+          git apply --include='public/*.json' "$RUNNER_TEMP/payees.patch"
+          git add public/static-albums.json public/albums-static-cached.json
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "New payees from the feeds: $ALBUMS"
+          git push origin HEAD:main
+      - name: Wait for the deploy of Vercel
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha=$(git rev-parse HEAD)
+          for _ in $(seq 40); do
+            state=$(gh api "repos/$GITHUB_REPOSITORY/commits/$sha/status" --jq '[.statuses[] | select(.context == "Vercel") | .state][0] // "none"')
+            case $state in
+              success) echo "Vercel deployed $sha"; exit 0 ;;
+              failure | error) break ;;
+            esac
+            sleep 15
+          done
+          echo "::error::Vercel did not deploy $sha (state: $state). The live site has the old payees."
+          exit 1
+
+  report:
+    needs: read
+    if: needs.read.outputs.problems != '0' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - env:
+          PROBLEMS: ${{ needs.read.outputs.problems }}
+        run: |
+          echo "::error::$PROBLEMS problem(s): the log of the job \"read\" names each album or list that kept its old payees."
+          exit 1
