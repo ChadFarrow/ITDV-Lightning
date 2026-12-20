@@ -29,7 +29,7 @@ import { WebSocket, WebSocketServer } from 'ws';
 import { finalizeEvent, generateSecretKey, getPublicKey, matchFilter, nip04 } from 'nostr-tools';
 
 const BASE = (process.argv[2] || 'http://127.0.0.1:3000').replace(/\/$/, '');
-const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const CHROME = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const CDP_PORT = 9343;
 const ALBUM = process.env.E2E_ALBUM || 'bloodshot-lies-the-album'; // keysend splits only
 const TLS = process.env.E2E_TLS_CERT && process.env.E2E_TLS_KEY;

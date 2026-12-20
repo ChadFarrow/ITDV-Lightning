@@ -31,7 +31,7 @@ import { finalizeEvent, generateSecretKey, getPublicKey, matchFilter, nip04 } fr
 
 const BASE = process.argv[2] || 'http://127.0.0.1:3456';
 const PAY = process.argv.includes('--pay');
-const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const CHROME = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const CDP_PORT = 9341;
 const ALBUM = process.env.E2E_ALBUM || 'bloodshot-lies-the-album'; // keysend splits only: no LNURL host is asked
 const TLS = process.env.E2E_TLS_CERT && process.env.E2E_TLS_KEY;

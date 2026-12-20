@@ -229,12 +229,10 @@ async function fetchUserProfile(pubkey: string): Promise<string | undefined> {
   try {
     const pool = new SimplePool();
     const relays = [
-      'wss://relay.primal.net',
-      'wss://relay.snort.social',
-      'wss://relay.nostr.band',
       'wss://relay.fountain.fm',
-      'wss://relay.damus.io',
-      'wss://chadf.nostr1.com'
+      'wss://relay.primal.net',
+      'wss://nos.lol',
+      'wss://relay.damus.io'
     ];
 
     const profiles = await pool.querySync(relays, {

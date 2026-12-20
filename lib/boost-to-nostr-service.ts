@@ -105,12 +105,11 @@ export class BoostToNostrService {
     // Temporarily create a minimal pool that doesn't actually connect
     this.pool = new SimplePool();
     this.relays = relays.length > 0 ? relays : [
-      'wss://relay.primal.net',
-      'wss://relay.snort.social',
-      'wss://relay.nostr.band',
       'wss://relay.fountain.fm',
-      'wss://relay.damus.io',
+      'wss://relay.primal.net',
       'wss://nos.lol',
+      'wss://relay.damus.io',
+      // The owner's own relay. It takes a note only from a key that it knows.
       'wss://chadf.nostr1.com'
     ];
 

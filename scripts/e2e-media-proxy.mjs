@@ -23,7 +23,7 @@ import { join } from 'node:path';
 import { WebSocket } from 'ws';
 
 const BASE = (process.argv[2] || 'http://localhost:3000').replace(/\/$/, '');
-const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const CHROME = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const PORT = 9341;
 // E2E_ONLY=video runs the video cases only.
 const ONLY = process.env.E2E_ONLY || '';

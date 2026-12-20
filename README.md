@@ -198,7 +198,7 @@ The app uses a hybrid approach:
 
 ### Nostr Integration
 - **Boost Notes**: NIP-57/NIP-73 compliant boost posts to Nostr relays
-- **Relay Publishing**: Automatic posting to Primal, Snort, Nostr Band, Fountain, and Damus
+- **Relay Publishing**: Automatic posting to Fountain, Primal, nos.lol, and Damus
 - **Profile Integration**: Nostr profile links and nevent generation
 - **Podcast Metadata**: Rich boost content with album art and track information
 

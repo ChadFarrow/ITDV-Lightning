@@ -161,7 +161,7 @@ The platform features music from the **DoerfelVerse** - a collection of independ
 
 ### Boost Notes
 When you send a boost, it automatically creates a **boost note** on Nostr:
-- **Published to multiple relays** (Primal, Snort, Nostr Band, Fountain, Damus)
+- **Published to multiple relays** (Fountain, Primal, nos.lol, Damus)
 - **Includes album artwork** and track information
 - **Contains your message** and boost amount
 - **Links back to the platform** for discovery
