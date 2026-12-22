@@ -31,37 +31,51 @@
           ],
           "value": {
             "type": "lightning",
-            "method": "keysend",
+            "method": "lnaddress",
             "suggested": "0.00000005000",
             "recipients": [
               {
-                "type": "node",
-                "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+                "type": "lnaddress",
+                "address": "sirtjthewrathful@getalby.com",
                 "split": 95,
-                "name": "DoerfelVerse",
+                "name": "The Doerfels",
                 "fee": false
               },
               {
                 "type": "lnaddress",
-                "address": "steven@getalby.com",
-                "split": 5,
-                "name": "Sovereign Feeds",
+                "address": "musicsideproject@getalby.com",
+                "split": 4,
+                "name": "MSP 2.0",
+                "fee": false
+              },
+              {
+                "type": "lnaddress",
+                "address": "podcastindex@getalby.com",
+                "split": 1,
+                "name": "Podcastindex.org",
                 "fee": false
               }
             ]
           },
           "paymentRecipients": [
             {
-              "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+              "address": "sirtjthewrathful@getalby.com",
               "split": 95,
-              "name": "DoerfelVerse",
+              "name": "The Doerfels",
               "fee": false,
-              "type": "node"
+              "type": "lnaddress"
             },
             {
-              "address": "steven@getalby.com",
-              "split": 5,
-              "name": "Sovereign Feeds",
+              "address": "musicsideproject@getalby.com",
+              "split": 4,
+              "name": "MSP 2.0",
+              "fee": false,
+              "type": "lnaddress"
+            },
+            {
+              "address": "podcastindex@getalby.com",
+              "split": 1,
+              "name": "Podcastindex.org",
               "fee": false,
               "type": "lnaddress"
             }
@@ -93,37 +107,51 @@
           ],
           "value": {
             "type": "lightning",
-            "method": "keysend",
+            "method": "lnaddress",
             "suggested": "0.00000005000",
             "recipients": [
               {
-                "type": "node",
-                "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+                "type": "lnaddress",
+                "address": "sirtjthewrathful@getalby.com",
                 "split": 95,
-                "name": "DoerfelVerse",
+                "name": "The Doerfels",
                 "fee": false
               },
               {
                 "type": "lnaddress",
-                "address": "steven@getalby.com",
-                "split": 5,
-                "name": "Sovereign Feeds",
+                "address": "musicsideproject@getalby.com",
+                "split": 4,
+                "name": "MSP 2.0",
+                "fee": false
+              },
+              {
+                "type": "lnaddress",
+                "address": "podcastindex@getalby.com",
+                "split": 1,
+                "name": "Podcastindex.org",
                 "fee": false
               }
             ]
           },
           "paymentRecipients": [
             {
-              "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+              "address": "sirtjthewrathful@getalby.com",
               "split": 95,
-              "name": "DoerfelVerse",
+              "name": "The Doerfels",
               "fee": false,
-              "type": "node"
+              "type": "lnaddress"
             },
             {
-              "address": "steven@getalby.com",
-              "split": 5,
-              "name": "Sovereign Feeds",
+              "address": "musicsideproject@getalby.com",
+              "split": 4,
+              "name": "MSP 2.0",
+              "fee": false,
+              "type": "lnaddress"
+            },
+            {
+              "address": "podcastindex@getalby.com",
+              "split": 1,
+              "name": "Podcastindex.org",
               "fee": false,
               "type": "lnaddress"
             }
@@ -158,37 +186,51 @@
           ],
           "value": {
             "type": "lightning",
-            "method": "keysend",
+            "method": "lnaddress",
             "suggested": "0.00000005000",
             "recipients": [
               {
-                "type": "node",
-                "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+                "type": "lnaddress",
+                "address": "sirtjthewrathful@getalby.com",
                 "split": 95,
-                "name": "DoerfelVerse",
+                "name": "The Doerfels",
                 "fee": false
               },
               {
                 "type": "lnaddress",
-                "address": "steven@getalby.com",
-                "split": 5,
-                "name": "Sovereign Feeds",
+                "address": "musicsideproject@getalby.com",
+                "split": 4,
+                "name": "MSP 2.0",
+                "fee": false
+              },
+              {
+                "type": "lnaddress",
+                "address": "podcastindex@getalby.com",
+                "split": 1,
+                "name": "Podcastindex.org",
                 "fee": false
               }
             ]
           },
           "paymentRecipients": [
             {
-              "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+              "address": "sirtjthewrathful@getalby.com",
               "split": 95,
-              "name": "DoerfelVerse",
+              "name": "The Doerfels",
               "fee": false,
-              "type": "node"
+              "type": "lnaddress"
             },
             {
-              "address": "steven@getalby.com",
-              "split": 5,
-              "name": "Sovereign Feeds",
+              "address": "musicsideproject@getalby.com",
+              "split": 4,
+              "name": "MSP 2.0",
+              "fee": false,
+              "type": "lnaddress"
+            },
+            {
+              "address": "podcastindex@getalby.com",
+              "split": 1,
+              "name": "Podcastindex.org",
               "fee": false,
               "type": "lnaddress"
             }
@@ -223,37 +265,51 @@
           ],
           "value": {
             "type": "lightning",
-            "method": "keysend",
+            "method": "lnaddress",
             "suggested": "0.00000005000",
             "recipients": [
               {
-                "type": "node",
-                "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+                "type": "lnaddress",
+                "address": "sirtjthewrathful@getalby.com",
                 "split": 95,
-                "name": "DoerfelVerse",
+                "name": "The Doerfels",
                 "fee": false
               },
               {
                 "type": "lnaddress",
-                "address": "steven@getalby.com",
-                "split": 5,
-                "name": "Sovereign Feeds",
+                "address": "musicsideproject@getalby.com",
+                "split": 4,
+                "name": "MSP 2.0",
+                "fee": false
+              },
+              {
+                "type": "lnaddress",
+                "address": "podcastindex@getalby.com",
+                "split": 1,
+                "name": "Podcastindex.org",
                 "fee": false
               }
             ]
           },
           "paymentRecipients": [
             {
-              "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+              "address": "sirtjthewrathful@getalby.com",
               "split": 95,
-              "name": "DoerfelVerse",
+              "name": "The Doerfels",
               "fee": false,
-              "type": "node"
+              "type": "lnaddress"
             },
             {
-              "address": "steven@getalby.com",
-              "split": 5,
-              "name": "Sovereign Feeds",
+              "address": "musicsideproject@getalby.com",
+              "split": 4,
+              "name": "MSP 2.0",
+              "fee": false,
+              "type": "lnaddress"
+            },
+            {
+              "address": "podcastindex@getalby.com",
+              "split": 1,
+              "name": "Podcastindex.org",
               "fee": false,
               "type": "lnaddress"
             }
@@ -286,37 +342,51 @@
           ],
           "value": {
             "type": "lightning",
-            "method": "keysend",
+            "method": "lnaddress",
             "suggested": "0.00000005000",
             "recipients": [
               {
-                "type": "node",
-                "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+                "type": "lnaddress",
+                "address": "sirtjthewrathful@getalby.com",
                 "split": 95,
-                "name": "DoerfelVerse",
+                "name": "The Doerfels",
                 "fee": false
               },
               {
                 "type": "lnaddress",
-                "address": "steven@getalby.com",
-                "split": 5,
-                "name": "Sovereign Feeds",
+                "address": "musicsideproject@getalby.com",
+                "split": 4,
+                "name": "MSP 2.0",
+                "fee": false
+              },
+              {
+                "type": "lnaddress",
+                "address": "podcastindex@getalby.com",
+                "split": 1,
+                "name": "Podcastindex.org",
                 "fee": false
               }
             ]
           },
           "paymentRecipients": [
             {
-              "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+              "address": "sirtjthewrathful@getalby.com",
               "split": 95,
-              "name": "DoerfelVerse",
+              "name": "The Doerfels",
               "fee": false,
-              "type": "node"
+              "type": "lnaddress"
             },
             {
-              "address": "steven@getalby.com",
-              "split": 5,
-              "name": "Sovereign Feeds",
+              "address": "musicsideproject@getalby.com",
+              "split": 4,
+              "name": "MSP 2.0",
+              "fee": false,
+              "type": "lnaddress"
+            },
+            {
+              "address": "podcastindex@getalby.com",
+              "split": 1,
+              "name": "Podcastindex.org",
               "fee": false,
               "type": "lnaddress"
             }
@@ -350,37 +420,51 @@
           ],
           "value": {
             "type": "lightning",
-            "method": "keysend",
+            "method": "lnaddress",
             "suggested": "0.00000005000",
             "recipients": [
               {
-                "type": "node",
-                "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+                "type": "lnaddress",
+                "address": "sirtjthewrathful@getalby.com",
                 "split": 95,
-                "name": "DoerfelVerse",
+                "name": "The Doerfels",
                 "fee": false
               },
               {
                 "type": "lnaddress",
-                "address": "steven@getalby.com",
-                "split": 5,
-                "name": "Sovereign Feeds",
+                "address": "musicsideproject@getalby.com",
+                "split": 4,
+                "name": "MSP 2.0",
+                "fee": false
+              },
+              {
+                "type": "lnaddress",
+                "address": "podcastindex@getalby.com",
+                "split": 1,
+                "name": "Podcastindex.org",
                 "fee": false
               }
             ]
           },
           "paymentRecipients": [
             {
-              "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+              "address": "sirtjthewrathful@getalby.com",
               "split": 95,
-              "name": "DoerfelVerse",
+              "name": "The Doerfels",
               "fee": false,
-              "type": "node"
+              "type": "lnaddress"
             },
             {
-              "address": "steven@getalby.com",
-              "split": 5,
-              "name": "Sovereign Feeds",
+              "address": "musicsideproject@getalby.com",
+              "split": 4,
+              "name": "MSP 2.0",
+              "fee": false,
+              "type": "lnaddress"
+            },
+            {
+              "address": "podcastindex@getalby.com",
+              "split": 1,
+              "name": "Podcastindex.org",
               "fee": false,
               "type": "lnaddress"
             }
@@ -415,37 +499,51 @@
           ],
           "value": {
             "type": "lightning",
-            "method": "keysend",
+            "method": "lnaddress",
             "suggested": "0.00000005000",
             "recipients": [
               {
-                "type": "node",
-                "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+                "type": "lnaddress",
+                "address": "sirtjthewrathful@getalby.com",
                 "split": 95,
-                "name": "DoerfelVerse",
+                "name": "The Doerfels",
                 "fee": false
               },
               {
                 "type": "lnaddress",
-                "address": "steven@getalby.com",
-                "split": 5,
-                "name": "Sovereign Feeds",
+                "address": "musicsideproject@getalby.com",
+                "split": 4,
+                "name": "MSP 2.0",
+                "fee": false
+              },
+              {
+                "type": "lnaddress",
+                "address": "podcastindex@getalby.com",
+                "split": 1,
+                "name": "Podcastindex.org",
                 "fee": false
               }
             ]
           },
           "paymentRecipients": [
             {
-              "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+              "address": "sirtjthewrathful@getalby.com",
               "split": 95,
-              "name": "DoerfelVerse",
+              "name": "The Doerfels",
               "fee": false,
-              "type": "node"
+              "type": "lnaddress"
             },
             {
-              "address": "steven@getalby.com",
-              "split": 5,
-              "name": "Sovereign Feeds",
+              "address": "musicsideproject@getalby.com",
+              "split": 4,
+              "name": "MSP 2.0",
+              "fee": false,
+              "type": "lnaddress"
+            },
+            {
+              "address": "podcastindex@getalby.com",
+              "split": 1,
+              "name": "Podcastindex.org",
               "fee": false,
               "type": "lnaddress"
             }
@@ -480,37 +578,51 @@
           ],
           "value": {
             "type": "lightning",
-            "method": "keysend",
+            "method": "lnaddress",
             "suggested": "0.00000005000",
             "recipients": [
               {
-                "type": "node",
-                "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+                "type": "lnaddress",
+                "address": "sirtjthewrathful@getalby.com",
                 "split": 95,
-                "name": "DoerfelVerse",
+                "name": "The Doerfels",
                 "fee": false
               },
               {
                 "type": "lnaddress",
-                "address": "steven@getalby.com",
-                "split": 5,
-                "name": "Sovereign Feeds",
+                "address": "musicsideproject@getalby.com",
+                "split": 4,
+                "name": "MSP 2.0",
+                "fee": false
+              },
+              {
+                "type": "lnaddress",
+                "address": "podcastindex@getalby.com",
+                "split": 1,
+                "name": "Podcastindex.org",
                 "fee": false
               }
             ]
           },
           "paymentRecipients": [
             {
-              "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+              "address": "sirtjthewrathful@getalby.com",
               "split": 95,
-              "name": "DoerfelVerse",
+              "name": "The Doerfels",
               "fee": false,
-              "type": "node"
+              "type": "lnaddress"
             },
             {
-              "address": "steven@getalby.com",
-              "split": 5,
-              "name": "Sovereign Feeds",
+              "address": "musicsideproject@getalby.com",
+              "split": 4,
+              "name": "MSP 2.0",
+              "fee": false,
+              "type": "lnaddress"
+            },
+            {
+              "address": "podcastindex@getalby.com",
+              "split": 1,
+              "name": "Podcastindex.org",
               "fee": false,
               "type": "lnaddress"
             }
@@ -547,37 +659,51 @@
           ],
           "value": {
             "type": "lightning",
-            "method": "keysend",
+            "method": "lnaddress",
             "suggested": "0.00000005000",
             "recipients": [
               {
-                "type": "node",
-                "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+                "type": "lnaddress",
+                "address": "sirtjthewrathful@getalby.com",
                 "split": 95,
-                "name": "DoerfelVerse",
+                "name": "The Doerfels",
                 "fee": false
               },
               {
                 "type": "lnaddress",
-                "address": "steven@getalby.com",
-                "split": 5,
-                "name": "Sovereign Feeds",
+                "address": "musicsideproject@getalby.com",
+                "split": 4,
+                "name": "MSP 2.0",
+                "fee": false
+              },
+              {
+                "type": "lnaddress",
+                "address": "podcastindex@getalby.com",
+                "split": 1,
+                "name": "Podcastindex.org",
                 "fee": false
               }
             ]
           },
           "paymentRecipients": [
             {
-              "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+              "address": "sirtjthewrathful@getalby.com",
               "split": 95,
-              "name": "DoerfelVerse",
+              "name": "The Doerfels",
               "fee": false,
-              "type": "node"
+              "type": "lnaddress"
             },
             {
-              "address": "steven@getalby.com",
-              "split": 5,
-              "name": "Sovereign Feeds",
+              "address": "musicsideproject@getalby.com",
+              "split": 4,
+              "name": "MSP 2.0",
+              "fee": false,
+              "type": "lnaddress"
+            },
+            {
+              "address": "podcastindex@getalby.com",
+              "split": 1,
+              "name": "Podcastindex.org",
               "fee": false,
               "type": "lnaddress"
             }
@@ -612,37 +738,51 @@
           ],
           "value": {
             "type": "lightning",
-            "method": "keysend",
+            "method": "lnaddress",
             "suggested": "0.00000005000",
             "recipients": [
               {
-                "type": "node",
-                "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+                "type": "lnaddress",
+                "address": "sirtjthewrathful@getalby.com",
                 "split": 95,
-                "name": "DoerfelVerse",
+                "name": "The Doerfels",
                 "fee": false
               },
               {
                 "type": "lnaddress",
-                "address": "steven@getalby.com",
-                "split": 5,
-                "name": "Sovereign Feeds",
+                "address": "musicsideproject@getalby.com",
+                "split": 4,
+                "name": "MSP 2.0",
+                "fee": false
+              },
+              {
+                "type": "lnaddress",
+                "address": "podcastindex@getalby.com",
+                "split": 1,
+                "name": "Podcastindex.org",
                 "fee": false
               }
             ]
           },
           "paymentRecipients": [
             {
-              "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+              "address": "sirtjthewrathful@getalby.com",
               "split": 95,
-              "name": "DoerfelVerse",
+              "name": "The Doerfels",
               "fee": false,
-              "type": "node"
+              "type": "lnaddress"
             },
             {
-              "address": "steven@getalby.com",
-              "split": 5,
-              "name": "Sovereign Feeds",
+              "address": "musicsideproject@getalby.com",
+              "split": 4,
+              "name": "MSP 2.0",
+              "fee": false,
+              "type": "lnaddress"
+            },
+            {
+              "address": "podcastindex@getalby.com",
+              "split": 1,
+              "name": "Podcastindex.org",
               "fee": false,
               "type": "lnaddress"
             }
@@ -677,37 +817,51 @@
           ],
           "value": {
             "type": "lightning",
-            "method": "keysend",
+            "method": "lnaddress",
             "suggested": "0.00000005000",
             "recipients": [
               {
-                "type": "node",
-                "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+                "type": "lnaddress",
+                "address": "sirtjthewrathful@getalby.com",
                 "split": 95,
-                "name": "DoerfelVerse",
+                "name": "The Doerfels",
                 "fee": false
               },
               {
                 "type": "lnaddress",
-                "address": "steven@getalby.com",
-                "split": 5,
-                "name": "Sovereign Feeds",
+                "address": "musicsideproject@getalby.com",
+                "split": 4,
+                "name": "MSP 2.0",
+                "fee": false
+              },
+              {
+                "type": "lnaddress",
+                "address": "podcastindex@getalby.com",
+                "split": 1,
+                "name": "Podcastindex.org",
                 "fee": false
               }
             ]
           },
           "paymentRecipients": [
             {
-              "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+              "address": "sirtjthewrathful@getalby.com",
               "split": 95,
-              "name": "DoerfelVerse",
+              "name": "The Doerfels",
               "fee": false,
-              "type": "node"
+              "type": "lnaddress"
             },
             {
-              "address": "steven@getalby.com",
-              "split": 5,
-              "name": "Sovereign Feeds",
+              "address": "musicsideproject@getalby.com",
+              "split": 4,
+              "name": "MSP 2.0",
+              "fee": false,
+              "type": "lnaddress"
+            },
+            {
+              "address": "podcastindex@getalby.com",
+              "split": 1,
+              "name": "Podcastindex.org",
               "fee": false,
               "type": "lnaddress"
             }
@@ -741,37 +895,51 @@
           ],
           "value": {
             "type": "lightning",
-            "method": "keysend",
+            "method": "lnaddress",
             "suggested": "0.00000005000",
             "recipients": [
               {
-                "type": "node",
-                "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+                "type": "lnaddress",
+                "address": "sirtjthewrathful@getalby.com",
                 "split": 95,
-                "name": "DoerfelVerse",
+                "name": "The Doerfels",
                 "fee": false
               },
               {
                 "type": "lnaddress",
-                "address": "steven@getalby.com",
-                "split": 5,
-                "name": "Sovereign Feeds",
+                "address": "musicsideproject@getalby.com",
+                "split": 4,
+                "name": "MSP 2.0",
+                "fee": false
+              },
+              {
+                "type": "lnaddress",
+                "address": "podcastindex@getalby.com",
+                "split": 1,
+                "name": "Podcastindex.org",
                 "fee": false
               }
             ]
           },
           "paymentRecipients": [
             {
-              "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+              "address": "sirtjthewrathful@getalby.com",
               "split": 95,
-              "name": "DoerfelVerse",
+              "name": "The Doerfels",
               "fee": false,
-              "type": "node"
+              "type": "lnaddress"
             },
             {
-              "address": "steven@getalby.com",
-              "split": 5,
-              "name": "Sovereign Feeds",
+              "address": "musicsideproject@getalby.com",
+              "split": 4,
+              "name": "MSP 2.0",
+              "fee": false,
+              "type": "lnaddress"
+            },
+            {
+              "address": "podcastindex@getalby.com",
+              "split": 1,
+              "name": "Podcastindex.org",
               "fee": false,
               "type": "lnaddress"
             }
@@ -806,37 +974,51 @@
           ],
           "value": {
             "type": "lightning",
-            "method": "keysend",
+            "method": "lnaddress",
             "suggested": "0.00000005000",
             "recipients": [
               {
-                "type": "node",
-                "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+                "type": "lnaddress",
+                "address": "sirtjthewrathful@getalby.com",
                 "split": 95,
-                "name": "DoerfelVerse",
+                "name": "The Doerfels",
                 "fee": false
               },
               {
                 "type": "lnaddress",
-                "address": "steven@getalby.com",
-                "split": 5,
-                "name": "Sovereign Feeds",
+                "address": "musicsideproject@getalby.com",
+                "split": 4,
+                "name": "MSP 2.0",
+                "fee": false
+              },
+              {
+                "type": "lnaddress",
+                "address": "podcastindex@getalby.com",
+                "split": 1,
+                "name": "Podcastindex.org",
                 "fee": false
               }
             ]
           },
           "paymentRecipients": [
             {
-              "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+              "address": "sirtjthewrathful@getalby.com",
               "split": 95,
-              "name": "DoerfelVerse",
+              "name": "The Doerfels",
               "fee": false,
-              "type": "node"
+              "type": "lnaddress"
             },
             {
-              "address": "steven@getalby.com",
-              "split": 5,
-              "name": "Sovereign Feeds",
+              "address": "musicsideproject@getalby.com",
+              "split": 4,
+              "name": "MSP 2.0",
+              "fee": false,
+              "type": "lnaddress"
+            },
+            {
+              "address": "podcastindex@getalby.com",
+              "split": 1,
+              "name": "Podcastindex.org",
               "fee": false,
               "type": "lnaddress"
             }
@@ -868,37 +1050,51 @@
           ],
           "value": {
             "type": "lightning",
-            "method": "keysend",
+            "method": "lnaddress",
             "suggested": "0.00000005000",
             "recipients": [
               {
-                "type": "node",
-                "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+                "type": "lnaddress",
+                "address": "sirtjthewrathful@getalby.com",
                 "split": 95,
-                "name": "DoerfelVerse",
+                "name": "The Doerfels",
                 "fee": false
               },
               {
                 "type": "lnaddress",
-                "address": "steven@getalby.com",
-                "split": 5,
-                "name": "Sovereign Feeds",
+                "address": "musicsideproject@getalby.com",
+                "split": 4,
+                "name": "MSP 2.0",
+                "fee": false
+              },
+              {
+                "type": "lnaddress",
+                "address": "podcastindex@getalby.com",
+                "split": 1,
+                "name": "Podcastindex.org",
                 "fee": false
               }
             ]
           },
           "paymentRecipients": [
             {
-              "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+              "address": "sirtjthewrathful@getalby.com",
               "split": 95,
-              "name": "DoerfelVerse",
+              "name": "The Doerfels",
               "fee": false,
-              "type": "node"
+              "type": "lnaddress"
             },
             {
-              "address": "steven@getalby.com",
-              "split": 5,
-              "name": "Sovereign Feeds",
+              "address": "musicsideproject@getalby.com",
+              "split": 4,
+              "name": "MSP 2.0",
+              "fee": false,
+              "type": "lnaddress"
+            },
+            {
+              "address": "podcastindex@getalby.com",
+              "split": 1,
+              "name": "Podcastindex.org",
               "fee": false,
               "type": "lnaddress"
             }
@@ -931,37 +1127,51 @@
           ],
           "value": {
             "type": "lightning",
-            "method": "keysend",
+            "method": "lnaddress",
             "suggested": "0.00000005000",
             "recipients": [
               {
-                "type": "node",
-                "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+                "type": "lnaddress",
+                "address": "sirtjthewrathful@getalby.com",
                 "split": 95,
-                "name": "DoerfelVerse",
+                "name": "The Doerfels",
                 "fee": false
               },
               {
                 "type": "lnaddress",
-                "address": "steven@getalby.com",
-                "split": 5,
-                "name": "Sovereign Feeds",
+                "address": "musicsideproject@getalby.com",
+                "split": 4,
+                "name": "MSP 2.0",
+                "fee": false
+              },
+              {
+                "type": "lnaddress",
+                "address": "podcastindex@getalby.com",
+                "split": 1,
+                "name": "Podcastindex.org",
                 "fee": false
               }
             ]
           },
           "paymentRecipients": [
             {
-              "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+              "address": "sirtjthewrathful@getalby.com",
               "split": 95,
-              "name": "DoerfelVerse",
+              "name": "The Doerfels",
               "fee": false,
-              "type": "node"
+              "type": "lnaddress"
             },
             {
-              "address": "steven@getalby.com",
-              "split": 5,
-              "name": "Sovereign Feeds",
+              "address": "musicsideproject@getalby.com",
+              "split": 4,
+              "name": "MSP 2.0",
+              "fee": false,
+              "type": "lnaddress"
+            },
+            {
+              "address": "podcastindex@getalby.com",
+              "split": 1,
+              "name": "Podcastindex.org",
               "fee": false,
               "type": "lnaddress"
             }
@@ -997,37 +1207,51 @@
           ],
           "value": {
             "type": "lightning",
-            "method": "keysend",
+            "method": "lnaddress",
             "suggested": "0.00000005000",
             "recipients": [
               {
-                "type": "node",
-                "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+                "type": "lnaddress",
+                "address": "sirtjthewrathful@getalby.com",
                 "split": 95,
-                "name": "DoerfelVerse",
+                "name": "The Doerfels",
                 "fee": false
               },
               {
                 "type": "lnaddress",
-                "address": "steven@getalby.com",
-                "split": 5,
-                "name": "Sovereign Feeds",
+                "address": "musicsideproject@getalby.com",
+                "split": 4,
+                "name": "MSP 2.0",
+                "fee": false
+              },
+              {
+                "type": "lnaddress",
+                "address": "podcastindex@getalby.com",
+                "split": 1,
+                "name": "Podcastindex.org",
                 "fee": false
               }
             ]
           },
           "paymentRecipients": [
             {
-              "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+              "address": "sirtjthewrathful@getalby.com",
               "split": 95,
-              "name": "DoerfelVerse",
+              "name": "The Doerfels",
               "fee": false,
-              "type": "node"
+              "type": "lnaddress"
             },
             {
-              "address": "steven@getalby.com",
-              "split": 5,
-              "name": "Sovereign Feeds",
+              "address": "musicsideproject@getalby.com",
+              "split": 4,
+              "name": "MSP 2.0",
+              "fee": false,
+              "type": "lnaddress"
+            },
+            {
+              "address": "podcastindex@getalby.com",
+              "split": 1,
+              "name": "Podcastindex.org",
               "fee": false,
               "type": "lnaddress"
             }
@@ -1063,37 +1287,51 @@
           ],
           "value": {
             "type": "lightning",
-            "method": "keysend",
+            "method": "lnaddress",
             "suggested": "0.00000005000",
             "recipients": [
               {
-                "type": "node",
-                "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+                "type": "lnaddress",
+                "address": "sirtjthewrathful@getalby.com",
                 "split": 95,
-                "name": "DoerfelVerse",
+                "name": "The Doerfels",
                 "fee": false
               },
               {
                 "type": "lnaddress",
-                "address": "steven@getalby.com",
-                "split": 5,
-                "name": "Sovereign Feeds",
+                "address": "musicsideproject@getalby.com",
+                "split": 4,
+                "name": "MSP 2.0",
+                "fee": false
+              },
+              {
+                "type": "lnaddress",
+                "address": "podcastindex@getalby.com",
+                "split": 1,
+                "name": "Podcastindex.org",
                 "fee": false
               }
             ]
           },
           "paymentRecipients": [
             {
-              "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+              "address": "sirtjthewrathful@getalby.com",
               "split": 95,
-              "name": "DoerfelVerse",
+              "name": "The Doerfels",
               "fee": false,
-              "type": "node"
+              "type": "lnaddress"
             },
             {
-              "address": "steven@getalby.com",
-              "split": 5,
-              "name": "Sovereign Feeds",
+              "address": "musicsideproject@getalby.com",
+              "split": 4,
+              "name": "MSP 2.0",
+              "fee": false,
+              "type": "lnaddress"
+            },
+            {
+              "address": "podcastindex@getalby.com",
+              "split": 1,
+              "name": "Podcastindex.org",
               "fee": false,
               "type": "lnaddress"
             }
@@ -1129,37 +1367,51 @@
           ],
           "value": {
             "type": "lightning",
-            "method": "keysend",
+            "method": "lnaddress",
             "suggested": "0.00000005000",
             "recipients": [
               {
-                "type": "node",
-                "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+                "type": "lnaddress",
+                "address": "sirtjthewrathful@getalby.com",
                 "split": 95,
-                "name": "DoerfelVerse",
+                "name": "The Doerfels",
                 "fee": false
               },
               {
                 "type": "lnaddress",
-                "address": "steven@getalby.com",
-                "split": 5,
-                "name": "Sovereign Feeds",
+                "address": "musicsideproject@getalby.com",
+                "split": 4,
+                "name": "MSP 2.0",
+                "fee": false
+              },
+              {
+                "type": "lnaddress",
+                "address": "podcastindex@getalby.com",
+                "split": 1,
+                "name": "Podcastindex.org",
                 "fee": false
               }
             ]
           },
           "paymentRecipients": [
             {
-              "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+              "address": "sirtjthewrathful@getalby.com",
               "split": 95,
-              "name": "DoerfelVerse",
+              "name": "The Doerfels",
               "fee": false,
-              "type": "node"
+              "type": "lnaddress"
             },
             {
-              "address": "steven@getalby.com",
-              "split": 5,
-              "name": "Sovereign Feeds",
+              "address": "musicsideproject@getalby.com",
+              "split": 4,
+              "name": "MSP 2.0",
+              "fee": false,
+              "type": "lnaddress"
+            },
+            {
+              "address": "podcastindex@getalby.com",
+              "split": 1,
+              "name": "Podcastindex.org",
               "fee": false,
               "type": "lnaddress"
             }
@@ -1179,21 +1431,28 @@
       ],
       "value": {
         "type": "lightning",
-        "method": "keysend",
+        "method": "lnaddress",
         "suggested": "0.00000005000",
         "recipients": [
           {
-            "type": "node",
-            "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
-            "split": 90,
+            "type": "lnaddress",
+            "address": "sirtjthewrathful@getalby.com",
+            "split": 95,
             "name": "The Doerfels",
             "fee": false
           },
           {
             "type": "lnaddress",
-            "address": "steven@getalby.com",
-            "split": 10,
-            "name": "Sovereign Feeds",
+            "address": "musicsideproject@getalby.com",
+            "split": 4,
+            "name": "MSP 2.0",
+            "fee": false
+          },
+          {
+            "type": "lnaddress",
+            "address": "podcastindex@getalby.com",
+            "split": 1,
+            "name": "Podcastindex.org",
             "fee": false
           }
         ]
@@ -1241,16 +1500,23 @@
       },
       "paymentRecipients": [
         {
-          "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
-          "split": 90,
+          "address": "sirtjthewrathful@getalby.com",
+          "split": 95,
           "name": "The Doerfels",
           "fee": false,
-          "type": "node"
+          "type": "lnaddress"
         },
         {
-          "address": "steven@getalby.com",
-          "split": 10,
-          "name": "Sovereign Feeds",
+          "address": "musicsideproject@getalby.com",
+          "split": 4,
+          "name": "MSP 2.0",
+          "fee": false,
+          "type": "lnaddress"
+        },
+        {
+          "address": "podcastindex@getalby.com",
+          "split": 1,
+          "name": "Podcastindex.org",
           "fee": false,
           "type": "lnaddress"
         }
@@ -14485,12 +14751,12 @@
           ],
           "value": {
             "type": "lightning",
-            "method": "keysend",
+            "method": "lnaddress",
             "suggested": "0.00000005000",
             "recipients": [
               {
-                "type": "node",
-                "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+                "type": "lnaddress",
+                "address": "kurtisdrums@getalby.com",
                 "split": 90,
                 "name": "Kurtisdrums",
                 "customKey": "696969",
@@ -14498,41 +14764,43 @@
                 "fee": false
               },
               {
-                "type": "node",
-                "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
-                "split": 10,
+                "type": "lnaddress",
+                "address": "sirtjthewrathful@getalby.com",
+                "split": 9,
                 "name": "DoerfelVerse-Node",
                 "fee": false
               },
               {
                 "type": "lnaddress",
-                "address": "steven@curiohoster.com",
-                "split": 5,
-                "name": "Sovereign Feeds",
-                "fee": true
+                "address": "musicsideproject@getalby.com",
+                "split": 1,
+                "name": "MSP 2.0",
+                "fee": false
               }
             ]
           },
           "paymentRecipients": [
             {
-              "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+              "address": "kurtisdrums@getalby.com",
               "split": 90,
               "name": "Kurtisdrums",
               "fee": false,
-              "type": "node"
+              "type": "lnaddress",
+              "customKey": "696969",
+              "customValue": "3"
             },
             {
-              "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
-              "split": 10,
+              "address": "sirtjthewrathful@getalby.com",
+              "split": 9,
               "name": "DoerfelVerse-Node",
               "fee": false,
-              "type": "node"
+              "type": "lnaddress"
             },
             {
-              "address": "steven@curiohoster.com",
-              "split": 5,
-              "name": "Sovereign Feeds",
-              "fee": true,
+              "address": "musicsideproject@getalby.com",
+              "split": 1,
+              "name": "MSP 2.0",
+              "fee": false,
               "type": "lnaddress"
             }
           ],
@@ -14549,12 +14817,12 @@
           "explicit": false,
           "value": {
             "type": "lightning",
-            "method": "keysend",
+            "method": "lnaddress",
             "suggested": "0.00000005000",
             "recipients": [
               {
-                "type": "node",
-                "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+                "type": "lnaddress",
+                "address": "kurtisdrums@getalby.com",
                 "split": 90,
                 "name": "Kurtisdrums",
                 "customKey": "696969",
@@ -14562,41 +14830,43 @@
                 "fee": false
               },
               {
-                "type": "node",
-                "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
-                "split": 10,
+                "type": "lnaddress",
+                "address": "sirtjthewrathful@getalby.com",
+                "split": 9,
                 "name": "DoerfelVerse-Node",
                 "fee": false
               },
               {
                 "type": "lnaddress",
-                "address": "steven@curiohoster.com",
-                "split": 5,
-                "name": "Sovereign Feeds",
-                "fee": true
+                "address": "musicsideproject@getalby.com",
+                "split": 1,
+                "name": "MSP 2.0",
+                "fee": false
               }
             ]
           },
           "paymentRecipients": [
             {
-              "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+              "address": "kurtisdrums@getalby.com",
               "split": 90,
               "name": "Kurtisdrums",
               "fee": false,
-              "type": "node"
+              "type": "lnaddress",
+              "customKey": "696969",
+              "customValue": "3"
             },
             {
-              "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
-              "split": 10,
+              "address": "sirtjthewrathful@getalby.com",
+              "split": 9,
               "name": "DoerfelVerse-Node",
               "fee": false,
-              "type": "node"
+              "type": "lnaddress"
             },
             {
-              "address": "steven@curiohoster.com",
-              "split": 5,
-              "name": "Sovereign Feeds",
-              "fee": true,
+              "address": "musicsideproject@getalby.com",
+              "split": 1,
+              "name": "MSP 2.0",
+              "fee": false,
               "type": "lnaddress"
             }
           ],
@@ -14613,12 +14883,12 @@
           "explicit": false,
           "value": {
             "type": "lightning",
-            "method": "keysend",
+            "method": "lnaddress",
             "suggested": "0.00000005000",
             "recipients": [
               {
-                "type": "node",
-                "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+                "type": "lnaddress",
+                "address": "kurtisdrums@getalby.com",
                 "split": 90,
                 "name": "Kurtisdrums",
                 "customKey": "696969",
@@ -14626,41 +14896,43 @@
                 "fee": false
               },
               {
-                "type": "node",
-                "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
-                "split": 10,
+                "type": "lnaddress",
+                "address": "sirtjthewrathful@getalby.com",
+                "split": 9,
                 "name": "DoerfelVerse-Node",
                 "fee": false
               },
               {
                 "type": "lnaddress",
-                "address": "steven@curiohoster.com",
-                "split": 5,
-                "name": "Sovereign Feeds",
-                "fee": true
+                "address": "musicsideproject@getalby.com",
+                "split": 1,
+                "name": "MSP 2.0",
+                "fee": false
               }
             ]
           },
           "paymentRecipients": [
             {
-              "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+              "address": "kurtisdrums@getalby.com",
               "split": 90,
               "name": "Kurtisdrums",
               "fee": false,
-              "type": "node"
+              "type": "lnaddress",
+              "customKey": "696969",
+              "customValue": "3"
             },
             {
-              "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
-              "split": 10,
+              "address": "sirtjthewrathful@getalby.com",
+              "split": 9,
               "name": "DoerfelVerse-Node",
               "fee": false,
-              "type": "node"
+              "type": "lnaddress"
             },
             {
-              "address": "steven@curiohoster.com",
-              "split": 5,
-              "name": "Sovereign Feeds",
-              "fee": true,
+              "address": "musicsideproject@getalby.com",
+              "split": 1,
+              "name": "MSP 2.0",
+              "fee": false,
               "type": "lnaddress"
             }
           ],
@@ -14677,12 +14949,12 @@
           "explicit": false,
           "value": {
             "type": "lightning",
-            "method": "keysend",
+            "method": "lnaddress",
             "suggested": "0.00000005000",
             "recipients": [
               {
-                "type": "node",
-                "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+                "type": "lnaddress",
+                "address": "kurtisdrums@getalby.com",
                 "split": 90,
                 "name": "Kurtisdrums",
                 "customKey": "696969",
@@ -14690,41 +14962,43 @@
                 "fee": false
               },
               {
-                "type": "node",
-                "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
-                "split": 10,
+                "type": "lnaddress",
+                "address": "sirtjthewrathful@getalby.com",
+                "split": 9,
                 "name": "DoerfelVerse-Node",
                 "fee": false
               },
               {
                 "type": "lnaddress",
-                "address": "steven@curiohoster.com",
-                "split": 5,
-                "name": "Sovereign Feeds",
-                "fee": true
+                "address": "musicsideproject@getalby.com",
+                "split": 1,
+                "name": "MSP 2.0",
+                "fee": false
               }
             ]
           },
           "paymentRecipients": [
             {
-              "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+              "address": "kurtisdrums@getalby.com",
               "split": 90,
               "name": "Kurtisdrums",
               "fee": false,
-              "type": "node"
+              "type": "lnaddress",
+              "customKey": "696969",
+              "customValue": "3"
             },
             {
-              "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
-              "split": 10,
+              "address": "sirtjthewrathful@getalby.com",
+              "split": 9,
               "name": "DoerfelVerse-Node",
               "fee": false,
-              "type": "node"
+              "type": "lnaddress"
             },
             {
-              "address": "steven@curiohoster.com",
-              "split": 5,
-              "name": "Sovereign Feeds",
-              "fee": true,
+              "address": "musicsideproject@getalby.com",
+              "split": 1,
+              "name": "MSP 2.0",
+              "fee": false,
               "type": "lnaddress"
             }
           ],
@@ -14741,12 +15015,12 @@
           "explicit": false,
           "value": {
             "type": "lightning",
-            "method": "keysend",
+            "method": "lnaddress",
             "suggested": "0.00000005000",
             "recipients": [
               {
-                "type": "node",
-                "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+                "type": "lnaddress",
+                "address": "kurtisdrums@getalby.com",
                 "split": 90,
                 "name": "Kurtisdrums",
                 "customKey": "696969",
@@ -14754,41 +15028,43 @@
                 "fee": false
               },
               {
-                "type": "node",
-                "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
-                "split": 10,
+                "type": "lnaddress",
+                "address": "sirtjthewrathful@getalby.com",
+                "split": 9,
                 "name": "DoerfelVerse-Node",
                 "fee": false
               },
               {
                 "type": "lnaddress",
-                "address": "steven@curiohoster.com",
-                "split": 5,
-                "name": "Sovereign Feeds",
-                "fee": true
+                "address": "musicsideproject@getalby.com",
+                "split": 1,
+                "name": "MSP 2.0",
+                "fee": false
               }
             ]
           },
           "paymentRecipients": [
             {
-              "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+              "address": "kurtisdrums@getalby.com",
               "split": 90,
               "name": "Kurtisdrums",
               "fee": false,
-              "type": "node"
+              "type": "lnaddress",
+              "customKey": "696969",
+              "customValue": "3"
             },
             {
-              "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
-              "split": 10,
+              "address": "sirtjthewrathful@getalby.com",
+              "split": 9,
               "name": "DoerfelVerse-Node",
               "fee": false,
-              "type": "node"
+              "type": "lnaddress"
             },
             {
-              "address": "steven@curiohoster.com",
-              "split": 5,
-              "name": "Sovereign Feeds",
-              "fee": true,
+              "address": "musicsideproject@getalby.com",
+              "split": 1,
+              "name": "MSP 2.0",
+              "fee": false,
               "type": "lnaddress"
             }
           ],
@@ -14805,12 +15081,12 @@
           "explicit": false,
           "value": {
             "type": "lightning",
-            "method": "keysend",
+            "method": "lnaddress",
             "suggested": "0.00000005000",
             "recipients": [
               {
-                "type": "node",
-                "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+                "type": "lnaddress",
+                "address": "kurtisdrums@getalby.com",
                 "split": 90,
                 "name": "Kurtisdrums",
                 "customKey": "696969",
@@ -14818,41 +15094,43 @@
                 "fee": false
               },
               {
-                "type": "node",
-                "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
-                "split": 10,
+                "type": "lnaddress",
+                "address": "sirtjthewrathful@getalby.com",
+                "split": 9,
                 "name": "DoerfelVerse-Node",
                 "fee": false
               },
               {
                 "type": "lnaddress",
-                "address": "steven@curiohoster.com",
-                "split": 5,
-                "name": "Sovereign Feeds",
-                "fee": true
+                "address": "musicsideproject@getalby.com",
+                "split": 1,
+                "name": "MSP 2.0",
+                "fee": false
               }
             ]
           },
           "paymentRecipients": [
             {
-              "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+              "address": "kurtisdrums@getalby.com",
               "split": 90,
               "name": "Kurtisdrums",
               "fee": false,
-              "type": "node"
+              "type": "lnaddress",
+              "customKey": "696969",
+              "customValue": "3"
             },
             {
-              "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
-              "split": 10,
+              "address": "sirtjthewrathful@getalby.com",
+              "split": 9,
               "name": "DoerfelVerse-Node",
               "fee": false,
-              "type": "node"
+              "type": "lnaddress"
             },
             {
-              "address": "steven@curiohoster.com",
-              "split": 5,
-              "name": "Sovereign Feeds",
-              "fee": true,
+              "address": "musicsideproject@getalby.com",
+              "split": 1,
+              "name": "MSP 2.0",
+              "fee": false,
               "type": "lnaddress"
             }
           ],
@@ -14869,12 +15147,12 @@
           "explicit": false,
           "value": {
             "type": "lightning",
-            "method": "keysend",
+            "method": "lnaddress",
             "suggested": "0.00000005000",
             "recipients": [
               {
-                "type": "node",
-                "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+                "type": "lnaddress",
+                "address": "kurtisdrums@getalby.com",
                 "split": 90,
                 "name": "Kurtisdrums",
                 "customKey": "696969",
@@ -14882,41 +15160,43 @@
                 "fee": false
               },
               {
-                "type": "node",
-                "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
-                "split": 10,
+                "type": "lnaddress",
+                "address": "sirtjthewrathful@getalby.com",
+                "split": 9,
                 "name": "DoerfelVerse-Node",
                 "fee": false
               },
               {
                 "type": "lnaddress",
-                "address": "steven@curiohoster.com",
-                "split": 5,
-                "name": "Sovereign Feeds",
-                "fee": true
+                "address": "musicsideproject@getalby.com",
+                "split": 1,
+                "name": "MSP 2.0",
+                "fee": false
               }
             ]
           },
           "paymentRecipients": [
             {
-              "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+              "address": "kurtisdrums@getalby.com",
               "split": 90,
               "name": "Kurtisdrums",
               "fee": false,
-              "type": "node"
+              "type": "lnaddress",
+              "customKey": "696969",
+              "customValue": "3"
             },
             {
-              "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
-              "split": 10,
+              "address": "sirtjthewrathful@getalby.com",
+              "split": 9,
               "name": "DoerfelVerse-Node",
               "fee": false,
-              "type": "node"
+              "type": "lnaddress"
             },
             {
-              "address": "steven@curiohoster.com",
-              "split": 5,
-              "name": "Sovereign Feeds",
-              "fee": true,
+              "address": "musicsideproject@getalby.com",
+              "split": 1,
+              "name": "MSP 2.0",
+              "fee": false,
               "type": "lnaddress"
             }
           ],
@@ -14933,12 +15213,12 @@
           "explicit": false,
           "value": {
             "type": "lightning",
-            "method": "keysend",
+            "method": "lnaddress",
             "suggested": "0.00000005000",
             "recipients": [
               {
-                "type": "node",
-                "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+                "type": "lnaddress",
+                "address": "kurtisdrums@getalby.com",
                 "split": 90,
                 "name": "Kurtisdrums",
                 "customKey": "696969",
@@ -14946,41 +15226,43 @@
                 "fee": false
               },
               {
-                "type": "node",
-                "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
-                "split": 10,
+                "type": "lnaddress",
+                "address": "sirtjthewrathful@getalby.com",
+                "split": 9,
                 "name": "DoerfelVese-Node",
                 "fee": false
               },
               {
                 "type": "lnaddress",
-                "address": "steven@curiohoster.com",
-                "split": 5,
-                "name": "Sovereign Feeds",
-                "fee": true
+                "address": "musicsideproject@getalby.com",
+                "split": 1,
+                "name": "MSP 2.0",
+                "fee": false
               }
             ]
           },
           "paymentRecipients": [
             {
-              "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+              "address": "kurtisdrums@getalby.com",
               "split": 90,
               "name": "Kurtisdrums",
               "fee": false,
-              "type": "node"
+              "type": "lnaddress",
+              "customKey": "696969",
+              "customValue": "3"
             },
             {
-              "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
-              "split": 10,
+              "address": "sirtjthewrathful@getalby.com",
+              "split": 9,
               "name": "DoerfelVese-Node",
               "fee": false,
-              "type": "node"
+              "type": "lnaddress"
             },
             {
-              "address": "steven@curiohoster.com",
-              "split": 5,
-              "name": "Sovereign Feeds",
-              "fee": true,
+              "address": "musicsideproject@getalby.com",
+              "split": 1,
+              "name": "MSP 2.0",
+              "fee": false,
               "type": "lnaddress"
             }
           ],
@@ -14997,12 +15279,12 @@
           "explicit": false,
           "value": {
             "type": "lightning",
-            "method": "keysend",
+            "method": "lnaddress",
             "suggested": "0.00000005000",
             "recipients": [
               {
-                "type": "node",
-                "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+                "type": "lnaddress",
+                "address": "kurtisdrums@getalby.com",
                 "split": 90,
                 "name": "Kurtisdrums",
                 "customKey": "696969",
@@ -15010,41 +15292,43 @@
                 "fee": false
               },
               {
-                "type": "node",
-                "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
-                "split": 10,
+                "type": "lnaddress",
+                "address": "sirtjthewrathful@getalby.com",
+                "split": 9,
                 "name": "DoerfelVerse-Node",
                 "fee": false
               },
               {
                 "type": "lnaddress",
-                "address": "steven@curiohoster.com",
-                "split": 5,
-                "name": "Sovereign Feeds",
-                "fee": true
+                "address": "musicsideproject@getalby.com",
+                "split": 1,
+                "name": "MSP 2.0",
+                "fee": false
               }
             ]
           },
           "paymentRecipients": [
             {
-              "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+              "address": "kurtisdrums@getalby.com",
               "split": 90,
               "name": "Kurtisdrums",
               "fee": false,
-              "type": "node"
+              "type": "lnaddress",
+              "customKey": "696969",
+              "customValue": "3"
             },
             {
-              "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
-              "split": 10,
+              "address": "sirtjthewrathful@getalby.com",
+              "split": 9,
               "name": "DoerfelVerse-Node",
               "fee": false,
-              "type": "node"
+              "type": "lnaddress"
             },
             {
-              "address": "steven@curiohoster.com",
-              "split": 5,
-              "name": "Sovereign Feeds",
-              "fee": true,
+              "address": "musicsideproject@getalby.com",
+              "split": 1,
+              "name": "MSP 2.0",
+              "fee": false,
               "type": "lnaddress"
             }
           ],
@@ -15061,12 +15345,12 @@
           "explicit": false,
           "value": {
             "type": "lightning",
-            "method": "keysend",
+            "method": "lnaddress",
             "suggested": "0.00000005000",
             "recipients": [
               {
-                "type": "node",
-                "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+                "type": "lnaddress",
+                "address": "kurtisdrums@getalby.com",
                 "split": 90,
                 "name": "Kurtisdrums",
                 "customKey": "696969",
@@ -15074,41 +15358,43 @@
                 "fee": false
               },
               {
-                "type": "node",
-                "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
-                "split": 10,
+                "type": "lnaddress",
+                "address": "sirtjthewrathful@getalby.com",
+                "split": 9,
                 "name": "DoerfelVerse-Node",
                 "fee": false
               },
               {
                 "type": "lnaddress",
-                "address": "steven@curiohoster.com",
-                "split": 5,
-                "name": "Sovereign Feeds",
-                "fee": true
+                "address": "musicsideproject@getalby.com",
+                "split": 1,
+                "name": "MSP 2.0",
+                "fee": false
               }
             ]
           },
           "paymentRecipients": [
             {
-              "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+              "address": "kurtisdrums@getalby.com",
               "split": 90,
               "name": "Kurtisdrums",
               "fee": false,
-              "type": "node"
+              "type": "lnaddress",
+              "customKey": "696969",
+              "customValue": "3"
             },
             {
-              "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
-              "split": 10,
+              "address": "sirtjthewrathful@getalby.com",
+              "split": 9,
               "name": "DoerfelVerse-Node",
               "fee": false,
-              "type": "node"
+              "type": "lnaddress"
             },
             {
-              "address": "steven@curiohoster.com",
-              "split": 5,
-              "name": "Sovereign Feeds",
-              "fee": true,
+              "address": "musicsideproject@getalby.com",
+              "split": 1,
+              "name": "MSP 2.0",
+              "fee": false,
               "type": "lnaddress"
             }
           ],
@@ -15125,12 +15411,12 @@
           "explicit": false,
           "value": {
             "type": "lightning",
-            "method": "keysend",
+            "method": "lnaddress",
             "suggested": "0.00000005000",
             "recipients": [
               {
-                "type": "node",
-                "address": "030a58b8653d32b99200a2334cfe913e51dc7d155aa0116c176657a4f1722677a3",
+                "type": "lnaddress",
+                "address": "kurtisdrums@getalby.com",
                 "split": 90,
                 "name": "Kurtisdrums",
                 "customKey": "696969",
@@ -15138,41 +15424,43 @@
                 "fee": false
               },
               {
-                "type": "node",
-                "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
-                "split": 10,
+                "type": "lnaddress",
+                "address": "sirtjthewrathful@getalby.com",
+                "split": 9,
                 "name": "DoerfelVerse_Node",
                 "fee": false
               },
               {
                 "type": "lnaddress",
-                "address": "steven@curiohoster.com",
-                "split": 5,
-                "name": "Sovereign Feeds",
-                "fee": true
+                "address": "musicsideproject@getalby.com",
+                "split": 1,
+                "name": "MSP 2.0",
+                "fee": false
               }
             ]
           },
           "paymentRecipients": [
             {
-              "address": "030a58b8653d32b99200a2334cfe913e51dc7d155aa0116c176657a4f1722677a3",
+              "address": "kurtisdrums@getalby.com",
               "split": 90,
               "name": "Kurtisdrums",
               "fee": false,
-              "type": "node"
+              "type": "lnaddress",
+              "customKey": "696969",
+              "customValue": "3"
             },
             {
-              "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
-              "split": 10,
+              "address": "sirtjthewrathful@getalby.com",
+              "split": 9,
               "name": "DoerfelVerse_Node",
               "fee": false,
-              "type": "node"
+              "type": "lnaddress"
             },
             {
-              "address": "steven@curiohoster.com",
-              "split": 5,
-              "name": "Sovereign Feeds",
-              "fee": true,
+              "address": "musicsideproject@getalby.com",
+              "split": 1,
+              "name": "MSP 2.0",
+              "fee": false,
               "type": "lnaddress"
             }
           ],
@@ -15189,12 +15477,12 @@
           "explicit": false,
           "value": {
             "type": "lightning",
-            "method": "keysend",
+            "method": "lnaddress",
             "suggested": "0.00000005000",
             "recipients": [
               {
-                "type": "node",
-                "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+                "type": "lnaddress",
+                "address": "kurtisdrums@getalby.com",
                 "split": 90,
                 "name": "Kurtisdrums",
                 "customKey": "696969",
@@ -15202,41 +15490,43 @@
                 "fee": false
               },
               {
-                "type": "node",
-                "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
-                "split": 10,
+                "type": "lnaddress",
+                "address": "sirtjthewrathful@getalby.com",
+                "split": 9,
                 "name": "DoerfelVerse-Node",
                 "fee": false
               },
               {
                 "type": "lnaddress",
-                "address": "steven@curiohoster.com",
-                "split": 5,
-                "name": "Sovereign Feeds",
-                "fee": true
+                "address": "musicsideproject@getalby.com",
+                "split": 1,
+                "name": "MSP 2.0",
+                "fee": false
               }
             ]
           },
           "paymentRecipients": [
             {
-              "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+              "address": "kurtisdrums@getalby.com",
               "split": 90,
               "name": "Kurtisdrums",
               "fee": false,
-              "type": "node"
+              "type": "lnaddress",
+              "customKey": "696969",
+              "customValue": "3"
             },
             {
-              "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
-              "split": 10,
+              "address": "sirtjthewrathful@getalby.com",
+              "split": 9,
               "name": "DoerfelVerse-Node",
               "fee": false,
-              "type": "node"
+              "type": "lnaddress"
             },
             {
-              "address": "steven@curiohoster.com",
-              "split": 5,
-              "name": "Sovereign Feeds",
-              "fee": true,
+              "address": "musicsideproject@getalby.com",
+              "split": 1,
+              "name": "MSP 2.0",
+              "fee": false,
               "type": "lnaddress"
             }
           ],
@@ -15253,12 +15543,12 @@
           "explicit": false,
           "value": {
             "type": "lightning",
-            "method": "keysend",
+            "method": "lnaddress",
             "suggested": "0.00000005000",
             "recipients": [
               {
-                "type": "node",
-                "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+                "type": "lnaddress",
+                "address": "kurtisdrums@getalby.com",
                 "split": 90,
                 "name": "Kurtisdrums",
                 "customKey": "696969",
@@ -15266,41 +15556,43 @@
                 "fee": false
               },
               {
-                "type": "node",
-                "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
-                "split": 10,
+                "type": "lnaddress",
+                "address": "sirtjthewrathful@getalby.com",
+                "split": 9,
                 "name": "DoerfelVerse-Node",
                 "fee": false
               },
               {
                 "type": "lnaddress",
-                "address": "steven@curiohoster.com",
-                "split": 5,
-                "name": "Sovereign Feeds",
-                "fee": true
+                "address": "musicsideproject@getalby.com",
+                "split": 1,
+                "name": "MSP 2.0",
+                "fee": false
               }
             ]
           },
           "paymentRecipients": [
             {
-              "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+              "address": "kurtisdrums@getalby.com",
               "split": 90,
               "name": "Kurtisdrums",
               "fee": false,
-              "type": "node"
+              "type": "lnaddress",
+              "customKey": "696969",
+              "customValue": "3"
             },
             {
-              "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
-              "split": 10,
+              "address": "sirtjthewrathful@getalby.com",
+              "split": 9,
               "name": "DoerfelVerse-Node",
               "fee": false,
-              "type": "node"
+              "type": "lnaddress"
             },
             {
-              "address": "steven@curiohoster.com",
-              "split": 5,
-              "name": "Sovereign Feeds",
-              "fee": true,
+              "address": "musicsideproject@getalby.com",
+              "split": 1,
+              "name": "MSP 2.0",
+              "fee": false,
               "type": "lnaddress"
             }
           ],
@@ -15317,12 +15609,12 @@
           "explicit": false,
           "value": {
             "type": "lightning",
-            "method": "keysend",
+            "method": "lnaddress",
             "suggested": "0.00000005000",
             "recipients": [
               {
-                "type": "node",
-                "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+                "type": "lnaddress",
+                "address": "kurtisdrums@getalby.com",
                 "split": 90,
                 "name": "Kurtisdrums",
                 "customKey": "696969",
@@ -15330,41 +15622,43 @@
                 "fee": false
               },
               {
-                "type": "node",
-                "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
-                "split": 10,
+                "type": "lnaddress",
+                "address": "sirtjthewrathful@getalby.com",
+                "split": 9,
                 "name": "DoerfelVerse-Node",
                 "fee": false
               },
               {
                 "type": "lnaddress",
-                "address": "steven@curiohoster.com",
-                "split": 5,
-                "name": "Sovereign Feeds",
-                "fee": true
+                "address": "musicsideproject@getalby.com",
+                "split": 1,
+                "name": "MSP 2.0",
+                "fee": false
               }
             ]
           },
           "paymentRecipients": [
             {
-              "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+              "address": "kurtisdrums@getalby.com",
               "split": 90,
               "name": "Kurtisdrums",
               "fee": false,
-              "type": "node"
+              "type": "lnaddress",
+              "customKey": "696969",
+              "customValue": "3"
             },
             {
-              "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
-              "split": 10,
+              "address": "sirtjthewrathful@getalby.com",
+              "split": 9,
               "name": "DoerfelVerse-Node",
               "fee": false,
-              "type": "node"
+              "type": "lnaddress"
             },
             {
-              "address": "steven@curiohoster.com",
-              "split": 5,
-              "name": "Sovereign Feeds",
-              "fee": true,
+              "address": "musicsideproject@getalby.com",
+              "split": 1,
+              "name": "MSP 2.0",
+              "fee": false,
               "type": "lnaddress"
             }
           ],
@@ -15381,12 +15675,12 @@
           "explicit": false,
           "value": {
             "type": "lightning",
-            "method": "keysend",
+            "method": "lnaddress",
             "suggested": "0.00000005000",
             "recipients": [
               {
-                "type": "node",
-                "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+                "type": "lnaddress",
+                "address": "kurtisdrums@getalby.com",
                 "split": 90,
                 "name": "Kurtisdrums",
                 "customKey": "696969",
@@ -15394,41 +15688,43 @@
                 "fee": false
               },
               {
-                "type": "node",
-                "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
-                "split": 10,
+                "type": "lnaddress",
+                "address": "sirtjthewrathful@getalby.com",
+                "split": 9,
                 "name": "DoerfelVerse-Node",
                 "fee": false
               },
               {
                 "type": "lnaddress",
-                "address": "steven@curiohoster.com",
-                "split": 5,
-                "name": "Sovereign Feeds",
-                "fee": true
+                "address": "musicsideproject@getalby.com",
+                "split": 1,
+                "name": "MSP 2.0",
+                "fee": false
               }
             ]
           },
           "paymentRecipients": [
             {
-              "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+              "address": "kurtisdrums@getalby.com",
               "split": 90,
               "name": "Kurtisdrums",
               "fee": false,
-              "type": "node"
+              "type": "lnaddress",
+              "customKey": "696969",
+              "customValue": "3"
             },
             {
-              "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
-              "split": 10,
+              "address": "sirtjthewrathful@getalby.com",
+              "split": 9,
               "name": "DoerfelVerse-Node",
               "fee": false,
-              "type": "node"
+              "type": "lnaddress"
             },
             {
-              "address": "steven@curiohoster.com",
-              "split": 5,
-              "name": "Sovereign Feeds",
-              "fee": true,
+              "address": "musicsideproject@getalby.com",
+              "split": 1,
+              "name": "MSP 2.0",
+              "fee": false,
               "type": "lnaddress"
             }
           ],
@@ -15445,12 +15741,12 @@
           "explicit": false,
           "value": {
             "type": "lightning",
-            "method": "keysend",
+            "method": "lnaddress",
             "suggested": "0.00000005000",
             "recipients": [
               {
-                "type": "node",
-                "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+                "type": "lnaddress",
+                "address": "kurtisdrums@getalby.com",
                 "split": 90,
                 "name": "Kurtisdrums",
                 "customKey": "696969",
@@ -15458,41 +15754,43 @@
                 "fee": false
               },
               {
-                "type": "node",
-                "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
-                "split": 10,
+                "type": "lnaddress",
+                "address": "sirtjthewrathful@getalby.com",
+                "split": 9,
                 "name": "DoerfelVerse-Node",
                 "fee": false
               },
               {
                 "type": "lnaddress",
-                "address": "steven@curiohoster.com",
-                "split": 5,
-                "name": "Sovereign Feeds",
-                "fee": true
+                "address": "musicsideproject@getalby.com",
+                "split": 1,
+                "name": "MSP 2.0",
+                "fee": false
               }
             ]
           },
           "paymentRecipients": [
             {
-              "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+              "address": "kurtisdrums@getalby.com",
               "split": 90,
               "name": "Kurtisdrums",
               "fee": false,
-              "type": "node"
+              "type": "lnaddress",
+              "customKey": "696969",
+              "customValue": "3"
             },
             {
-              "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
-              "split": 10,
+              "address": "sirtjthewrathful@getalby.com",
+              "split": 9,
               "name": "DoerfelVerse-Node",
               "fee": false,
-              "type": "node"
+              "type": "lnaddress"
             },
             {
-              "address": "steven@curiohoster.com",
-              "split": 5,
-              "name": "Sovereign Feeds",
-              "fee": true,
+              "address": "musicsideproject@getalby.com",
+              "split": 1,
+              "name": "MSP 2.0",
+              "fee": false,
               "type": "lnaddress"
             }
           ],
@@ -15509,12 +15807,12 @@
           "explicit": false,
           "value": {
             "type": "lightning",
-            "method": "keysend",
+            "method": "lnaddress",
             "suggested": "0.00000005000",
             "recipients": [
               {
-                "type": "node",
-                "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+                "type": "lnaddress",
+                "address": "kurtisdrums@getalby.com",
                 "split": 90,
                 "name": "Kurtisdrums",
                 "customKey": "696969",
@@ -15522,41 +15820,57 @@
                 "fee": false
               },
               {
-                "type": "node",
-                "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
-                "split": 10,
+                "type": "lnaddress",
+                "address": "sirtjthewrathful@getalby.com",
+                "split": 8,
                 "name": "DoerfelVerse-Node",
                 "fee": false
               },
               {
                 "type": "lnaddress",
-                "address": "steven@curiohoster.com",
-                "split": 5,
-                "name": "Sovereign Feeds",
-                "fee": true
+                "address": "musicsideproject@getalby.com",
+                "split": 1,
+                "name": "MSP 2.0",
+                "fee": false
+              },
+              {
+                "type": "lnaddress",
+                "address": "podcastindex@getalby.com",
+                "split": 1,
+                "name": "Podcastindex.org",
+                "fee": false
               }
             ]
           },
           "paymentRecipients": [
             {
-              "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+              "address": "kurtisdrums@getalby.com",
               "split": 90,
               "name": "Kurtisdrums",
               "fee": false,
-              "type": "node"
+              "type": "lnaddress",
+              "customKey": "696969",
+              "customValue": "3"
             },
             {
-              "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
-              "split": 10,
+              "address": "sirtjthewrathful@getalby.com",
+              "split": 8,
               "name": "DoerfelVerse-Node",
               "fee": false,
-              "type": "node"
+              "type": "lnaddress"
             },
             {
-              "address": "steven@curiohoster.com",
-              "split": 5,
-              "name": "Sovereign Feeds",
-              "fee": true,
+              "address": "musicsideproject@getalby.com",
+              "split": 1,
+              "name": "MSP 2.0",
+              "fee": false,
+              "type": "lnaddress"
+            },
+            {
+              "address": "podcastindex@getalby.com",
+              "split": 1,
+              "name": "Podcastindex.org",
+              "fee": false,
               "type": "lnaddress"
             }
           ],
@@ -15573,12 +15887,12 @@
           "explicit": false,
           "value": {
             "type": "lightning",
-            "method": "keysend",
+            "method": "lnaddress",
             "suggested": "0.00000005000",
             "recipients": [
               {
-                "type": "node",
-                "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+                "type": "lnaddress",
+                "address": "kurtisdrums@getalby.com",
                 "split": 90,
                 "name": "Kurtisdrums",
                 "customKey": "696969",
@@ -15586,41 +15900,57 @@
                 "fee": false
               },
               {
-                "type": "node",
-                "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
-                "split": 10,
+                "type": "lnaddress",
+                "address": "sirtjthewrathful@getalby.com",
+                "split": 8,
                 "name": "DoerfelVerse-Node",
                 "fee": false
               },
               {
                 "type": "lnaddress",
-                "address": "steven@curiohoster.com",
-                "split": 5,
-                "name": "Sovereign Feeds",
-                "fee": true
+                "address": "musicsideproject@getalby.com",
+                "split": 1,
+                "name": "MSP 2.0",
+                "fee": false
+              },
+              {
+                "type": "lnaddress",
+                "address": "podcastindex@getalby.com",
+                "split": 1,
+                "name": "Podcastindex.org",
+                "fee": false
               }
             ]
           },
           "paymentRecipients": [
             {
-              "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+              "address": "kurtisdrums@getalby.com",
               "split": 90,
               "name": "Kurtisdrums",
               "fee": false,
-              "type": "node"
+              "type": "lnaddress",
+              "customKey": "696969",
+              "customValue": "3"
             },
             {
-              "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
-              "split": 10,
+              "address": "sirtjthewrathful@getalby.com",
+              "split": 8,
               "name": "DoerfelVerse-Node",
               "fee": false,
-              "type": "node"
+              "type": "lnaddress"
             },
             {
-              "address": "steven@curiohoster.com",
-              "split": 5,
-              "name": "Sovereign Feeds",
-              "fee": true,
+              "address": "musicsideproject@getalby.com",
+              "split": 1,
+              "name": "MSP 2.0",
+              "fee": false,
+              "type": "lnaddress"
+            },
+            {
+              "address": "podcastindex@getalby.com",
+              "split": 1,
+              "name": "Podcastindex.org",
+              "fee": false,
               "type": "lnaddress"
             }
           ],
@@ -15637,12 +15967,12 @@
           "explicit": false,
           "value": {
             "type": "lightning",
-            "method": "keysend",
+            "method": "lnaddress",
             "suggested": "0.00000005000",
             "recipients": [
               {
-                "type": "node",
-                "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+                "type": "lnaddress",
+                "address": "kurtisdrums@getalby.com",
                 "split": 90,
                 "name": "Kurtisdrums",
                 "customKey": "696969",
@@ -15650,41 +15980,57 @@
                 "fee": false
               },
               {
-                "type": "node",
-                "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
-                "split": 10,
+                "type": "lnaddress",
+                "address": "sirtjthewrathful@getalby.com",
+                "split": 8,
                 "name": "DoerfelVerse-Node",
                 "fee": false
               },
               {
                 "type": "lnaddress",
-                "address": "steven@curiohoster.com",
-                "split": 5,
-                "name": "Sovereign Feeds",
-                "fee": true
+                "address": "musicsideproject@getalby.com",
+                "split": 1,
+                "name": "MSP 2.0",
+                "fee": false
+              },
+              {
+                "type": "lnaddress",
+                "address": "podcastindex@getalby.com",
+                "split": 1,
+                "name": "Podcastindex.org",
+                "fee": false
               }
             ]
           },
           "paymentRecipients": [
             {
-              "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+              "address": "kurtisdrums@getalby.com",
               "split": 90,
               "name": "Kurtisdrums",
               "fee": false,
-              "type": "node"
+              "type": "lnaddress",
+              "customKey": "696969",
+              "customValue": "3"
             },
             {
-              "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
-              "split": 10,
+              "address": "sirtjthewrathful@getalby.com",
+              "split": 8,
               "name": "DoerfelVerse-Node",
               "fee": false,
-              "type": "node"
+              "type": "lnaddress"
             },
             {
-              "address": "steven@curiohoster.com",
-              "split": 5,
-              "name": "Sovereign Feeds",
-              "fee": true,
+              "address": "musicsideproject@getalby.com",
+              "split": 1,
+              "name": "MSP 2.0",
+              "fee": false,
+              "type": "lnaddress"
+            },
+            {
+              "address": "podcastindex@getalby.com",
+              "split": 1,
+              "name": "Podcastindex.org",
+              "fee": false,
               "type": "lnaddress"
             }
           ],
@@ -15701,12 +16047,12 @@
           "explicit": false,
           "value": {
             "type": "lightning",
-            "method": "keysend",
+            "method": "lnaddress",
             "suggested": "0.00000005000",
             "recipients": [
               {
-                "type": "node",
-                "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+                "type": "lnaddress",
+                "address": "kurtisdrums@getalby.com",
                 "split": 90,
                 "name": "Kurtisdrums",
                 "customKey": "696969",
@@ -15714,41 +16060,57 @@
                 "fee": false
               },
               {
-                "type": "node",
-                "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
-                "split": 10,
+                "type": "lnaddress",
+                "address": "sirtjthewrathful@getalby.com",
+                "split": 8,
                 "name": "DoerfelVerse-Node",
                 "fee": false
               },
               {
                 "type": "lnaddress",
-                "address": "steven@curiohoster.com",
-                "split": 5,
-                "name": "Sovereign Feeds",
-                "fee": true
+                "address": "musicsideproject@getalby.com",
+                "split": 1,
+                "name": "MSP 2.0",
+                "fee": false
+              },
+              {
+                "type": "lnaddress",
+                "address": "podcastindex@getalby.com",
+                "split": 1,
+                "name": "Podcastindex.org",
+                "fee": false
               }
             ]
           },
           "paymentRecipients": [
             {
-              "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+              "address": "kurtisdrums@getalby.com",
               "split": 90,
               "name": "Kurtisdrums",
               "fee": false,
-              "type": "node"
+              "type": "lnaddress",
+              "customKey": "696969",
+              "customValue": "3"
             },
             {
-              "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
-              "split": 10,
+              "address": "sirtjthewrathful@getalby.com",
+              "split": 8,
               "name": "DoerfelVerse-Node",
               "fee": false,
-              "type": "node"
+              "type": "lnaddress"
             },
             {
-              "address": "steven@curiohoster.com",
-              "split": 5,
-              "name": "Sovereign Feeds",
-              "fee": true,
+              "address": "musicsideproject@getalby.com",
+              "split": 1,
+              "name": "MSP 2.0",
+              "fee": false,
+              "type": "lnaddress"
+            },
+            {
+              "address": "podcastindex@getalby.com",
+              "split": 1,
+              "name": "Podcastindex.org",
+              "fee": false,
               "type": "lnaddress"
             }
           ],
@@ -15761,30 +16123,30 @@
       "link": "https://www.doerfelverse.com/",
       "value": {
         "type": "lightning",
-        "method": "keysend",
+        "method": "lnaddress",
         "recipients": [
           {
-            "type": "node",
-            "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
-            "split": 90,
+            "type": "lnaddress",
+            "address": "kurtisdrums@getalby.com",
+            "split": 85,
             "name": "Kurtisdrums",
             "customKey": "696969",
             "customValue": "3",
             "fee": false
           },
           {
-            "type": "node",
-            "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+            "type": "lnaddress",
+            "address": "sirtjthewrathful@getalby.com",
             "split": 10,
             "name": "DoerfelVese-Node",
             "fee": false
           },
           {
-            "type": "node",
-            "address": "035ad2c954e264004986da2d9499e1732e5175e1dcef2453c921c6cdcc3536e9d8",
+            "type": "lnaddress",
+            "address": "musicsideproject@getalby.com",
             "split": 5,
-            "name": "Sovereign Feeds",
-            "fee": true
+            "name": "MSP 2.0",
+            "fee": false
           }
         ]
       },
@@ -15822,25 +16184,27 @@
       ],
       "paymentRecipients": [
         {
-          "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
-          "split": 90,
+          "address": "kurtisdrums@getalby.com",
+          "split": 85,
           "name": "Kurtisdrums",
           "fee": false,
-          "type": "node"
+          "type": "lnaddress",
+          "customKey": "696969",
+          "customValue": "3"
         },
         {
-          "address": "031ce2f133b570edf1c776e571e27d22a715dc6ea73956f0e79f4272d81d9dc0d5",
+          "address": "sirtjthewrathful@getalby.com",
           "split": 10,
           "name": "DoerfelVese-Node",
           "fee": false,
-          "type": "node"
+          "type": "lnaddress"
         },
         {
-          "address": "035ad2c954e264004986da2d9499e1732e5175e1dcef2453c921c6cdcc3536e9d8",
+          "address": "musicsideproject@getalby.com",
           "split": 5,
-          "name": "Sovereign Feeds",
-          "fee": true,
-          "type": "node"
+          "name": "MSP 2.0",
+          "fee": false,
+          "type": "lnaddress"
         }
       ],
       "feedGuid": "69c634ad-afea-5826-ad9a-8e1f06d6470b",
