@@ -17,13 +17,17 @@
 //   refused  the wallet refuses while the window is closed: Send is back; then it gives up ("timeout")
 //   partial  one row is paid and the others get no answer
 //   tabs     the same song in two tabs
-//   playing  Now Playing, phone: close and open; the next song while the window is open
+//   playing  Now Playing, phone: close and open; the next song starts while a payment runs, and while the window
+//            says "I looked in my wallet"
 //   stopped  an NWC wallet that gets its rows one by one: "I looked in my wallet" stops the rest
 //   nwc      home page window, phone: an NWC wallet that answers no payment and knows no payment
 // The next lanes play the albums of FIXTURES, and compare each payment with PAYS:
 //   albumPage, homePage, videos (from a card, from the player, and a card while another one plays), nowPlaying,
 //   autoBoost (album, shuffle and artist page), nwcRecords, offline (a payee with no route: the others are paid),
 //   nobody (a song that names nobody, or too few sats: a line and no Send)
+//   songChange (Now Playing: the song changes while its window is open, by its end, the lock screen, Shuffle and
+//   Repeat, and while a payment runs), lateAlbum (the album data comes late), otherWindows (the song changes while
+//   one of the other four windows is open): the window names and pays the song that it was opened for
 // In the lanes above them the server of the site fee never answers with an invoice: the boosts must not notice.
 // The page's timers of 60 s and 20 s and 8 s run faster (TIMERS). Requests for notes, BoostBox and LNURL
 // end in the page, and it opens no socket but to localhost. E2E_SHOT_DIR=<folder> saves screenshots.
@@ -163,19 +167,21 @@ function inPage(webln, timers, fixtures, invoices) {
   } });
   const realFetch = window.fetch.bind(window);
   window.__notes = [];
+  window.__boxes = []; // what BoostBox gets
+  window.__gates = {}; // an answer that waits: the slug of an album, or 'invoice', and a promise
   window.__lnurls = []; // the address servers that the app asked: for a keysend album, only the one of the site fee
   window.fetch = (input, init) => {
     const url = String(input?.url || input);
     if (url.includes('/lnurlp/')) window.__lnurls.push(url);
     if (/\/api\/nostr\/publish|\/api\/boostbox/.test(url)) {
-      if (url.includes('nostr')) window.__notes.push(JSON.parse(init.body));
+      (url.includes('nostr') ? window.__notes : window.__boxes).push(JSON.parse(init.body));
       return Promise.resolve(new Response(JSON.stringify({ success: true, event: {}, eventId: 'e2e', url: '' })));
     }
     const json = (body) => Promise.resolve(new Response(JSON.stringify(body)));
     if (fixtures) {
       const slug = (title) => title.toLowerCase().replace(/ /g, '-');
       const album = /\/api\/album\/(e2e-[^?]*)/.exec(url);
-      if (album) return json({ success: true, album: fixtures.find((a) => slug(a.title) === album[1]) });
+      if (album) return Promise.resolve(window.__gates[album[1]]).then(() => json({ success: true, album: fixtures.find((a) => slug(a.title) === album[1]) }));
       if (url.includes('/api/albums-static-cached')) return json({ albums: fixtures.filter((a) => a.title !== 'E2E Offline') });
       const { hostname, pathname, searchParams } = new URL(url, location.href);
       const payees = hostname === 'wavlake.example' || hostname === 'getalby.com';
@@ -185,7 +191,7 @@ function inPage(webln, timers, fixtures, invoices) {
       if (payees) {
         const msats = searchParams.get('amount');
         window.__invoices.push({ line: `${pathname.split('/').pop()}@${hostname} ${msats / 1000}`, invoice: invoices[msats], comment: searchParams.get('comment') });
-        return json({ pr: invoices[msats] });
+        return Promise.resolve(window.__gates.invoice).then(() => json({ pr: invoices[msats] }));
       }
     }
     if (url.includes('/lnurlp/')) return Promise.reject(new Error('e2e: no LNURL host'));
@@ -198,6 +204,11 @@ function inPage(webln, timers, fixtures, invoices) {
     window.Audio = function (...args) { return (window.__audio = new RealAudio(...args)); };
     HTMLMediaElement.prototype.play = () => Promise.resolve();
   }
+  window.__fixtures = fixtures;
+  // The lock screen and the media keys
+  window.__media = {};
+  const setHandler = navigator.mediaSession.setActionHandler.bind(navigator.mediaSession);
+  navigator.mediaSession.setActionHandler = (action, fn) => { window.__media[action] = fn; setHandler(action, fn); };
   localStorage.setItem('lightning_enabled', 'true');
   window.__asked = [];
   if (!webln) return;
@@ -215,7 +226,7 @@ function inPage(webln, timers, fixtures, invoices) {
     window.webln = { enabled: true, enable: async () => {}, keysend: pay(window.__paid.keysends), sendPayment: pay(window.__paid.invoices) };
     return;
   }
-  window.webln = { enabled: true, enable: async () => {}, keysend: (args) => ask(`${args.destination} ${JSON.parse(args.customRecords['7629169']).name}`), sendPayment: ask };
+  window.webln = { enabled: true, enable: async () => {}, keysend: (args) => { const { name, episode } = JSON.parse(args.customRecords['7629169']); (window.__songs ||= []).push(episode); return ask(`${args.destination} ${name}`); }, sendPayment: ask };
 }
 
 // ---------- CDP ----------
@@ -310,6 +321,7 @@ async function openTab(browserContextId, { webln, screen, fixtures = false }) {
       const boosts = keysends.map((k) => JSON.parse(k.customRecords['7629169']));
       tab.named = [...new Set(boosts.map((b) => `${b.episode} / ${b.episode_guid}`))].join();
       tab.feeds = [...new Set(boosts.map((b) => b.feed))].join();
+      tab.places = [...new Set(boosts.map((b) => `${b.guid} at ${b.ts}`))].join();
       return keysends.map((k) => keysendLine(lane, k.destination, k.amount, k.customRecords)).concat(asked.map((a) => a.line));
     },
     toasts: () => run(() => [...document.querySelectorAll('[data-behind-dialog=keep] button[aria-label=Close]')].map((x) => x.parentElement.textContent)),
@@ -329,6 +341,13 @@ const openAlbum = (tab) => tab.run(() => [...document.querySelectorAll('button')
 // The songs' Boost buttons come after the album's own one
 const openSong = (tab, n) => tab.run((i) => [...document.querySelectorAll('button')].filter((x) => x.textContent.trim() === 'Boost')[i + 1].click(), n);
 const NOT_PAID = /not paid|failed|unpaid/i;
+/** The song or album that the open boost window names: its name for a screen reader, and the title that is seen. */
+const windowNames = (tab) => tab.run(() => {
+  const box = [...document.querySelectorAll('[role=dialog]')].filter((x) => x.querySelector('textarea')).pop();
+  if (!box) return null;
+  const [spoken, seen] = [box.getAttribute('aria-label').replace(/^Boost /, ''), box.querySelector('strong, h3.text-xl, h2.text-xl')?.textContent];
+  return spoken === seen ? seen : `${spoken}, but ${seen} is seen`;
+});
 
 const lanes = {
   async reopen(lane, context) {
@@ -574,13 +593,38 @@ const lanes = {
     const again = await tab.waitWin('^(Send|Processing)');
     check(lane, rows > 0 && /^Processing/.test(again.button) && again.seen && again.overflow <= 0, `Now Playing opens again on the payment (${again.button})`);
     await tab.shot('nowplaying-running-phone');
-    await tab.run(() => document.querySelector('button[title="Next track"]').click());
-    const next = await tab.waitWin('^Send');
-    check(lane, /^Send/.test(next.button) && !next.status, 'the next song in the open window offers Send');
+    // The next song starts. The window stays with its own song, and with its payment
+    const title = () => tab.run(() => navigator.mediaSession.metadata.title);
+    const songs = () => tab.run(() => [...new Set(window.__songs.splice(0))].join());
+    const first = await title();
+    check(lane, await songs() === first, `the wallet was asked for the song that plays (${first})`);
+    const next = async () => { const was = await title(); await tab.run(() => window.__media.nexttrack()); await sleep(500); return was !== await title(); };
+    let moved = await next();
+    let box = await tab.win();
+    check(lane, moved && /^Processing/.test(box?.button) && await windowNames(tab) === first, `the next song starts: the open window stays on its payment (${box?.button}, ${await windowNames(tab)})`);
+    await tab.close();
+    await open();
+    box = await tab.waitWin('^(Send|Processing)');
+    const second = await windowNames(tab);
+    check(lane, /^Send/.test(box.button) && !box.status && second === await title() && second !== first, `opened again, it is the window of the song that plays now, and offers Send (${second})`);
     await tab.answer();
-    const toasts = await tab.toasts();
-    check(lane, /^Send/.test((await tab.win())?.button) && toasts.length === 1 && /^Boost for “/.test(toasts[0]), `the first song is paid: the window of the next one stays, ${JSON.stringify(toasts)}`);
+    let toasts = await tab.toasts();
+    check(lane, /^Send/.test((await tab.win())?.button) && toasts.length === 1 && toasts[0].startsWith(`Boost for “${first}”: `), `the first song is paid: the window of the second one stays, ${JSON.stringify(toasts)}`);
     check(lane, await tab.asked() === rows, 'the wallet got one payment');
+
+    // A boost with no answer, and the next song starts: "I looked in my wallet" is still about the boost of this window
+    await tab.press('^Send');
+    await tab.waitWin('^I looked', 12000);
+    await songs();
+    moved = await next();
+    box = await tab.win();
+    check(lane, moved && box?.button === 'I looked in my wallet' && await windowNames(tab) === second, `the next song starts: the window still says "${box?.button}", for ${await windowNames(tab)}`);
+    await tab.looked();
+    check(lane, /^Send/.test((await tab.waitWin('^Send', 3000))?.button), 'the listener looked in the wallet: Send is back');
+    await sleep(1100);
+    await tab.press('^Send');
+    await sleep(1200);
+    check(lane, await songs() === second, 'and it boosts the song of the window, not the one that plays');
   },
 
   async nwc(lane, context) {
@@ -773,6 +817,163 @@ async function toPromo(tab) {
   await tab.until(() => /True Crime Promo$/.test(navigator.mediaSession.metadata?.title) || void document.querySelector('button[title="Next track"]').click());
   await sleep(300);
 }
+
+const songBoost = (tab) => tab.run(() => document.querySelector('[data-boost-button]').click());
+/** The place in the song that plays. The test's player plays nothing. */
+const playAt = (tab, seconds) => tab.run((at) => {
+  Object.defineProperty(window.__audio, 'currentTime', { value: at, writable: true, configurable: true });
+  window.__audio.dispatchEvent(new Event('timeupdate'));
+}, seconds);
+const endSong = (tab) => tab.run(() => { window.__audio.dispatchEvent(new Event('ended')); });
+const media = (tab, action) => tab.run((a) => window.__media[a](), action);
+const hold = (tab, what) => tab.run((w) => { window.__gates[w] = new Promise((open) => { (window.__open ||= {})[w] = open; }); }, what);
+const release = async (tab, what) => { await tab.run((w) => window.__open[w](), what); await sleep(500); };
+const nowPlays = (tab) => tab.run(() => navigator.mediaSession.metadata?.title);
+
+/** Send in the open window, and compare: the payments, and the song that the records, the note and BoostBox name. */
+async function sendNow(lane, tab, want, title, what) {
+  await tab.run(() => { window.__notes.length = window.__boxes.length = 0; });
+  await tab.type(MESSAGE);
+  check(lane, await tab.press('^Send'), `${what}: there is a Send`);
+  equalPays(lane, await tab.paid(lane, want.length), want, what);
+  const posted = await tab.run(() => window.__notes.concat(window.__boxes).map((x) => JSON.stringify(x)));
+  check(lane, posted.length === 2 && posted.every((p) => p.includes(`"${title}"`)), `${what}: the note and BoostBox name ${title}`);
+}
+
+lanes.songChange = async (lane, context) => {
+  const tab = await openTab(context, { webln: true, screen: PHONE, fixtures: true });
+  const click = (title) => tab.run((t) => document.querySelector(`button[title="${t}"]`).click(), title);
+  const [one, two] = [['E2E Old 1', 'track-1'], ['E2E Old 2', 'track-2']];
+  for (const [what, before, change, [title, id], after] of [
+    ['the song ends', () => {}, endSong, one, two[0]],
+    ['the lock screen or a media key goes on', () => {}, () => media(tab, 'nexttrack'), one, two[0]],
+    ['the lock screen or a media key goes back', () => media(tab, 'nexttrack'), () => media(tab, 'previoustrack'), two, one[0]],
+    // Math.random picks the second of the three songs
+    ['the song ends, with Shuffle', () => click('Toggle shuffle'), async () => { await tab.run(() => { Math.random = () => 0.4; }); await endSong(tab); }, one, two[0]],
+    ['the song ends, with Repeat', () => click('Toggle repeat'), endSong, one, one[0]],
+    ['the song ends, with the auto boost on', () => tab.run(() => document.querySelector('button[title^="Auto boost disabled"]').click()), async () => { await endSong(tab); equalPays(lane, await tab.paid(lane, 2), PAYS.old(25, 'track-1'), 'the auto boost pays the song that ended'); }, one, two[0]],
+  ]) {
+    await tab.go('/album/e2e-old', boostButton);
+    await playAlbum(tab);
+    await openNowPlaying(tab);
+    await before();
+    await sleep(300);
+    await playAt(tab, 42);
+    await songBoost(tab);
+    await tab.waitWin('^Send 50 sats');
+    const opened = await windowNames(tab);
+    await change(tab);
+    await sleep(300);
+    await playAt(tab, 7);
+    await sleep(300);
+    check(lane, opened === title && await nowPlays(tab) === after && await windowNames(tab) === title, `${what}: ${await nowPlays(tab)} plays, and the window names ${await windowNames(tab)}`);
+    await sendNow(lane, tab, PAYS.old(50, id), title, what);
+    check(lane, tab.named === `${title} / ${title}` && tab.places === 'feed E2E Old at 42', `${what}: the records name the song, and the place in it (${tab.named}, ${tab.places})`);
+    check(lane, await tab.win() === null, `${what}: paid, and the window closes`);
+    await songBoost(tab);
+    await tab.waitWin('^Send 50 sats');
+    check(lane, await windowNames(tab) === after, `${what}: the next window is for the song that plays (${await windowNames(tab)})`);
+  }
+  await sendNow(lane, tab, PAYS.old(50, 'track-2'), 'E2E Old 2', 'the next window');
+
+  // The wallet and an address server still work on the boost when the song changes
+  await tab.go('/album/e2e-both', boostButton);
+  await playAlbum(tab);
+  await openNowPlaying(tab);
+  await songBoost(tab);
+  await tab.waitWin('^Send 50 sats');
+  await hold(tab, 'invoice');
+  await tab.type(MESSAGE);
+  await tab.press('^Send');
+  await sleep(500);
+  await media(tab, 'nexttrack');
+  await sleep(500);
+  const running = await tab.win();
+  check(lane, await nowPlays(tab) === 'E2E Both 2' && /^Processing/.test(running?.button) && await windowNames(tab) === 'E2E Both 1', `a payment runs and the song changes: the window stays on it (${running?.button}, ${await windowNames(tab)})`);
+  await release(tab, 'invoice');
+  equalPays(lane, await tab.paid(lane, 5), PAYS.both(25, 15, 5, 5), 'a payment runs and the song changes');
+  check(lane, await tab.win() === null && (await tab.toasts()).length === 0, `paid: the window closes, with no toast (${await tab.toasts()})`);
+};
+
+lanes.lateAlbum = async (lane, context) => {
+  const tab = await openTab(context, { webln: true, screen: PHONE, fixtures: true });
+  const home = () => tab.go('/', () => document.querySelectorAll('button[aria-label^="Boost "]').length > 3);
+  const play = async (album) => {
+    await tab.run((a) => document.querySelector(`[aria-label^="View album details for ${a}"] button[aria-label^="Play "]`).click(), album);
+    await openNowPlaying(tab);
+    await sleep(300);
+  };
+  // The data of the first album comes when the second one plays already
+  await home();
+  await hold(tab, 'e2e-old');
+  await play('E2E Old');
+  await tab.run(() => document.querySelector('button[title=Close]').click());
+  await sleep(500);
+  await play('E2E Nobody');
+  await release(tab, 'e2e-old');
+  await songBoost(tab);
+  const box = await tab.waitWin('^(Send|Connect)');
+  check(lane, await windowNames(tab) === 'E2E Nobody 1' && box.disabled && /names nobody to pay/.test(box.status), `the data of another album comes late: its artist is not paid for this song (${box.button}, "${box.status}")`);
+  await tab.press('^Send');
+  equalPays(lane, await tab.paid(lane, 0), [], 'and the wallet gets nothing');
+
+  // The data of the own album comes when the window is open already, and after it the next song starts
+  await home();
+  await hold(tab, 'e2e-both');
+  await play('E2E Both');
+  await playAt(tab, 42);
+  await songBoost(tab);
+  await tab.waitWin('^Send 50 sats');
+  await release(tab, 'e2e-both');
+  await media(tab, 'nexttrack');
+  await sleep(300);
+  await sendNow(lane, tab, PAYS.both(25, 15, 5, 5), 'E2E Both 1', 'the data of the album comes late');
+  check(lane, tab.named === 'E2E Both 1 / E2E Both 1' && tab.places === 'feed E2E Both at 42', `the records name the song and its feed (${tab.named}, ${tab.places})`);
+
+  // A song that names nobody, and the album data brings a payee: as before, the window then offers Send
+  await home();
+  await hold(tab, 'e2e-nobody');
+  await play('E2E Nobody');
+  await songBoost(tab);
+  const early = await tab.waitWin('^(Send|Connect)');
+  await media(tab, 'nexttrack');
+  await tab.run(() => { window.__fixtures.find((a) => a.title === 'E2E Nobody').value = window.__fixtures.find((a) => a.title === 'E2E Old').value; });
+  await release(tab, 'e2e-nobody');
+  check(lane, early.disabled && !(await tab.win()).disabled, `nobody to pay, until the data of its album names somebody (${early.status})`);
+  await sendNow(lane, tab, PAYS.old(50, 'album-id'), 'E2E Nobody 1', 'the payees come with the album data');
+};
+
+lanes.otherWindows = async (lane, context) => {
+  const tab = await openTab(context, { webln: true, screen: DESKTOP, fixtures: true });
+  const stays = async (open, want, title, what, change = () => media(tab, 'nexttrack')) => {
+    await open();
+    await tab.waitWin('^Send 50 sats');
+    const was = await nowPlays(tab);
+    await change();
+    await sleep(500);
+    check(lane, was !== await nowPlays(tab) && await windowNames(tab) === title, `${what}: ${await nowPlays(tab)} plays after ${was}, and the window names ${await windowNames(tab)}`);
+    await sendNow(lane, tab, want, title, `${what}, the song changed`);
+  };
+  await tab.go('/album/e2e-old', boostButton);
+  await playAlbum(tab);
+  await sleep(500);
+  await stays(() => openAlbum(tab), PAYS.old(50, 'album-id'), 'E2E Old', 'the album page, the album', () => endSong(tab));
+  await tab.run(() => window.__media.previoustrack());
+  await sleep(300);
+  await stays(() => openSong(tab, 0), PAYS.old(50, 'track-1'), 'E2E Old 1', 'the album page, a song', () => endSong(tab));
+
+  await tab.go('/', () => document.querySelectorAll('button[aria-label^="Boost "]').length > 3);
+  const card = (title, button) => tab.run((t, b) => document.querySelector(`[aria-label^="View album details for ${t}"] button[aria-label^="${b} "]`).click(), title, button);
+  await card('E2E Old', 'Play');
+  await openNowPlaying(tab);
+  await tab.run(() => document.querySelector('button[title=Close]').click());
+  await sleep(500);
+  await stays(() => card('E2E New', 'Boost'), PAYS.new(45, 5), 'E2E New', 'the home page, an album');
+  await media(tab, 'previoustrack');
+  await tab.run(() => [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Video').click());
+  await tab.until(() => !!document.querySelector('button[title="Boost this video"]'));
+  await stays(() => tab.run(() => [...document.querySelectorAll('.group')].find((x) => x.textContent.includes('E2E Both')).querySelector('button[title="Boost this video"]').click()), PAYS.old(50, 'video'), 'E2E Both 2', 'the home page, a video');
+};
 
 lanes.autoBoost = async (lane, context) => {
   const tab = await openTab(context, { webln: true, screen: PHONE, fixtures: true });
