@@ -13,7 +13,7 @@ interface RangeSliderProps {
   /** What one press of an arrow key adds, in the unit of `value`. */
   keyStep: number;
   valueText: string;
-  /** For time: a key that is held down stops one step before the end. Auto boost pays at each end of a song. */
+  /** For time: a key that is held down stops one step before the end, and does not end song after song. */
   holdStopsBeforeEnd?: boolean;
   onChange: (value: number) => void;
   /** Size and margins of the bar that people see. */
@@ -64,7 +64,7 @@ export default function RangeSlider({
     // Not back, when the song itself is past that point
     const limit = holdStopsBeforeEnd && e.repeat ? Math.max(value, top - keyStep) : top;
     const next = Math.max(0, Math.min(limit, value + move));
-    // At the end already: a second seek there would end the song, and pay an auto boost, once more
+    // At the end already: a second seek there would end the song once more
     if (next !== value) onChange(next);
   };
 

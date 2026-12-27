@@ -7,6 +7,18 @@ import { boostProblemOf, boostProblemText, fromWebln, type BoostProblem } from '
 import { whyNobodyIsPaid, type PaymentRecipient } from '@/lib/payment-recipients';
 import { payAddressWithWebln, paySiteFee } from '@/lib/site-fee';
 
+/** A seek into this many last seconds of a song is a jump to its end: that end pays no auto boost. */
+const END_SECONDS = 10;
+
+/**
+ * Did a seek to `time` skip to the end of the song? An auto boost is for a song that was heard to its end.
+ * Until 2026-12-26 each `ended` event paid, so with Repeat on the knob of the seek bar, moved about at the
+ * end, paid 40 times in a second. A song shorter than 20 seconds counts its second half as the end.
+ */
+export function isSeekToEnd(time: number, duration: number): boolean {
+  return Number.isFinite(duration) && time > 0 && time >= duration - Math.min(END_SECONDS, duration / 2);
+}
+
 /**
  * Records for one auto-boost keysend, as UTF-8 text keyed by TLV type: the shape WebLN
  * keysend takes, because the wallet encodes each value itself. This used to put hex

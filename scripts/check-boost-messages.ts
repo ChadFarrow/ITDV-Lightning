@@ -674,7 +674,15 @@ async function checkBoostRuns() {
 
 // --- Auto boost (utils/payment-utils.ts) --------------------------------------------
 async function checkAutoBoost() {
-  const { makeAutoBoostPayment } = await import('../utils/payment-utils');
+  const { isSeekToEnd, makeAutoBoostPayment } = await import('../utils/payment-utils');
+  // A seek to the end of a song pays no auto boost. The jump back to 0 of Repeat is no such seek
+  for (const [time, duration, want] of [[0, 245, false], [230, 245, false], [234.9, 245, false], [235, 245, true], [245, 245, true], [0, 8, false], [3.9, 8, false], [4, 8, true], [5, NaN, false], [5, Infinity, false], [0, 0, false]] as const) {
+    equal(isSeekToEnd(time, duration), want, `a seek to ${time} s of ${duration} s is ${want ? 'a' : 'no'} skip to the end`);
+  }
+  // The two places that no unit test can reach; scripts/e2e-keyboard.mjs (lane held) and e2e-boost-runs.mjs (lane late) drive them
+  const read = (path: string) => readFileSync(path, 'utf8');
+  check(/addEventListener\('seeking', handleSeeking\)/.test(read('contexts/AudioContext.tsx')) && /if \(!skippedToEndRef\.current\) \{\s+toldSkipRef\.current = null;\s+triggerAutoBoost\(/.test(read('contexts/AudioContext.tsx')), 'the end of a song asks for the skip before it pays');
+  check(/onKeyDown=\{\(e\) => \{ if \(e\.repeat && e\.key === 'Enter'\) e\.preventDefault\(\); \}\}\s+onClick=\{run \? putAway : handlePayment\}/.test(read('components/BitcoinConnect.tsx')), 'a held Enter does not press Send');
   const { LNURLService } = await import('../lib/lnurl-service');
   type Keysend = { destination: string; amount: number; customRecords: Record<string, string> };
   let sent: Keysend[] = [];

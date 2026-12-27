@@ -253,7 +253,7 @@ async function openTab(browserContextId, { webln, screen, fixtures = false }) {
     return undefined;
   };
   const tab = {
-    run, until,
+    run, until, cdp,
     go: async (path, ready) => {
       await cdp('Page.navigate', { url: BASE + path });
       if (!await until(ready, [], 30000)) throw new Error(`${path} did not get ready`);
@@ -474,6 +474,31 @@ const lanes = {
     await tab.press('^Send');
     await sleep(1000);
     check(lane, await tab.asked() > rows, 'the next tap on Send boosts');
+
+    // Enter held down on "I looked in my wallet": the browser clicks again and again, and Send is in the same place
+    await tab.waitWin('^I looked', 12000);
+    await sleep(1100);
+    const sent = await tab.asked();
+    await tab.run(() => [...document.querySelectorAll('button')].filter((x) => /^I looked/.test(x.textContent.trim())).pop().focus());
+    const enter = { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 };
+    for (let i = 0; i < 60; i++) { await tab.cdp('Input.dispatchKeyEvent', { type: 'keyDown', ...enter, text: '\r', autoRepeat: i > 0 }); await sleep(30); }
+    await tab.cdp('Input.dispatchKeyEvent', { type: 'keyUp', ...enter });
+    const held = await tab.win();
+    check(lane, /^Send/.test(held.button) && await tab.asked() === sent, `Enter held down on "I looked in my wallet" for 2 seconds sends nothing (${held.button})`);
+    // A held Tab goes on from the button. Shift+Tab first, so that the held Tab comes in on it
+    const tabKey = (type, more) => tab.cdp('Input.dispatchKeyEvent', { type, key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9, ...more });
+    const inFocus = () => tab.run(() => document.activeElement.textContent.trim());
+    await tabKey('rawKeyDown', { modifiers: 8 });
+    await tabKey('keyUp', { modifiers: 8 });
+    const passed = [];
+    for (let i = 0; i < 3; i++) { await tabKey('rawKeyDown', { autoRepeat: i > 0 }); passed.push(await inFocus()); }
+    await tabKey('keyUp');
+    check(lane, /^Send/.test(passed[0]) && !/^Send/.test(passed[1]), `Tab held down goes on from the button (${JSON.stringify(passed)})`);
+    await tab.run(() => [...document.querySelectorAll('button')].filter((x) => /^Send/.test(x.textContent.trim())).pop().focus());
+    await tab.cdp('Input.dispatchKeyEvent', { type: 'keyDown', ...enter, text: '\r' });
+    await tab.cdp('Input.dispatchKeyEvent', { type: 'keyUp', ...enter });
+    await sleep(1000);
+    check(lane, await tab.asked() > sent, 'and a new press of Enter on Send boosts');
   },
 
   async refused(lane, context) {
