@@ -13,6 +13,7 @@ import { VideoProvider } from '@/contexts/VideoContext'
 import { BitcoinConnectProvider } from '@/contexts/BitcoinConnectContext'
 import { LightningProvider } from '@/contexts/LightningContext'
 import GlobalNowPlayingBar from '@/components/GlobalNowPlayingBar'
+import Announcer from '@/components/Announcer'
 
 
 
@@ -63,7 +64,8 @@ export const metadata: Metadata = {
 export const viewport = {
   width: 'device-width',
   initialScale: 1,
-  maximumScale: 1,
+  // No maximumScale: people must be able to zoom. The text of a field is 16 px on a phone, so that iOS
+  // does not zoom into the field by itself.
   themeColor: '#1f2937',
   viewportFit: 'cover',
 }
@@ -140,6 +142,7 @@ export default async function RootLayout({
                   </div>
                   <GlobalNowPlayingBar />
                   <ToastContainer />
+                  <Announcer />
                 </BitcoinConnectProvider>
                 </VideoProvider>
               </AudioProvider>

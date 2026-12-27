@@ -210,7 +210,7 @@ export default function PublisherDetailClient({ publisherName, initialPublisher 
         {(publisherArtwork || publisher.albums[0]?.coverArt) && (
           <Image
             src={publisherArtwork || publisher.albums[0].coverArt}
-            alt={`${publisher.name} background`}
+            alt=""
             fill
             className="object-cover w-full h-full"
             priority
@@ -253,6 +253,7 @@ export default function PublisherDetailClient({ publisherName, initialPublisher 
           </div>
         </header>
 
+        <main>
         {/* Artist Hero Section */}
         <div className="container mx-auto px-4 py-8">
           <div className="max-w-4xl mx-auto">
@@ -326,7 +327,7 @@ export default function PublisherDetailClient({ publisherName, initialPublisher 
                         />
                         
                         {/* Play Button Overlay */}
-                        <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                        <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 has-[:focus-visible]:opacity-100 transition-opacity flex items-center justify-center">
                           <button
                             onClick={(e) => handlePlayAlbum(album, e)}
                             className="p-3 bg-white text-black rounded-full hover:scale-110 transition-transform shadow-lg"
@@ -352,6 +353,7 @@ export default function PublisherDetailClient({ publisherName, initialPublisher 
             </div>
           </div>
         </div>
+        </main>
 
         {/* Bottom spacing for audio player */}
         <div className="h-24" />

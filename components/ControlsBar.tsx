@@ -55,7 +55,9 @@ const ControlsBar = memo(function ControlsBar({
   resultLabel = 'results',
 }: ControlsBarProps) {
   return (
-    <div className={`bg-white/5 backdrop-blur-sm rounded-xl border border-white/10 ${className}`}>
+    // Dark, because the picture of the page is behind it: gray-400 on its lightest part is 4.98:1
+    // (measured on the home page by scripts/e2e-keyboard.mjs)
+    <div className={`bg-black/50 backdrop-blur-sm rounded-xl border border-white/10 ${className}`}>
       {/* Mobile Layout - Stacked */}
       <div className="block sm:hidden">
         {/* First Row - Filters */}
@@ -66,6 +68,7 @@ const ControlsBar = memo(function ControlsBar({
                 <button
                   key={filter.value}
                   onClick={() => onFilterChange(filter.value)}
+                  aria-pressed={activeFilter === filter.value}
                   className={`px-2 py-1 rounded text-xs font-medium whitespace-nowrap transition-all touch-manipulation flex-shrink-0 ${
                     activeFilter === filter.value
                       ? 'bg-white/20 text-white shadow-sm'
@@ -96,7 +99,7 @@ const ControlsBar = memo(function ControlsBar({
             {showShuffleAll && onShuffleAll && (
               <button
                 onClick={onShuffleAll}
-                className="bg-gradient-to-r from-green-500 to-blue-500 hover:from-green-600 hover:to-blue-600 text-white px-3 py-1.5 rounded-lg transition-all touch-manipulation shadow-lg hover:shadow-xl active:scale-95 text-sm font-medium"
+                className="bg-gradient-to-r from-green-700 to-blue-600 hover:from-green-800 hover:to-blue-700 text-white px-3 py-1.5 rounded-lg transition-all touch-manipulation shadow-lg hover:shadow-xl active:scale-95 text-sm font-medium"
                 title="Shuffle All Tracks"
               >
                 <Shuffle className="w-4 h-4 inline mr-1" />
@@ -117,10 +120,11 @@ const ControlsBar = memo(function ControlsBar({
 
             {/* View Toggle */}
             {showViewToggle && (
-              <div className="flex items-center bg-white/10 rounded-lg p-1 border border-white/10">
+              <div className="flex items-center bg-white/10 rounded-lg p-0.5 border border-white/10">
                 <button
                   onClick={() => onViewChange('grid')}
-                  className={`p-1 rounded transition-all touch-manipulation ${
+                  aria-pressed={viewType === 'grid'}
+                  className={`p-2 rounded transition-all touch-manipulation ${
                     viewType === 'grid' 
                       ? 'bg-white/20 text-white shadow-sm' 
                       : 'text-gray-400 hover:text-white active:bg-white/10'
@@ -131,7 +135,8 @@ const ControlsBar = memo(function ControlsBar({
                 </button>
                 <button
                   onClick={() => onViewChange('list')}
-                  className={`p-1 rounded transition-all touch-manipulation ${
+                  aria-pressed={viewType === 'list'}
+                  className={`p-2 rounded transition-all touch-manipulation ${
                     viewType === 'list' 
                       ? 'bg-white/20 text-white shadow-sm' 
                       : 'text-gray-400 hover:text-white active:bg-white/10'
@@ -159,6 +164,7 @@ const ControlsBar = memo(function ControlsBar({
                   <button
                     key={filter.value}
                     onClick={() => onFilterChange(filter.value)}
+                    aria-pressed={activeFilter === filter.value}
                     className={`px-3 py-1.5 rounded-lg text-sm font-medium whitespace-nowrap transition-all touch-manipulation ${
                       activeFilter === filter.value
                         ? 'bg-white/20 text-white shadow-sm'
@@ -186,7 +192,7 @@ const ControlsBar = memo(function ControlsBar({
           {showShuffleAll && onShuffleAll && (
             <button
               onClick={onShuffleAll}
-              className="bg-gradient-to-r from-green-500 to-blue-500 hover:from-green-600 hover:to-blue-600 text-white px-3 py-1.5 rounded-lg transition-all touch-manipulation shadow-lg hover:shadow-xl active:scale-95 text-sm font-medium"
+              className="bg-gradient-to-r from-green-700 to-blue-600 hover:from-green-800 hover:to-blue-700 text-white px-3 py-1.5 rounded-lg transition-all touch-manipulation shadow-lg hover:shadow-xl active:scale-95 text-sm font-medium"
               title="Shuffle All Tracks"
             >
               <Shuffle className="w-4 h-4 inline mr-1" />
@@ -210,6 +216,7 @@ const ControlsBar = memo(function ControlsBar({
             <div className="flex items-center bg-white/10 rounded-lg p-1 border border-white/10">
               <button
                 onClick={() => onViewChange('grid')}
+                aria-pressed={viewType === 'grid'}
                 className={`p-1.5 rounded transition-all touch-manipulation ${
                   viewType === 'grid' 
                     ? 'bg-white/20 text-white shadow-sm' 
@@ -221,6 +228,7 @@ const ControlsBar = memo(function ControlsBar({
               </button>
               <button
                 onClick={() => onViewChange('list')}
+                aria-pressed={viewType === 'list'}
                 className={`p-1.5 rounded transition-all touch-manipulation ${
                   viewType === 'list' 
                     ? 'bg-white/20 text-white shadow-sm' 

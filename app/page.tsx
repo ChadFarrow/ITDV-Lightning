@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef, Suspense, lazy, useCallback, useMemo } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
+import Dialog from '@/components/Dialog';
 import { useRouter } from 'next/navigation';
 import LoadingSpinner from '@/components/LoadingSpinner';
 import { getVersionString } from '@/lib/version';
@@ -13,7 +14,7 @@ import { useLightning } from '@/contexts/LightningContext';
 import { toast } from '@/components/Toast';
 import { preloadCriticalColors } from '@/lib/performance-utils';
 import dynamic from 'next/dynamic';
-import { Zap, Video, Play, Info } from 'lucide-react';
+import { Zap, Video, Play, Info, X } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { isLightningEnabled } from '@/lib/feature-flags';
 import { safeLocalStorage } from '@/lib/safe-storage';
@@ -173,6 +174,13 @@ export default function HomePage() {
     setShowBoostModal(true);
   }, []);
   
+  // The close button and Escape. A payment that runs goes on (lib/boost-runs.ts)
+  const closeBoost = () => {
+    setShowBoostModal(false);
+    setSelectedAlbum(null);
+  };
+  const closeVideoBoost = () => setBoostVideo(null);
+
   // Handle boost success
   const handleBoostSuccess = (response: any, problem?: string) => {
     setShowBoostModal(false);
@@ -948,7 +956,7 @@ export default function HomePage() {
       <div className="fixed inset-0 z-0">
         <Image
           src="/bloodshot-lies-big.png"
-          alt="Bloodshot Lies Album Art"
+          alt=""
           fill
           className="object-cover w-full h-full"
           loading="eager"
@@ -971,6 +979,7 @@ export default function HomePage() {
                 <div className="flex items-center gap-4">
                   <button
                     onClick={() => setIsSidebarOpen(!isSidebarOpen)}
+                    aria-expanded={isSidebarOpen}
                     className="p-2 rounded-lg bg-gray-800/50 hover:bg-gray-700/50 transition-colors"
                     aria-label="Toggle menu"
                   >
@@ -1016,6 +1025,7 @@ export default function HomePage() {
                 <div className="absolute left-0 flex items-center gap-4">
                   <button
                     onClick={() => setIsSidebarOpen(!isSidebarOpen)}
+                    aria-expanded={isSidebarOpen}
                     className="p-2 rounded-lg bg-gray-800/50 hover:bg-gray-700/50 transition-colors"
                     aria-label="Toggle menu"
                   >
@@ -1078,8 +1088,23 @@ export default function HomePage() {
         </header>
         
         {/* Sidebar */}
-        <div className={`fixed top-0 left-0 h-full w-80 bg-gray-900/95 backdrop-blur-sm transform transition-transform duration-300 z-50 border-r border-gray-700 pointer-events-auto ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}>
+        <Dialog
+          label="Menu"
+          isOpen={isSidebarOpen}
+          onClose={() => setIsSidebarOpen(false)}
+          className={`fixed top-0 left-0 h-full w-80 bg-gray-900/95 backdrop-blur-sm transform transition-transform duration-300 z-50 border-r border-gray-700 pointer-events-auto ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}
+        >
           <div className="p-4 pt-16 flex flex-col h-full">
+            {/* The menu button of the header is out of reach now, and a phone has no Escape key */}
+            <button
+              type="button"
+              aria-label="Close menu"
+              onClick={() => setIsSidebarOpen(false)}
+              style={{ top: 'max(0.75rem, env(safe-area-inset-top))' }}
+              className="absolute right-3 w-11 h-11 flex items-center justify-center rounded-lg text-gray-300 hover:text-white hover:bg-gray-800/50 transition-colors"
+            >
+              <X className="w-5 h-5" />
+            </button>
             <h2 className="text-lg font-bold mb-4">Menu</h2>
             
             <div className="mb-4 space-y-1">
@@ -1128,11 +1153,12 @@ export default function HomePage() {
               </div>
             </div>
           </div>
-        </div>
+        </Dialog>
         
         {/* Overlay */}
         {isSidebarOpen && (
           <div 
+            data-behind-dialog="pointer"
             className="fixed top-0 right-0 bottom-0 bg-black/50 z-40 pointer-events-auto" 
             style={{ left: '320px' }}
             onClick={() => {
@@ -1142,7 +1168,7 @@ export default function HomePage() {
         )}
         
         {/* Main Content */}
-        <div className="container mx-auto px-3 sm:px-6 py-6 sm:py-8 pb-28">
+        <main className="container mx-auto px-3 sm:px-6 py-6 sm:py-8 pb-28">
           {isLoading ? (
             <div className="flex flex-col items-center justify-center py-12 gap-4">
               <LoadingSpinner 
@@ -1205,11 +1231,19 @@ export default function HomePage() {
                             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
                             priority={index < 8}
                           />
-                          <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                            <div className="bg-white/20 backdrop-blur-sm rounded-full p-3">
+                          <button
+                            type="button"
+                            aria-label={`Play video ${track.title}`}
+                            onClick={(e) => {
+                              e.stopPropagation(); // The card has a click handler too
+                              handlePlayVideo(track);
+                            }}
+                            className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity flex items-center justify-center"
+                          >
+                            <span className="bg-white/20 backdrop-blur-sm rounded-full p-3">
                               <Play className="w-6 h-6 text-white fill-white" />
-                            </div>
-                          </div>
+                            </span>
+                          </button>
                           {/* Video Badge */}
                           <div className="absolute top-2 right-2 bg-purple-500/90 backdrop-blur-sm rounded-full px-2 py-1 flex items-center gap-1">
                             <Video className="w-3 h-3 text-white" />
@@ -1235,6 +1269,7 @@ export default function HomePage() {
                                   }}
                                   className="inline-flex items-center gap-1 bg-gradient-to-r from-yellow-500 to-orange-600 text-white px-2 py-1 rounded text-xs font-medium transition-all duration-200 hover:from-yellow-400 hover:to-orange-500 hover:shadow-lg transform hover:scale-105 active:scale-95"
                                   title="Boost this video"
+                                  aria-label={`Boost ${track.title}`}
                                 >
                                   <Zap className="w-3 h-3" />
                                   <span className="hidden sm:inline">Boost</span>
@@ -1269,9 +1304,17 @@ export default function HomePage() {
                             className="object-cover"
                             sizes="64px"
                           />
-                          <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                          <button
+                            type="button"
+                            aria-label={`Play video ${track.title}`}
+                            onClick={(e) => {
+                              e.stopPropagation(); // The card has a click handler too
+                              handlePlayVideo(track);
+                            }}
+                            className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity flex items-center justify-center"
+                          >
                             <Play className="w-4 h-4 text-white fill-white" />
-                          </div>
+                          </button>
                           <div className="absolute top-1 right-1 bg-purple-500/90 backdrop-blur-sm rounded-full p-1">
                             <Video className="w-2.5 h-2.5 text-white" />
                           </div>
@@ -1297,6 +1340,7 @@ export default function HomePage() {
                                 }}
                                 className="inline-flex items-center gap-1 bg-gradient-to-r from-yellow-500 to-orange-600 text-white px-3 py-1.5 rounded-lg text-sm font-medium transition-all duration-200 hover:from-yellow-400 hover:to-orange-500 hover:shadow-lg transform hover:scale-105 active:scale-95"
                                 title="Boost this video"
+                                aria-label={`Boost ${track.title}`}
                               >
                                 <Zap className="w-4 h-4" />
                                 <span>Boost</span>
@@ -1528,6 +1572,7 @@ export default function HomePage() {
                           </button>
                         )}
                         <button
+                          aria-label="Close"
                           onClick={() => {
                             stopVideo();
                           }}
@@ -1585,12 +1630,16 @@ export default function HomePage() {
               )}
             </div>
           )}
-        </div>
+        </main>
       </div>
       
       {/* Boost Modal - Rendered outside of album cards - only show when Lightning is enabled */}
       {isLightningEnabled && showBoostModal && selectedAlbum && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
+        <Dialog
+          label={`Boost ${selectedAlbum.title}`}
+          onClose={closeBoost}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm animate-in fade-in duration-200"
+        >
           <div className="relative bg-gradient-to-b from-gray-900 to-black rounded-2xl shadow-2xl w-full sm:max-w-md max-h-[85vh] sm:max-h-[90vh] overflow-hidden animate-in zoom-in-95 duration-300">
             {/* Header with Album Art */}
             <div className="relative">
@@ -1603,11 +1652,9 @@ export default function HomePage() {
                 className="w-full h-32 sm:h-40 object-cover"
               />
               <button
-                onClick={() => {
-                  setShowBoostModal(false);
-                  setSelectedAlbum(null);
-                }}
+                onClick={closeBoost}
                 className="absolute top-4 right-4 z-20 p-2 bg-black/50 hover:bg-black/70 rounded-full transition-colors backdrop-blur-sm"
+                aria-label="Close"
               >
                 <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -1622,9 +1669,10 @@ export default function HomePage() {
             <div className="p-6 space-y-4 overflow-y-auto max-h-[calc(85vh-8rem)] sm:max-h-[calc(90vh-10rem)]">
               {/* Amount Input */}
               <div>
-                <label className="text-gray-400 text-sm font-medium">Amount</label>
+                <label htmlFor="home-boost-amount" className="text-gray-400 text-sm font-medium">Amount</label>
                 <div className="flex items-center gap-3 mt-2">
                   <input
+                    id="home-boost-amount"
                     type="number"
                     value={boostAmount}
                     onChange={(e) => setBoostAmount(Math.max(1, parseInt(e.target.value) || 1))}
@@ -1638,8 +1686,9 @@ export default function HomePage() {
               
               {/* Sender Name */}
               <div>
-                <label className="text-gray-400 text-sm font-medium">Your Name (Optional)</label>
+                <label htmlFor="home-boost-name" className="text-gray-400 text-sm font-medium">Your Name (Optional)</label>
                 <input
+                  id="home-boost-name"
                   type="text"
                   value={senderName}
                   onChange={(e) => {
@@ -1657,10 +1706,11 @@ export default function HomePage() {
               {/* Boostagram Message */}
               <div>
                 <div className="flex justify-between items-center mb-2">
-                  <label className="text-gray-400 text-sm font-medium">Message (Optional)</label>
+                  <label htmlFor="home-boost-message" className="text-gray-400 text-sm font-medium">Message (Optional)</label>
                   <span className="text-gray-500 text-xs">{boostMessage.length}/250</span>
                 </div>
                 <textarea
+                  id="home-boost-message"
                   value={boostMessage}
                   onChange={(e) => setBoostMessage(e.target.value)}
                   className="w-full px-4 py-3 bg-gray-800/50 border border-gray-700 text-white rounded-xl text-base resize-none focus:outline-none focus:ring-2 focus:ring-yellow-500 focus:border-transparent"
@@ -1674,6 +1724,7 @@ export default function HomePage() {
               <div className="mt-4">
                 <button
                   onClick={() => setShowSplits(!showSplits)}
+                  aria-expanded={showSplits}
                   className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-gray-800/50 hover:bg-gray-700/50 border border-gray-700 text-gray-300 rounded-xl text-sm font-medium transition-colors"
                 >
                   <Info className="w-4 h-4" />
@@ -1765,12 +1816,16 @@ export default function HomePage() {
               />
             </div>
           </div>
-        </div>
+        </Dialog>
       )}
 
       {/* Video Boost Modal */}
       {isLightningEnabled && boostVideo && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
+        <Dialog
+          label={`Boost ${boostVideo.title}`}
+          onClose={closeVideoBoost}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm animate-in fade-in duration-200"
+        >
           <div className="relative bg-gradient-to-b from-gray-900 to-black rounded-2xl shadow-2xl w-full sm:max-w-md max-h-[85vh] sm:max-h-[90vh] overflow-hidden animate-in zoom-in-95 duration-300">
             {/* Header with Video Art */}
             <div className="relative h-48 sm:h-64 bg-gradient-to-b from-gray-800 to-black">
@@ -1785,10 +1840,9 @@ export default function HomePage() {
               )}
               <div className="absolute inset-0 bg-gradient-to-t from-black via-black/50 to-transparent" />
               <button
-                onClick={() => {
-                  setBoostVideo(null);
-                }}
+                onClick={closeVideoBoost}
                 className="absolute top-4 right-4 z-20 p-2 bg-black/50 hover:bg-black/70 rounded-full transition-colors backdrop-blur-sm"
+                aria-label="Close"
               >
                 <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -1804,9 +1858,10 @@ export default function HomePage() {
             <div className="p-6 overflow-y-auto max-h-[calc(85vh-16rem)] sm:max-h-[calc(90vh-16rem)]">
               {/* Boost Amount */}
               <div className="mb-4">
-                <label className="block text-gray-400 text-sm font-medium mb-2">Amount (sats)</label>
+                <label htmlFor="home-video-boost-amount" className="block text-gray-400 text-sm font-medium mb-2">Amount (sats)</label>
                 <div className="flex items-center gap-2">
                   <input
+                    id="home-video-boost-amount"
                     type="number"
                     value={videoBoostAmount}
                     onChange={(e) => setVideoBoostAmount(Math.max(1, parseInt(e.target.value) || 1))}
@@ -1820,8 +1875,9 @@ export default function HomePage() {
 
               {/* Sender Name */}
               <div className="mb-4">
-                <label className="block text-gray-400 text-sm font-medium mb-2">Your Name (Optional)</label>
+                <label htmlFor="home-video-boost-name" className="block text-gray-400 text-sm font-medium mb-2">Your Name (Optional)</label>
                 <input
+                  id="home-video-boost-name"
                   type="text"
                   value={senderName}
                   onChange={(e) => {
@@ -1839,10 +1895,11 @@ export default function HomePage() {
               {/* Boostagram Message */}
               <div>
                 <div className="flex justify-between items-center mb-2">
-                  <label className="text-gray-400 text-sm font-medium">Message (Optional)</label>
+                  <label htmlFor="home-video-boost-message" className="text-gray-400 text-sm font-medium">Message (Optional)</label>
                   <span className="text-gray-500 text-xs">{videoBoostMessage.length}/250</span>
                 </div>
                 <textarea
+                  id="home-video-boost-message"
                   value={videoBoostMessage}
                   onChange={(e) => setVideoBoostMessage(e.target.value)}
                   className="w-full px-4 py-3 bg-gray-800/50 border border-gray-700 text-white rounded-xl text-base resize-none focus:outline-none focus:ring-2 focus:ring-yellow-500 focus:border-transparent"
@@ -1856,6 +1913,7 @@ export default function HomePage() {
               <div className="mt-4">
                 <button
                   onClick={() => setShowVideoSplits(!showVideoSplits)}
+                  aria-expanded={showVideoSplits}
                   className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-gray-800/50 hover:bg-gray-700/50 border border-gray-700 text-gray-300 rounded-xl text-sm font-medium transition-colors"
                 >
                   <Info className="w-4 h-4" />
@@ -1948,7 +2006,7 @@ export default function HomePage() {
               />
             </div>
           </div>
-        </div>
+        </Dialog>
       )}
     </div>
   );

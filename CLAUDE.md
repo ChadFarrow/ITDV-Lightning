@@ -61,6 +61,7 @@ The architecture notes are in `docs/`, one doc per area. They hold the reasons b
 | [`docs/boosts-page.md`](docs/boosts-page.md) | `app/boosts/page.tsx`, `components/StreamsTab.tsx`, `lib/boostr-note.ts` (`parseBoostrNote`; change it together with boostbox's `->note-content`), `lib/boost-dedupe.ts` (`sameBoost`, `isHelipadStream`), `lib/itdv-feeds.ts`, `lib/helipad-storage.ts`, `lib/stream-records.ts`, `app/api/helipad-webhook/route.ts`, `app/api/helipad-boosts/route.ts`, `app/api/streams/route.ts`, `POSTGRES_URL`, `HELIPAD_AUTH_TOKEN`, `BOOSTBOT_WEBHOOK_TOKEN`, the localStorage keys `boosts_cache_v3` and `boosts_tab_v1`, `scripts/check-boostr-notes.ts`, `scripts/check-streams.ts`. Never render a Boostr note's `r` tag; never log a webhook body |
 | [`docs/wallet-storage.md`](docs/wallet-storage.md) | `lib/wallet-secret-store.ts` (the encrypted store and the migration out of localStorage), `lib/bitcoin-connect-loader.ts` (the only place that imports `@getalby/bitcoin-connect`; `persistConnection: false`), `lib/http-url.ts` (http(s) only for feed links; the parser, the album page's funding links and the admin discover links use it), `lib/nwc-service.ts` (`connect`, `disconnect`, `getNWCService`), `hooks/useNWC.ts`, `contexts/BitcoinConnectContext.tsx`, the wallet parts of `components/BitcoinConnect.tsx`, `scripts/check-wallet-store.ts`, and any code that stores a wallet secret. Never write an NWC string or a connector config to localStorage, sessionStorage or a window global; never import Bitcoin Connect outside the loader; a `#?nwc=` link must never replace a saved wallet (`autoConnect`). The migration is one-way: fix forward |
 | [`docs/react-hooks.md`](docs/react-hooks.md) | Every file in `contexts/`, `hooks/` and `lib/hooks/`, any `useEffect`, `useCallback` or `useMemo` dependency list (in `utils/` too), `.eslintrc.json` (`react-hooks/exhaustive-deps` is an error, and so is `logger.component()` inside a function: it made every page with a video render without end), `components/CDNImage.tsx` (timer handles are refs), `loadAlbumsData` and the bootstrap effect in `app/page.tsx`, `app/publisher/[name]/PublisherDetailClient.tsx`, `boostsRef` in `app/boosts/page.tsx`. A function in the `AudioContext` value is a `useCallback` that reads only refs and setState; never add a blanket disable; declare a callback above every dependency array that names it |
+| [`docs/accessibility.md`](docs/accessibility.md) | `components/Dialog.tsx` (every pop-up; Escape runs the function of the close button; never `<dialog showModal()>` or `aria-modal`), `components/RangeSlider.tsx` (every seek and volume slider), `components/Announcer.tsx` and `lib/announce.ts` (the one live region of the player), the `viewport` in `app/layout.tsx` (no `maximumScale`), `scripts/e2e-keyboard.mjs`, and any new pop-up, slider, clickable row, text over the background picture or endless animation. A clickable row has a real `<button>` with the title in its name |
 | [`docs/player.md`](docs/player.md) | `contexts/VideoContext.tsx`, `components/VideoPlayer.tsx` (`externalIsPlaying`), `components/GlobalNowPlayingBar.tsx`, the global shuffle in `app/page.tsx`, and chapter tracks (`videoUrl` + `startTime` + `endTime`) |
 | [`docs/known-issues.md`](docs/known-issues.md) | Read before you report a finding as new: the old site Nostr key, `/api/albums` (`app/api/albums/route.ts`), `lib/db.ts`, `/api/admin/ensure-feed`, the per-instance rate limits, the broad `connect-src` of the Content-Security-Policy, the broken Lightning Node Connect connector, `data/optimized-images`, the stub routes under `app/api/admin/feeds/`, `components/AdminPanel.tsx`, and the boost gaps of 2026-11-16 (`payKeysend` in `lib/nwc-service.ts`, `deduplicateBoosts` in `lib/boost-dedupe.ts`). Never restore `add-to-hardcoded`, `clear-feeds` or `migrate-feeds`; never wire a new caller to `/api/albums` |
 
@@ -100,6 +101,7 @@ node --experimental-strip-types scripts/check-relay-publish.mjs   # relay publis
 node scripts/e2e-media-proxy.mjs <base-url>   # browser: proxied art, the big GIF, two tracks, 3 Cloudflare videos play, no CSP violation (needs internet)
 node scripts/e2e-csp.mjs <base-url>           # browser: CSP header, a blocked control, every page, the wallet dialog, a fake NWC boost over wss: (docs/csp.md)
 node scripts/e2e-video-back.mjs <base-url>    # browser: the ways out of a page with an open video (link, browser Back, close), and what the listener hears (docs/player.md; needs internet)
+node scripts/e2e-keyboard.mjs <base-url>      # browser: a visit with keys only, names and roles, contrast, zoom, the live region; no internet, no real wallet (docs/accessibility.md)
 node scripts/e2e-boost-runs.mjs <base-url>    # browser: a boost window closed, reloaded or left while a fake wallet pays; payee, sats and records of each payment (docs/boost-payments.md)
 STREAMS_TEST_DB=1 npx tsx scripts/check-streams-store.ts   # Helipad store, on a LOCAL database
 STREAMS_TEST_DB=1 npx tsx scripts/check-webhook.ts         # webhook tokens, filter, 503s, log lines (local DB)
@@ -181,7 +183,7 @@ every path with a word such as `api`, `boost`, `lightning`, `lnurl`, `nwc`, `pay
 `package.json`, `env.production`, the `.env.*` files and `.github/workflows/` — and every `.tsx`, `.css` and
 image outside `api/` and `scripts/` to ui and ux. The block adds what those words miss (found by running the
 router over `git ls-files` on 2026-11-28): the pages and components that build boosts and pay splits
-(`app/page.tsx`, `AlbumDetailClient.tsx`, `NowPlayingScreen.tsx`, `AlbumCard.tsx`, `BitcoinConnect.tsx`),
+(`app/page.tsx`, `AlbumDetailClient.tsx`, `NowPlayingScreen.tsx`, `AlbumCard.tsx`, `BitcoinConnect.tsx`, and `Dialog.tsx`, the close path of every boost window),
 the providers (`AudioContext` runs the auto boost), WebLN and BoostBox, the Nostr relay publish and the
 Boostr note reader, the Helipad store and the stream payment keys, the database, the admin pages and
 components, the GitHub committer, the Podcast Index client, the rest of the fetch path (`capped-body`,
@@ -198,7 +200,7 @@ pair is in git history only (vibe-kit `global.md`).
 {
   "security": [
     "app/page.tsx", "app/album/[id]/AlbumDetailClient.tsx", "app/layout.tsx", "app/admin/**",
-    "components/{AlbumCard,BitcoinConnect,NowPlayingScreen,AdminPanel,AddRSSFeed,ServiceWorkerRegistration}.tsx",
+    "components/{AlbumCard,BitcoinConnect,Dialog,NowPlayingScreen,AdminPanel,AddRSSFeed,ServiceWorkerRegistration}.tsx",
     "contexts/{AudioContext,BitcoinConnectContext,LightningContext}.tsx",
     "lib/webln-service.ts", "lib/boostbox-service.ts", "lib/boostbox-guard.ts", "lib/feature-flags.ts",
     "lib/outbound-guard.ts", "lib/relay-publish.ts", "lib/boostr-note.ts", "lib/csp.ts",

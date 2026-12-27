@@ -73,46 +73,6 @@ bc-button .sat {
     display: none; /* Chrome, Safari, Opera */
   }
 
-  /* Audio Player Slider Styles */
-  .slider {
-    -webkit-appearance: none;
-    appearance: none;
-    background: transparent;
-    cursor: pointer;
-  }
-
-  .slider::-webkit-slider-track {
-    background: #4b5563;
-    height: 4px;
-    border-radius: 2px;
-  }
-
-  .slider::-webkit-slider-thumb {
-    -webkit-appearance: none;
-    appearance: none;
-    background: #ffffff;
-    height: 12px;
-    width: 12px;
-    border-radius: 50%;
-    cursor: pointer;
-  }
-
-  .slider::-moz-range-track {
-    background: #4b5563;
-    height: 4px;
-    border-radius: 2px;
-    border: none;
-  }
-
-  .slider::-moz-range-thumb {
-    background: #ffffff;
-    height: 12px;
-    width: 12px;
-    border-radius: 50%;
-    cursor: pointer;
-    border: none;
-  }
-
   /* Large Slider Styles for Now Playing Screen */
   .slider-large::-webkit-slider-thumb {
     appearance: none;
@@ -198,4 +158,13 @@ bc-button .sat {
   .pt-ios {
     padding-top: calc(0.625rem + env(safe-area-inset-top));
   }
-} 
+}
+
+/* "Reduce motion" is on: nothing pulses, spins or bounces without end */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation: none !important;
+  }
+}

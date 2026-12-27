@@ -83,8 +83,8 @@ export function ToastContainer() {
   if (toasts.length === 0) return null;
   
   return (
-    // Above every boost window: the one of Now Playing is at z-[110]
-    <div className="fixed bottom-4 right-4 z-[120] max-w-[calc(100vw-2rem)] space-y-2">
+    // Above every boost window: the one of Now Playing is at z-[110]. "keep": components/Dialog.tsx
+    <div data-behind-dialog="keep" className="fixed bottom-4 right-4 z-[120] max-w-[calc(100vw-2rem)] space-y-2">
       {toasts.map(toast => (
         <ToastItem key={toast.id} toast={toast} onDismiss={dismissToast} />
       ))}

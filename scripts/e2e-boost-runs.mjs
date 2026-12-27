@@ -564,7 +564,8 @@ const lanes = {
     const cards = () => !!document.querySelector('button[aria-label^="Boost "]');
     await tab.go(`/${wallet.hash}`, cards);
     for (let i = 0; i < 100 && !wallet.asked('get_info').length; i++) await sleep(100);
-    const open = () => tab.run(() => document.querySelector('button[aria-label^="Boost "]').click());
+    // Not the first card: its payees can be addresses, and then the wallet gets no payment to leave without an answer
+    const open = () => tab.run(() => document.querySelector('button[aria-label="Boost Bloodshot Lies - The Album"]').click());
     await open();
     await tab.waitWin('^Send', 30000);
     await tab.press('^Send');
@@ -755,7 +756,7 @@ lanes.autoBoost = async (lane, context) => {
   const WHOLE = '25 sats + 2 sats site fee (27 sats in all)';
   const autoTitle = () => tab.run(() => document.querySelector('button[title^="Auto boost"]').title);
   const autoShot = async (name) => {
-    check(lane, await tab.run(() => document.documentElement.scrollWidth - document.documentElement.clientWidth) <= 0 && await tab.run(() => [...document.querySelectorAll('[role="status"]')].every((t) => { const r = t.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; })), `${name}: the toast fits on the phone`);
+    check(lane, await tab.run(() => document.documentElement.scrollWidth - document.documentElement.clientWidth) <= 0 && await tab.run(() => [...document.querySelectorAll('[role="status"]:not(.sr-only)')].every((t) => { const r = t.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; })), `${name}: the toast fits on the phone`);
     await tab.shot(name);
   };
   for (const [path, want, what] of [['e2e-old', PAYS.old(25, 'track-1'), 'old Wavlake feed'], ['e2e-new', PAYS.new(22, 2), 'new Wavlake feed'], ['e2e-both', PAYS.both(12, 7, 2, 2), 'both types']]) {
@@ -801,7 +802,7 @@ lanes.autoBoost = async (lane, context) => {
   equalPays(lane, await tab.paid(lane, 3), PAYS.new(22, 2), 'new Wavlake feed, played from the artist page');
 
   await tab.go('/', () => document.querySelectorAll('button[aria-label^="Boost "]').length > 3);
-  await tab.run(() => document.querySelector('[aria-label^="View album details for E2E New"] button[aria-label="Play"]').click());
+  await tab.run(() => document.querySelector('[aria-label^="View album details for E2E New"] button[aria-label^="Play "]').click());
   await openNowPlaying(tab);
   await turnOn();
   await sleep(300);

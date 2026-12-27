@@ -13,6 +13,8 @@ import { useBitcoinConnect } from '@/contexts/BitcoinConnectContext';
 import { recipientsFor } from '@/lib/payment-recipients';
 import { siteFeeNote } from '@/lib/site-fee';
 import confetti from 'canvas-confetti';
+import Dialog from '@/components/Dialog';
+import RangeSlider, { formatTime } from '@/components/RangeSlider';
 
 interface NowPlayingScreenProps {
   isOpen: boolean;
@@ -216,22 +218,10 @@ const NowPlayingScreen: React.FC<NowPlayingScreenProps> = ({ isOpen, onClose }) 
     loadColors(albumTitle, currentTrack);
   }, [isOpen, currentAlbum, currentTrack, loadColors]);
 
-  // Handle escape key
+  // The player can close below its boost window (a swipe down). It opens again without that window
   useEffect(() => {
-    const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-      }
-    };
-
-    if (isOpen) {
-      document.addEventListener('keydown', handleEscape);
-    }
-
-    return () => {
-      document.removeEventListener('keydown', handleEscape);
-    };
-  }, [isOpen, onClose]);
+    if (!isOpen) setShowBoostModal(false);
+  }, [isOpen]);
 
   // Load album data when album changes
   useEffect(() => {
@@ -288,18 +278,6 @@ const NowPlayingScreen: React.FC<NowPlayingScreenProps> = ({ isOpen, onClose }) 
   }, [extractedColors, isOpen, currentTrack]);
 
   if (!isOpen || !currentTrack) return null;
-
-  const formatTime = (seconds: number) => {
-    if (isNaN(seconds)) return '0:00';
-    const mins = Math.floor(seconds / 60);
-    const secs = Math.floor(seconds % 60);
-    return `${mins}:${secs.toString().padStart(2, '0')}`;
-  };
-
-  const handleSeek = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const newTime = parseFloat(e.target.value);
-    seekTo(newTime);
-  };
 
   const handleViewAlbum = () => {
     if (currentAlbum) {
@@ -467,8 +445,10 @@ const NowPlayingScreen: React.FC<NowPlayingScreenProps> = ({ isOpen, onClose }) 
     : `default-${currentTrack?.title || ''}`;
 
   return (
-    <div 
+    <Dialog
       ref={swipeRef}
+      label="Player"
+      onClose={onClose}
       className="fixed inset-0 z-[100] flex flex-col transition-colors duration-500 ease-in-out now-playing-background"
       style={{
         ...backgroundStyle,
@@ -561,16 +541,18 @@ const NowPlayingScreen: React.FC<NowPlayingScreenProps> = ({ isOpen, onClose }) 
 
         {/* Progress Bar */}
         <div className="w-full max-w-md mb-8">
-          <input
-            type="range"
-            min="0"
-            max={duration || 0}
+          <RangeSlider
+            label="Seek"
             value={currentTime}
-            onChange={handleSeek}
-            className="w-full h-1 bg-white/20 rounded-lg appearance-none cursor-pointer slider-large"
-            style={{
-              background: `linear-gradient(to right, #ffffff 0%, #ffffff ${(currentTime / (duration || 1)) * 100}%, rgba(255,255,255,0.2) ${(currentTime / (duration || 1)) * 100}%, rgba(255,255,255,0.2) 100%)`
-            }}
+            max={duration}
+            keyStep={5}
+            holdStopsBeforeEnd
+            valueText={`${formatTime(currentTime)} of ${formatTime(duration)}`}
+            onChange={seekTo}
+            className="w-full h-1 mt-3.5 mb-3"
+            colors={['#ffffff', 'rgba(255,255,255,0.2)']}
+            hitClassName="h-11"
+            thumbClassName="slider-large"
           />
           <div className="flex justify-between mt-2">
             <span className="text-xs text-white/60">{formatTime(currentTime)}</span>
@@ -584,6 +566,7 @@ const NowPlayingScreen: React.FC<NowPlayingScreenProps> = ({ isOpen, onClose }) 
           <div className="flex items-center justify-center gap-4 sm:gap-6">
             <button
               onClick={toggleShuffle}
+              aria-pressed={isShuffling}
               className={`p-2 transition-colors ${
                 isShuffling ? 'text-white' : 'text-white/40 hover:text-white/60'
               }`}
@@ -632,6 +615,7 @@ const NowPlayingScreen: React.FC<NowPlayingScreenProps> = ({ isOpen, onClose }) 
 
             <button
               onClick={toggleRepeat}
+              aria-pressed={isRepeating}
               className={`p-2 transition-colors ${
                 isRepeating ? 'text-white' : 'text-white/40 hover:text-white/60'
               }`}
@@ -682,6 +666,8 @@ const NowPlayingScreen: React.FC<NowPlayingScreenProps> = ({ isOpen, onClose }) 
               {/* Auto boost button positioned to the right */}
               <button
                 onClick={toggleAutoBoost}
+                aria-pressed={isAutoBoostEnabled}
+                aria-label="Auto boost"
                 className={`absolute right-0 flex items-center gap-1 px-3 py-1 rounded-full text-xs transition-colors ${
                   isAutoBoostEnabled 
                     ? 'bg-yellow-400/20 text-yellow-400 border border-yellow-400/30' 
@@ -702,7 +688,11 @@ const NowPlayingScreen: React.FC<NowPlayingScreenProps> = ({ isOpen, onClose }) 
 
       {/* Boost Modal - only show when Lightning is enabled */}
       {isLightningEnabled && showBoostModal && (
-        <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+        <Dialog
+          label={`Boost ${currentTrack.title}`}
+          onClose={() => setShowBoostModal(false)}
+          className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm"
+        >
           <div
             className="relative rounded-2xl shadow-2xl max-w-sm w-full"
             style={{
@@ -741,13 +731,14 @@ const NowPlayingScreen: React.FC<NowPlayingScreenProps> = ({ isOpen, onClose }) 
               
               {/* Amount Selection */}
               <div className="mb-6">
-                <p className="text-gray-300 text-xs mb-3 uppercase tracking-wide">Boost Amount</p>
+                <label htmlFor="player-boost-amount" className="block text-gray-300 text-xs mb-3 uppercase tracking-wide">Boost Amount</label>
                 <div className="flex items-center gap-2">
                   <input
+                    id="player-boost-amount"
                     type="number"
                     value={boostAmount}
                     onChange={(e) => setBoostAmount(Math.max(1, parseInt(e.target.value) || 1))}
-                    className="flex-1 px-3 py-2 bg-gray-700 text-white rounded-lg text-sm"
+                    className="flex-1 px-3 py-2 bg-gray-700 text-white rounded-lg text-base sm:text-sm"
                     placeholder="Enter amount in sats"
                     min="1"
                   />
@@ -757,12 +748,13 @@ const NowPlayingScreen: React.FC<NowPlayingScreenProps> = ({ isOpen, onClose }) 
               
               {/* Sender Name */}
               <div className="mb-6">
-                <p className="text-gray-300 text-xs mb-3 uppercase tracking-wide">Your Name (Optional)</p>
+                <label htmlFor="player-boost-name" className="block text-gray-300 text-xs mb-3 uppercase tracking-wide">Your Name (Optional)</label>
                 <input
+                  id="player-boost-name"
                   type="text"
                   value={senderName}
                   onChange={(e) => setSenderName(e.target.value)}
-                  className="w-full px-3 py-2 bg-gray-700 text-white rounded-lg text-sm"
+                  className="w-full px-3 py-2 bg-gray-700 text-white rounded-lg text-base sm:text-sm"
                   placeholder="Enter your name to be credited in the boost"
                   maxLength={50}
                 />
@@ -771,13 +763,14 @@ const NowPlayingScreen: React.FC<NowPlayingScreenProps> = ({ isOpen, onClose }) 
 
               {/* Boostagram Message */}
               <div>
-                <label className="block text-white text-sm font-medium mb-2">
+                <label htmlFor="player-boost-message" className="block text-white text-sm font-medium mb-2">
                   Message (Optional)
                 </label>
                 <textarea
+                  id="player-boost-message"
                   value={boostMessage}
                   onChange={(e) => setBoostMessage(e.target.value)}
-                  className="w-full px-3 py-2 bg-gray-700 text-white rounded-lg text-sm resize-none"
+                  className="w-full px-3 py-2 bg-gray-700 text-white rounded-lg text-base sm:text-sm resize-none"
                   placeholder="Enter your boostagram message (up to 250 characters)"
                   maxLength={250}
                   rows={3}
@@ -818,10 +811,10 @@ const NowPlayingScreen: React.FC<NowPlayingScreenProps> = ({ isOpen, onClose }) 
               />
             </div>
           </div>
-        </div>
+        </Dialog>
       )}
 
-    </div>
+    </Dialog>
   );
 };
 
