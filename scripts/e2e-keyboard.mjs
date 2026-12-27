@@ -241,6 +241,11 @@ async function checkDialog(lane, tab, name, what) {
   const d = await tab.dialog();
   check(lane, d?.name === name, `${what}: a dialog with the name "${name}"${d ? '' : ' (there is no dialog)'}`);
   check(lane, await tab.run(inDialog), `${what}: the focus goes in`);
+  await tab.key('Tab');
+  check(lane, await tab.run(() => {
+    const d = [...document.querySelectorAll('[role=dialog]')].pop();
+    return !!d && document.activeElement === [...d.querySelectorAll('a[href],button,input,textarea')].find((e) => e.getClientRects().length && !e.disabled);
+  }), `${what}: the first Tab goes to its first control`);
   const seen = new Set();
   let out = 0;
   for (const modifiers of [0, 8]) for (let i = 0; i < 16; i++) {

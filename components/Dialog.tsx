@@ -118,7 +118,8 @@ const Dialog = forwardRef<HTMLDivElement, DialogProps>(function Dialog(
     const node = ref.current;
     if (!node) return;
     const items = tabbable(node);
-    const fromInside = e.relatedTarget instanceof Node && node.contains(e.relatedTarget);
+    // The dialog itself has the focus when it opens: Tab goes to the first control then, as from outside
+    const fromInside = e.relatedTarget instanceof Node && e.relatedTarget !== node && node.contains(e.relatedTarget);
     const others = fromInside
       ? Array.from(document.querySelectorAll(`[${MARK}="keep"]`)).reduce<HTMLElement[]>((all, k) => all.concat(tabbable(k)), [])
       : [];
