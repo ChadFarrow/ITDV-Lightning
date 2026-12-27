@@ -312,7 +312,7 @@ async function openTab(browserContextId, { webln, screen, fixtures = false }) {
       tab.feeds = [...new Set(boosts.map((b) => b.feed))].join();
       return keysends.map((k) => keysendLine(lane, k.destination, k.amount, k.customRecords)).concat(asked.map((a) => a.line));
     },
-    toasts: () => run(() => [...document.querySelectorAll('[role=alert],[role=status]')].filter((x) => x.querySelector('button[aria-label=Close]')).map((x) => x.textContent)),
+    toasts: () => run(() => [...document.querySelectorAll('[data-behind-dialog=keep] button[aria-label=Close]')].map((x) => x.parentElement.textContent)),
     shot: async (name) => {
       if (!SHOTS) return;
       await run(() => document.querySelector('[role=status] > p')?.scrollIntoView({ block: 'center' }));
@@ -781,7 +781,7 @@ lanes.autoBoost = async (lane, context) => {
   const WHOLE = '25 sats + 2 sats site fee (27 sats in all)';
   const autoTitle = () => tab.run(() => document.querySelector('button[title^="Auto boost"]').title);
   const autoShot = async (name) => {
-    check(lane, await tab.run(() => document.documentElement.scrollWidth - document.documentElement.clientWidth) <= 0 && await tab.run(() => [...document.querySelectorAll('[role="status"]:not(.sr-only)')].every((t) => { const r = t.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; })), `${name}: the toast fits on the phone`);
+    check(lane, await tab.run(() => document.documentElement.scrollWidth - document.documentElement.clientWidth) <= 0 && await tab.run(() => [...document.querySelectorAll('[data-behind-dialog=keep] button[aria-label=Close]')].every((t) => { const r = t.parentElement.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; })), `${name}: the toast fits on the phone`);
     await tab.shot(name);
   };
   for (const [path, want, what] of [['e2e-old', PAYS.old(25, 'track-1'), 'old Wavlake feed'], ['e2e-new', PAYS.new(22, 2), 'new Wavlake feed'], ['e2e-both', PAYS.both(12, 7, 2, 2), 'both types']]) {

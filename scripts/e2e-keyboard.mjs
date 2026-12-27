@@ -12,6 +12,8 @@
 //   mouse  a click on a row, a drag of the seek knob by touch, the video tab
 //   home   filters, menu, boost window, video list
 //   page   zoom, field size, contrast, reduced motion, landmarks and headings
+//   window each boost window with the player bar on the page: nothing covers a control, also on a low screen and
+//          with the keyboard of a phone open (a smaller visualViewport); and a toast covers no control
 // Chrome runs muted on a throwaway profile, which it deletes.
 
 import { spawn } from 'node:child_process';
@@ -44,10 +46,10 @@ const album = (title, tracks) => ({
   tracks: tracks.map((t, i) => ({ trackNumber: i + 1, ...t })),
 });
 const ALBUMS = [
-  album('E2E Keys', [
+  { ...album('E2E Keys', [
     song('First Song', '/e2e-1.wav'), song('Second Song', '/e2e-2.wav'), song('Broken Song', '/e2e-broken.wav'),
     song('Filmed Song', undefined, { videoUrl: '/e2e-film.mp4' }),
-  ]),
+  ]), funding: [{ url: 'https://example.com/give', message: 'Give' }] },
   album('E2E Other', [song('Other Song', '/e2e-3.wav')]),
 ];
 /** 245 seconds of silence */
@@ -80,6 +82,11 @@ function inPage(albums) {
   window.__asked = 0;
   window.webln = { enabled: true, enable: async () => {}, keysend: () => { window.__asked++; return new Promise(() => {}); }, sendPayment: () => new Promise(() => {}) };
   localStorage.setItem('lightning_enabled', 'true');
+  // The keyboard of a phone: it makes the visual viewport smaller, and the page keeps its size
+  let keyboard = 0;
+  const { get } = Object.getOwnPropertyDescriptor(VisualViewport.prototype, 'height');
+  Object.defineProperty(VisualViewport.prototype, 'height', { get() { return get.call(this) - keyboard; } });
+  window.__keyboard = (px) => { keyboard = px; window.visualViewport.dispatchEvent(new Event('resize')); };
   // Each start of a song, and the element that plays
   window.__starts = [];
   const { play } = HTMLMediaElement.prototype;
@@ -205,7 +212,7 @@ async function openTab(screen) {
     /** The lowest contrast of a text with the pixels behind it. */
     contrast: async (pattern) => {
       const found = await run((p) => {
-        const e = [...document.querySelectorAll('button,a')].find((x) => x.getClientRects().length && new RegExp(p).test(x.textContent.trim()));
+        const e = [...document.querySelectorAll('button,a,h2')].find((x) => x.getClientRects().length && new RegExp(p).test(x.textContent.trim()));
         e.scrollIntoView({ block: 'center', behavior: 'instant' });
         const color = getComputedStyle(e).color.match(/[\d.]+/g).slice(0, 3).map(Number);
         e.style.transition = 'none';
@@ -464,7 +471,7 @@ async function heldKeyLane(lane, tab) {
   await sleep(1000);
   const end = await news();
   check(lane, end.ends === 1 && end.paid === 0 && end.time < 5, `one more press ends the song: it starts again, and no auto boost goes out ${say(end)}`);
-  const toasts = () => tab.run(() => [...document.querySelectorAll('[role=alert],[role=status]')].map((x) => x.textContent).filter((x) => x.startsWith('No auto boost')));
+  const toasts = () => tab.run(() => [...document.querySelectorAll('[data-behind-dialog=keep] button[aria-label=Close]')].map((x) => x.parentElement.textContent).filter((x) => x.startsWith('No auto boost')));
   const told = await toasts();
   check(lane, told.length === 1 && told[0].includes('"First Song"'), `and a toast says so: ${JSON.stringify(told)}`);
   const key = await hold('End', 35, 40);
@@ -586,6 +593,11 @@ async function pageLane(lane, tab, screen) {
     const ratio = await tab.contrast(text);
     check(lane, ratio >= 4.5, `"${text.source.slice(1, -1)}" has a contrast of ${ratio}:1 (4.5 or more)`);
   }
+  await tab.go('/album/e2e-keys', () => /Second Song/.test(document.body.innerText));
+  // The worst picture behind it: a white one
+  await tab.run(() => { const b = document.querySelector('.fixed.inset-0.z-0'); b.style.background = 'white'; [...b.children].forEach((c) => { c.style.display = 'none'; }); });
+  const heading = await tab.contrast(/^Support This Artist$/);
+  check(lane, heading >= 4.5, `"Support This Artist" on a white picture has a contrast of ${heading}:1 (4.5 or more)`);
   await tab.go('/about', () => !!document.querySelector('h1'));
   for (const text of [/^View Wishlist$/, /^Visit PodcastIndex$/]) {
     const ratio = await tab.contrast(text);
@@ -593,7 +605,118 @@ async function pageLane(lane, tab, screen) {
   }
 }
 
-const LANES = { album: albumLane, held: heldKeyLane, mouse: mouseLane, home: homeLane, page: pageLane };
+/** The controls of the dialog on top that a finger or a mouse cannot reach, after a scroll to each one. */
+const outOfReach = () => {
+  const d = [...document.querySelectorAll('[role=dialog]')].pop();
+  if (!d) return ['no dialog'];
+  const view = window.visualViewport;
+  return [...d.querySelectorAll('a[href],button,input,textarea')].filter((e) => e.getClientRects().length).filter((e) => {
+    e.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    const b = e.getBoundingClientRect();
+    return [[0.5, 0.5], [0.2, 0.2], [0.8, 0.2], [0.2, 0.8], [0.8, 0.8]].some(([x, y]) => {
+      const at = [b.left + b.width * x, b.top + b.height * y];
+      return at[1] < view.offsetTop || at[1] > view.offsetTop + view.height || !e.contains(document.elementFromPoint(...at));
+    });
+  }).map((e) => e.getAttribute('aria-label') || e.title || e.id || e.textContent.trim().slice(0, 40));
+};
+const TOASTS = '[data-behind-dialog=keep] button[aria-label=Close]';
+const say = (n) => { for (let i = 0; i < n; i++) window.dispatchEvent(new CustomEvent('toast', { detail: { id: `t${i}`, type: i % 2 ? 'info' : 'warning', message: 'No auto boost for "A Song With a Name": it was skipped to its end', duration: 0 } })); };
+const closeToasts = (selector) => document.querySelectorAll(selector).forEach((b) => b.click());
+/** The controls that lie below a toast: those of the dialog on top, else those that stay in place on the page. */
+const belowToasts = (selector) => {
+  const toasts = [...document.querySelectorAll(selector)].map((b) => b.parentElement.getBoundingClientRect());
+  const d = [...document.querySelectorAll('[role=dialog]')].pop();
+  const all = (d ? [d] : [...document.querySelectorAll('.fixed.bottom-0,header')]).flatMap((x) => [...x.querySelectorAll('a[href],button,input,textarea')]);
+  const hit = all.filter((e) => e.getClientRects().length && (!d || !e.closest('[data-behind-dialog]'))).filter((e) => {
+    const b = e.getBoundingClientRect();
+    return toasts.some((t) => t.left < b.right && b.left < t.right && t.top < b.bottom && b.top < t.bottom);
+  }).map((e) => e.getAttribute('aria-label') || e.title || e.id || e.textContent.trim().slice(0, 40));
+  const inView = toasts.every((t) => t.left >= 0 && t.top >= 0 && t.right <= innerWidth && t.bottom <= innerHeight);
+  return { toasts: toasts.length, inView, hit };
+};
+
+async function windowLane(lane, tab, screen) {
+  const click = (fn, ...args) => tab.run(fn, ...args);
+  const sizes = screen.mobile ? [[390, 844, 336], [375, 667, 260], [844, 390, 200]] : [[1280, 800, 0], [1024, 768, 0]];
+  const size = async ([width, height]) => { await tab.cdp('Emulation.setDeviceMetricsOverride', { ...screen, width, height }); await sleep(250); };
+  const toastAt = async (where, count = 1) => {
+    await click(say, count);
+    await sleep(100);
+    const t = await tab.run(belowToasts, TOASTS);
+    check(lane, t.toasts === count && t.inView && t.hit.length === 0, `${where}: ${count} toast${count > 1 ? 's' : ''} in view, and no control below (${t.toasts} toasts, in view: ${t.inView}, below: ${t.hit.join(', ') || 'none'})`);
+    await click(closeToasts, TOASTS);
+    await sleep(50);
+  };
+  const look = async (what) => {
+    for (const s of sizes) {
+      await size(s);
+      const at = `${what} at ${s[0]} x ${s[1]}`;
+      const covered = await tab.run(outOfReach);
+      check(lane, covered.length === 0, `${at}: each control can be reached (${covered.join(', ') || 'all'})`);
+      const wide = await tab.run(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      check(lane, wide <= 0, `${at}: nothing is wider than the screen (${wide})`);
+      if (s[2]) {
+        await click((px) => window.__keyboard(px), s[2]);
+        await sleep(100);
+        const under = await tab.run(outOfReach);
+        check(lane, under.length === 0, `${at}, keyboard open (${s[1] - s[2]} px left): each control can be reached (${under.join(', ') || 'all'})`);
+        const kept = await tab.run(() => { const e = [...document.querySelectorAll('[role=dialog] textarea')].pop(); e.focus(); window.__keyboard(0); return e.id; });
+        await click((px) => window.__keyboard(px), s[2]);
+        await sleep(100);
+        check(lane, await tab.run((id) => { const b = document.getElementById(id).getBoundingClientRect(); return b.top >= 0 && b.bottom <= window.visualViewport.height; }, kept), `${at}: the field in focus stays in view when the keyboard opens`);
+        await click(() => { window.__keyboard(0); document.activeElement.blur(); });
+        await sleep(100);
+      }
+      await click(() => [...document.querySelectorAll('[role=dialog]')].pop()?.querySelectorAll('*').forEach((e) => { e.scrollTop = 0; }));
+      await toastAt(at);
+    }
+    await size(sizes[0]);
+  };
+  const shut = async () => { await tab.key('Escape'); await sleep(200); };
+  const bar = () => tab.until(() => window.__media?.currentTime > 0.1 && !!document.querySelector('.fixed.bottom-0 input[type=range]'));
+
+  await tab.go('/album/e2e-keys', () => /Second Song/.test(document.body.innerText));
+  const region = await tab.run(() => { window.__live = [...document.querySelectorAll('[data-behind-dialog=keep] [aria-live]')]; return window.__live.map((e) => `${e.ariaLive} ${e.childElementCount}`).sort().join(', '); });
+  check(lane, region === 'assertive 0, polite 0', `the live regions of the toasts are on the page before the first toast, and empty (${region || 'not there'})`);
+  await click(say, 2);
+  await sleep(100);
+  const heard = await tab.run(() => window.__live.map((e) => `${e.ariaLive}: ${e.isConnected && /No auto boost/.test(e.textContent)}`).sort().join(', '));
+  check(lane, heard === 'assertive: true, polite: true', `a warning comes in one, a message in the other (${heard || 'none'})`);
+  const nested = await tab.run(() => window.__live.some((e) => e.querySelector('[role=alert],[role=status],[aria-live]')));
+  check(lane, region !== '' && !nested, 'no live region inside another one: a toast is said once');
+  await click(closeToasts, TOASTS);
+
+  await click(() => [...document.querySelectorAll('h3')].find((x) => x.textContent === 'Second Song').click());
+  await bar();
+  for (const s of sizes) { await size(s); await toastAt(`a page with the player bar at ${s[0]} x ${s[1]}`, 2); }
+  await size(sizes[0]);
+  const boost = (i) => click((n) => [...document.querySelectorAll('button')].filter((x) => x.textContent.trim() === 'Boost')[n].click(), i);
+  await boost(0); await sleep(300);
+  await look('window of an album'); await shut();
+  await boost(2); await sleep(300);
+  await look('window of a song');
+  await click(() => [...document.querySelectorAll('[role=dialog] button')].find((b) => /Show Payment Splits/.test(b.textContent)).click());
+  await look('window of a song with its payees'); await shut();
+  await click(() => [...document.querySelectorAll('button')].find((b) => /^Open full player/.test(b.textContent) && b.getClientRects().length).click());
+  await sleep(300);
+  for (const s of sizes.filter(([, height]) => height > 600)) { await size(s); await toastAt(`the full player at ${s[0]} x ${s[1]}`); }
+  await size(sizes[0]);
+  await click(() => document.querySelector('[data-boost-button]').click()); await sleep(300);
+  await look('window of the full player');
+
+  await tab.go('/', () => !!document.querySelector('a[href^="/album/e2e-"]'));
+  await click(() => document.querySelector('button[aria-label="Play E2E Keys"]').click());
+  await bar();
+  if (await tab.dialog()) await shut(); // the full player opens by itself here
+  await click(() => document.querySelector('button[aria-label="Boost E2E Keys"]').click()); await sleep(400);
+  await look('window of an album on the home page'); await shut();
+  await click(() => [...document.querySelectorAll('button')].filter((x) => x.getClientRects().length && x.textContent.trim() === 'Video')[0].click());
+  await sleep(500);
+  await click(() => [...document.querySelectorAll('main button')].find((x) => x.getClientRects().length && /^Boost/.test(x.getAttribute('aria-label') || x.title || x.textContent.trim())).click()); await sleep(400);
+  await look('window of a video');
+}
+
+const LANES = { album: albumLane, held: heldKeyLane, mouse: mouseLane, home: homeLane, page: pageLane, window: windowLane };
 const only = process.env.E2E_LANES?.split(',');
 const jobs = Object.entries(LANES).flatMap(([name, lane]) => Object.entries(SCREENS).map(([width, screen]) => [`${name}-${width}`, lane, screen]))
   .filter(([name]) => !only || only.some((o) => name === o || name.startsWith(`${o}-`)));

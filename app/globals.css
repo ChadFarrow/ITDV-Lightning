@@ -134,6 +134,37 @@ bc-button .sat {
   }
 }
 
+/* A boost window fits between what the keyboard of a phone hides (components/BoostWindow.tsx) */
+.boost-cover {
+  padding:
+    calc(var(--hidden-above, 0px) + max(0.5rem, env(safe-area-inset-top)))
+    env(safe-area-inset-right)
+    calc(var(--hidden-below, 0px) + max(0.5rem, env(safe-area-inset-bottom)))
+    env(safe-area-inset-left);
+}
+
+/* The toasts cover no control that stays in place: they lie above the player bar (--player-bar comes from
+   GlobalNowPlayingBar). */
+.toasts {
+  right: 1rem;
+  bottom: calc(1rem + var(--player-bar, 0px) + env(safe-area-inset-bottom));
+  width: min(24rem, 100vw - 2rem);
+}
+/* Beside the full player and a boost window there is place only on a wide screen. On a smaller one the toasts
+   lie on the picture: below the top row of the player, and left of the close button of a window. */
+@media (max-width: 1279px) {
+  body:has(.now-playing-background, .boost-cover) .toasts {
+    top: calc(4rem + env(safe-area-inset-top));
+    right: auto;
+    bottom: auto;
+    left: 1rem;
+    width: min(24rem, 100vw - 6.5rem);
+  }
+  body:has(.boost-cover) .toasts {
+    top: env(safe-area-inset-top);
+  }
+}
+
 /* PWA Standalone Mode Adjustments */
 @media (display-mode: standalone) {
   /* Ensure the player bar is visible in standalone mode */

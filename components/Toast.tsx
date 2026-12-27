@@ -46,8 +46,7 @@ function ToastItem({ toast, onDismiss }: ToastProps) {
   
   return (
     <div
-      role={toast.type === 'error' || toast.type === 'warning' ? 'alert' : 'status'}
-      className="flex items-center gap-3 bg-gray-900 text-white p-4 rounded-lg shadow-lg min-w-[300px] max-w-md"
+      className="mt-2 flex items-center gap-3 bg-gray-900 text-white p-4 rounded-lg shadow-lg"
     >
       <div className={`p-1 rounded ${styles[toast.type]}`}>
         <Icon className="h-5 w-5" />
@@ -80,14 +79,17 @@ export function ToastContainer() {
     setToasts(prev => prev.filter(toast => toast.id !== id));
   };
   
-  if (toasts.length === 0) return null;
+  const list = (urgent: boolean) => toasts
+    .filter(({ type }) => (type === 'error' || type === 'warning') === urgent)
+    .map(toast => <ToastItem key={toast.id} toast={toast} onDismiss={dismissToast} />);
   
   return (
-    // Above every boost window: the one of Now Playing is at z-[110]. "keep": components/Dialog.tsx
-    <div data-behind-dialog="keep" className="fixed bottom-4 right-4 z-[120] max-w-[calc(100vw-2rem)] space-y-2">
-      {toasts.map(toast => (
-        <ToastItem key={toast.id} toast={toast} onDismiss={dismissToast} />
-      ))}
+    // The two live regions are on the page from the start: a screen reader does not read a region that comes
+    // together with its first text. Above every boost window (z-[110]). "keep": components/Dialog.tsx.
+    // The place on the screen: .toasts in app/globals.css
+    <div data-behind-dialog="keep" className="toasts fixed z-[120]">
+      <div aria-live="assertive">{list(true)}</div>
+      <div aria-live="polite">{list(false)}</div>
     </div>
   );
 }

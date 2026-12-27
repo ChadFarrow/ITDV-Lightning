@@ -11,7 +11,7 @@ import { forwardRef, useEffect, useRef, type HTMLAttributes } from 'react';
 // `aria-modal`: Chrome on a Mac and VoiceOver then leave out everything else, the live regions too.
 // The rest of the page is made `inert` here, and these elements are left alone:
 //   data-behind-dialog="keep"     a live region or the toasts: spoken, and reachable with Tab
-//   data-behind-dialog="pointer"  works with the mouse, for example the player bar below a boost window
+//   data-behind-dialog="pointer"  works with the mouse, for example the player bar beside the menu
 
 const MARK = 'data-behind-dialog';
 const TABBABLE = 'a[href],button:not([disabled]),input:not([disabled]),textarea:not([disabled]),select:not([disabled])';

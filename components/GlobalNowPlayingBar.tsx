@@ -1,12 +1,29 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import Image from 'next/image';
 import { useAudio } from '@/contexts/AudioContext';
 import { useVideo } from '@/contexts/VideoContext';
 import { useSwipeGestures } from '@/hooks/useSwipeGestures';
 import NowPlayingScreen from './NowPlayingScreen';
 import RangeSlider, { formatTime } from './RangeSlider';
+
+/** Tells the toasts how high the bar is (.toasts in app/globals.css). It is in the bar, so no bar is no height. */
+function BarHeight() {
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const bar = ref.current?.parentElement;
+    if (!bar) return;
+    const { style } = document.documentElement;
+    const observer = new ResizeObserver(() => style.setProperty('--player-bar', `${bar.offsetHeight}px`));
+    observer.observe(bar, { box: 'border-box' });
+    return () => {
+      observer.disconnect();
+      style.removeProperty('--player-bar');
+    };
+  }, []);
+  return <span ref={ref} hidden />;
+}
 
 const GlobalNowPlayingBar: React.FC = React.memo(function GlobalNowPlayingBar() {
   const audioContext = useAudio();
@@ -162,6 +179,7 @@ const GlobalNowPlayingBar: React.FC = React.memo(function GlobalNowPlayingBar() 
         data-behind-dialog="pointer"
         className="fixed bottom-0 left-0 right-0 bg-black/90 backdrop-blur-sm border-t border-white/10 p-4 z-50 touch-pan-y"
       >
+      <BarHeight />
       <div className="max-w-7xl mx-auto">
         {/* Mobile Layout */}
         <div className="block sm:hidden">

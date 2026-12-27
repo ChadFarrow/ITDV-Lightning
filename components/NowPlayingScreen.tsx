@@ -14,6 +14,7 @@ import { recipientsFor } from '@/lib/payment-recipients';
 import { siteFeeNote } from '@/lib/site-fee';
 import confetti from 'canvas-confetti';
 import Dialog from '@/components/Dialog';
+import BoostWindow from '@/components/BoostWindow';
 import RangeSlider, { formatTime } from '@/components/RangeSlider';
 
 interface NowPlayingScreenProps {
@@ -688,130 +689,117 @@ const NowPlayingScreen: React.FC<NowPlayingScreenProps> = ({ isOpen, onClose }) 
 
       {/* Boost Modal - only show when Lightning is enabled */}
       {isLightningEnabled && showBoostModal && (
-        <Dialog
+        <BoostWindow
           label={`Boost ${currentTrack.title}`}
           onClose={() => setShowBoostModal(false)}
-          className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm"
+          className="mx-4 max-w-sm"
+          style={{
+            background: 'rgba(17, 24, 39, 0.98)',
+            backdropFilter: 'blur(20px)',
+            border: extractedColors
+              ? `1px solid ${extractedColors.dominant}40`
+              : '1px solid rgba(255, 255, 255, 0.1)'
+          }}
         >
-          <div
-            className="relative rounded-2xl shadow-2xl max-w-sm w-full"
-            style={{
-              background: 'rgba(17, 24, 39, 0.98)',
-              backdropFilter: 'blur(20px)',
-              border: extractedColors
-                ? `1px solid ${extractedColors.dominant}40`
-                : '1px solid rgba(255, 255, 255, 0.1)'
-            }}
-          >
-            <div className="p-6">
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                  <svg className="w-5 h-5 text-yellow-400" fill="currentColor" viewBox="0 0 24 24">
-                    <path d="M7 2v11h3v9l7-12h-4l4-8z"/>
-                  </svg>
-                  Boost Song
-                </h3>
-                <button
-                  onClick={() => setShowBoostModal(false)}
-                  className="text-gray-400 hover:text-white transition-colors"
-                  title="Close"
-                >
-                  <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                  </svg>
-                </button>
-              </div>
-              
-              <div className="mb-4">
-                <p className="text-gray-300 text-sm mb-2">
-                  Send sats to support <strong>{currentTrack?.title || 'this song'}</strong> 
-                  {currentTrack?.artist && ` by ${currentTrack.artist}`}
-                </p>
-              </div>
-              
-              {/* Amount Selection */}
-              <div className="mb-6">
-                <label htmlFor="player-boost-amount" className="block text-gray-300 text-xs mb-3 uppercase tracking-wide">Boost Amount</label>
-                <div className="flex items-center gap-2">
-                  <input
-                    id="player-boost-amount"
-                    type="number"
-                    value={boostAmount}
-                    onChange={(e) => setBoostAmount(Math.max(1, parseInt(e.target.value) || 1))}
-                    className="flex-1 px-3 py-2 bg-gray-700 text-white rounded-lg text-base sm:text-sm"
-                    placeholder="Enter amount in sats"
-                    min="1"
-                  />
-                  <span className="text-gray-400 text-sm">sats</span>
-                </div>
-              </div>
-              
-              {/* Sender Name */}
-              <div className="mb-6">
-                <label htmlFor="player-boost-name" className="block text-gray-300 text-xs mb-3 uppercase tracking-wide">Your Name (Optional)</label>
-                <input
-                  id="player-boost-name"
-                  type="text"
-                  value={senderName}
-                  onChange={(e) => setSenderName(e.target.value)}
-                  className="w-full px-3 py-2 bg-gray-700 text-white rounded-lg text-base sm:text-sm"
-                  placeholder="Enter your name to be credited in the boost"
-                  maxLength={50}
-                />
-                <p className="text-gray-500 text-xs mt-1">This will be included with your boost payment</p>
-              </div>
-
-              {/* Boostagram Message */}
-              <div>
-                <label htmlFor="player-boost-message" className="block text-white text-sm font-medium mb-2">
-                  Message (Optional)
-                </label>
-                <textarea
-                  id="player-boost-message"
-                  value={boostMessage}
-                  onChange={(e) => setBoostMessage(e.target.value)}
-                  className="w-full px-3 py-2 bg-gray-700 text-white rounded-lg text-base sm:text-sm resize-none"
-                  placeholder="Enter your boostagram message (up to 250 characters)"
-                  maxLength={250}
-                  rows={3}
-                />
-                <div className="flex justify-between items-center mt-1">
-                  <p className="text-gray-500 text-xs">Custom message for your boost</p>
-                  <p className="text-gray-400 text-xs">{boostMessage.length}/250</p>
-                </div>
-              </div>
-              
-              <BitcoinConnectPayment
-                amount={boostAmount}
-                description={`Boost for ${currentTrack?.title || 'Unknown Song'} by ${currentTrack?.artist || currentAlbum || 'Unknown Artist'}`}
-                onSuccess={handleBoostSuccess}
-                onError={handleBoostError}
-                className="w-full"
-                recipients={currentTrack?.recipients || recipientsFor(currentTrack, albumData)}
-                enableBoosts={true}
-                boostMetadata={{
-                  title: currentTrack?.title || 'Unknown Song',
-                  artist: currentTrack?.artist || currentAlbum || 'Unknown Artist',
-                  // In shuffle, currentAlbum is the playlist name; the feed is the track's own album.
-                  album: (currentAlbum === 'Shuffle All' ? currentTrack?.album : currentAlbum) || 'Unknown Album',
-                  episode: currentTrack?.title,
-                  url: currentAlbum ? `https://itdv.podtards.com/album/${encodeURIComponent(currentAlbum)}#${encodeURIComponent(currentTrack?.title || '')}` : 'https://itdv.podtards.com',
-                  appName: 'ITDV App',
-                  timestamp: Math.floor(currentTime),
-                  senderName: senderName?.trim() || undefined,
-                  message: boostMessage?.trim() || undefined,
-                  itemGuid: currentTrack?.guid,
-                  podcastGuid: currentTrack?.podcastGuid,
-                  podcastFeedGuid: currentTrack?.feedGuid || albumData?.feedGuid,
-                  feedUrl: currentTrack?.feedUrl || albumData?.feedUrl,
-                  publisherGuid: currentTrack?.publisherGuid || albumData?.publisherGuid,
-                  publisherUrl: currentTrack?.publisherUrl || albumData?.publisherUrl,
-                  imageUrl: currentTrack?.imageUrl || albumData?.imageUrl
-                }}
-              />
+          <div className="p-6">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-bold text-white flex items-center gap-2">
+                <svg className="w-5 h-5 text-yellow-400" fill="currentColor" viewBox="0 0 24 24">
+                  <path d="M7 2v11h3v9l7-12h-4l4-8z"/>
+                </svg>
+                Boost Song
+              </h3>
             </div>
+            
+            <div className="mb-4">
+              <p className="text-gray-300 text-sm mb-2">
+                Send sats to support <strong>{currentTrack?.title || 'this song'}</strong> 
+                {currentTrack?.artist && ` by ${currentTrack.artist}`}
+              </p>
+            </div>
+            
+            {/* Amount Selection */}
+            <div className="mb-6">
+              <label htmlFor="player-boost-amount" className="block text-gray-300 text-xs mb-3 uppercase tracking-wide">Boost Amount</label>
+              <div className="flex items-center gap-2">
+                <input
+                  id="player-boost-amount"
+                  type="number"
+                  value={boostAmount}
+                  onChange={(e) => setBoostAmount(Math.max(1, parseInt(e.target.value) || 1))}
+                  className="flex-1 px-3 py-2 bg-gray-700 text-white rounded-lg text-base sm:text-sm"
+                  placeholder="Enter amount in sats"
+                  min="1"
+                />
+                <span className="text-gray-400 text-sm">sats</span>
+              </div>
+            </div>
+            
+            {/* Sender Name */}
+            <div className="mb-6">
+              <label htmlFor="player-boost-name" className="block text-gray-300 text-xs mb-3 uppercase tracking-wide">Your Name (Optional)</label>
+              <input
+                id="player-boost-name"
+                type="text"
+                value={senderName}
+                onChange={(e) => setSenderName(e.target.value)}
+                className="w-full px-3 py-2 bg-gray-700 text-white rounded-lg text-base sm:text-sm"
+                placeholder="Enter your name to be credited in the boost"
+                maxLength={50}
+              />
+              <p className="text-gray-500 text-xs mt-1">This will be included with your boost payment</p>
+            </div>
+
+            {/* Boostagram Message */}
+            <div>
+              <label htmlFor="player-boost-message" className="block text-white text-sm font-medium mb-2">
+                Message (Optional)
+              </label>
+              <textarea
+                id="player-boost-message"
+                value={boostMessage}
+                onChange={(e) => setBoostMessage(e.target.value)}
+                className="w-full px-3 py-2 bg-gray-700 text-white rounded-lg text-base sm:text-sm resize-none"
+                placeholder="Enter your boostagram message (up to 250 characters)"
+                maxLength={250}
+                rows={3}
+              />
+              <div className="flex justify-between items-center mt-1">
+                <p className="text-gray-500 text-xs">Custom message for your boost</p>
+                <p className="text-gray-400 text-xs">{boostMessage.length}/250</p>
+              </div>
+            </div>
+            
+            <BitcoinConnectPayment
+              amount={boostAmount}
+              description={`Boost for ${currentTrack?.title || 'Unknown Song'} by ${currentTrack?.artist || currentAlbum || 'Unknown Artist'}`}
+              onSuccess={handleBoostSuccess}
+              onError={handleBoostError}
+              className="w-full"
+              recipients={currentTrack?.recipients || recipientsFor(currentTrack, albumData)}
+              enableBoosts={true}
+              boostMetadata={{
+                title: currentTrack?.title || 'Unknown Song',
+                artist: currentTrack?.artist || currentAlbum || 'Unknown Artist',
+                // In shuffle, currentAlbum is the playlist name; the feed is the track's own album.
+                album: (currentAlbum === 'Shuffle All' ? currentTrack?.album : currentAlbum) || 'Unknown Album',
+                episode: currentTrack?.title,
+                url: currentAlbum ? `https://itdv.podtards.com/album/${encodeURIComponent(currentAlbum)}#${encodeURIComponent(currentTrack?.title || '')}` : 'https://itdv.podtards.com',
+                appName: 'ITDV App',
+                timestamp: Math.floor(currentTime),
+                senderName: senderName?.trim() || undefined,
+                message: boostMessage?.trim() || undefined,
+                itemGuid: currentTrack?.guid,
+                podcastGuid: currentTrack?.podcastGuid,
+                podcastFeedGuid: currentTrack?.feedGuid || albumData?.feedGuid,
+                feedUrl: currentTrack?.feedUrl || albumData?.feedUrl,
+                publisherGuid: currentTrack?.publisherGuid || albumData?.publisherGuid,
+                publisherUrl: currentTrack?.publisherUrl || albumData?.publisherUrl,
+                imageUrl: currentTrack?.imageUrl || albumData?.imageUrl
+              }}
+            />
           </div>
-        </Dialog>
+        </BoostWindow>
       )}
 
     </Dialog>
