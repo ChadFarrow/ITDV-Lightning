@@ -16,6 +16,7 @@ Until 2026-12-26 a person who uses only a keyboard or a screen reader could not 
 ### Sliders: `components/RangeSlider.tsx`
 - Seek and volume in the bar, the full player and the video player. It gives the name, the spoken value ("1:20 of 4:05") and an input of 24 px or more over a thin bar. An arrow key moves 5 seconds, or 5 % of the volume.
 - It stops `touchstart` and `touchmove`, or a drag of the knob is also a swipe to the next song (`hooks/useSwipeGestures.ts`).
+- **Auto boost pays at each end of a song, also when a seek reached that end.** So the slider seeks only when the value changes, and a key that is held down stops 5 seconds before the end (`holdStopsBeforeEnd`). Without that, a held arrow key with Repeat on ended the same song many times. The lane `held` of `e2e-keyboard.mjs` checks it.
 
 ### Live region: `components/Announcer.tsx`
 - One region for the player, always on the page. It says a new song or video once, and a song that cannot play. Say something else with `announce()`. Never say the time there.

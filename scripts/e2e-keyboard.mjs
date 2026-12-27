@@ -8,6 +8,7 @@
 // names and roles come from Chrome's accessibility tree, contrast from the pixels of a screenshot.
 // Lines with "as before" were true before 2026-12-26 too; every other one failed then.
 //   album  choose a song, seek, volume, full player, boost window, a payment that runs, the live region
+//   held   an arrow key held down at the end of a song, with Auto boost and Repeat on
 //   mouse  a click on a row, a drag of the seek knob by touch, the video tab
 //   home   filters, menu, boost window, video list
 //   page   zoom, field size, contrast, reduced motion, landmarks and headings
@@ -424,6 +425,35 @@ async function mouseLane(lane, tab, screen) {
   check(lane, await tab.until(() => document.querySelectorAll('video').length === 1, [], 4000), 'as before: a click on the row opens the video');
 }
 
+/** Auto boost pays at each end of a song. A held arrow key must not make more ends than the listener heard. */
+async function heldKeyLane(lane, tab) {
+  await tab.go('/album/e2e-keys', () => /Second Song/.test(document.body.innerText));
+  await tab.run(() => [...document.querySelectorAll('h3')].find((x) => x.textContent === 'First Song').click());
+  await tab.until(() => window.__media?.currentTime > 0.2);
+  await tab.run(() => [...document.querySelectorAll('.fixed.bottom-0 .cursor-pointer')].find((x) => x.getClientRects().length && x.tagName !== 'INPUT').click());
+  await tab.until(() => !!document.querySelector('button[title^="Auto boost disabled"]'));
+  await tab.run(() => {
+    const auto = document.querySelector('button[title^="Auto boost disabled"]');
+    auto.click();
+    auto.closest('.fixed').querySelector('button[title="Toggle repeat"]').click();
+    auto.closest('.fixed').querySelector('input[type=range]').focus();
+  });
+  const hold = async (key, code, times) => {
+    for (let i = 0; i < times; i++) { await tab.cdp('Input.dispatchKeyEvent', { type: 'rawKeyDown', key, code: key, windowsVirtualKeyCode: code, autoRepeat: i > 0 }); await sleep(15); }
+    await tab.cdp('Input.dispatchKeyEvent', { type: 'keyUp', key, code: key, windowsVirtualKeyCode: code });
+    await sleep(800);
+    return { paid: await tab.run(() => window.__asked), time: Math.round((await tab.media()).time) };
+  };
+  const held = await hold('ArrowRight', 39, 100);
+  check(lane, held.paid === 0 && held.time > 235 && held.time < 245, `the right arrow held down stops before the end, and no auto boost goes out (${held.time} s, ${held.paid} payments)`);
+  await tab.key('ArrowRight');
+  await sleep(1000);
+  const end = { paid: await tab.run(() => window.__asked), time: (await tab.media()).time };
+  check(lane, end.paid === 1 && end.time < 5, `one more press ends the song: it starts again, and one auto boost goes out (${Math.round(end.time)} s, ${end.paid} payments)`);
+  const last = await hold('End', 35, 40);
+  check(lane, last.paid === 2, `the End key held down ends it once more, not more often (${last.paid - end.paid} payments)`);
+}
+
 async function homeLane(lane, tab, screen) {
   await tab.go('/', () => !!document.querySelector('a[href^="/album/e2e-"]'));
   const names = (await tab.tree()).filter((n) => n.role === 'button').map((n) => n.name);
@@ -507,7 +537,7 @@ async function pageLane(lane, tab, screen) {
   }
 }
 
-const LANES = { album: albumLane, mouse: mouseLane, home: homeLane, page: pageLane };
+const LANES = { album: albumLane, held: heldKeyLane, mouse: mouseLane, home: homeLane, page: pageLane };
 const only = process.env.E2E_LANES?.split(',');
 const jobs = Object.entries(LANES).flatMap(([name, lane]) => Object.entries(SCREENS).map(([width, screen]) => [`${name}-${width}`, lane, screen]))
   .filter(([name]) => !only || only.some((o) => name === o || name.startsWith(`${o}-`)));

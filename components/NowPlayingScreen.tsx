@@ -546,6 +546,7 @@ const NowPlayingScreen: React.FC<NowPlayingScreenProps> = ({ isOpen, onClose }) 
             value={currentTime}
             max={duration}
             keyStep={5}
+            holdStopsBeforeEnd
             valueText={`${formatTime(currentTime)} of ${formatTime(duration)}`}
             onChange={seekTo}
             className="w-full h-1 mt-3.5 mb-3"

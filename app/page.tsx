@@ -1100,7 +1100,8 @@ export default function HomePage() {
               type="button"
               aria-label="Close menu"
               onClick={() => setIsSidebarOpen(false)}
-              className="absolute top-3 right-3 w-11 h-11 flex items-center justify-center rounded-lg text-gray-300 hover:text-white hover:bg-gray-800/50 transition-colors"
+              style={{ top: 'max(0.75rem, env(safe-area-inset-top))' }}
+              className="absolute right-3 w-11 h-11 flex items-center justify-center rounded-lg text-gray-300 hover:text-white hover:bg-gray-800/50 transition-colors"
             >
               <X className="w-5 h-5" />
             </button>

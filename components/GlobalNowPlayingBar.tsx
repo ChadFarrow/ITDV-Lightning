@@ -265,6 +265,7 @@ const GlobalNowPlayingBar: React.FC = React.memo(function GlobalNowPlayingBar() 
                 value={currentTime}
                 max={duration}
                 keyStep={5}
+                holdStopsBeforeEnd
                 valueText={`${formatTime(currentTime)} of ${formatTime(duration)}`}
                 onChange={seekTo}
                 className="w-full h-2 mt-2.5 mb-1.5 sm:h-1 sm:mt-3.5"
@@ -451,6 +452,7 @@ const GlobalNowPlayingBar: React.FC = React.memo(function GlobalNowPlayingBar() 
                 value={currentTime}
                 max={duration}
                 keyStep={5}
+                holdStopsBeforeEnd
                 valueText={`${formatTime(currentTime)} of ${formatTime(duration)}`}
                 onChange={seekTo}
                 className="w-full h-1 mt-3.5 mb-1.5"

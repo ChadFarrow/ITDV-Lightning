@@ -13,6 +13,8 @@ interface RangeSliderProps {
   /** What one press of an arrow key adds, in the unit of `value`. */
   keyStep: number;
   valueText: string;
+  /** For time: a key that is held down stops one step before the end. Auto boost pays at each end of a song. */
+  holdStopsBeforeEnd?: boolean;
   onChange: (value: number) => void;
   /** Size and margins of the bar that people see. */
   className?: string;
@@ -34,7 +36,7 @@ export const formatTime = (seconds: number) => {
 };
 
 export default function RangeSlider({
-  label, value, max, step, keyStep, valueText, onChange,
+  label, value, max, step, keyStep, valueText, holdStopsBeforeEnd = false, onChange,
   className = 'w-full h-1', colors = ['#3b82f6', '#374151'], hitClassName = 'h-6', thumbClassName = BLUE_KNOB,
 }: RangeSliderProps) {
   const ref = useRef<HTMLInputElement>(null);
@@ -52,10 +54,24 @@ export default function RangeSlider({
   }, []);
 
   const onKeyDown = (e: React.KeyboardEvent) => {
-    const direction = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
-    if (!direction || e.altKey || e.ctrlKey || e.metaKey || top === 0) return;
+    if (e.altKey || e.ctrlKey || e.metaKey || top === 0) return;
+    if (e.key === 'End' && e.repeat) e.preventDefault();
+    const move = {
+      ArrowRight: keyStep, ArrowUp: keyStep, ArrowLeft: -keyStep, ArrowDown: -keyStep, PageUp: top / 10, PageDown: -top / 10,
+    }[e.key];
+    if (!move) return;
     e.preventDefault();
-    onChange(Math.max(0, Math.min(top, value + direction * keyStep)));
+    // Not back, when the song itself is past that point
+    const limit = holdStopsBeforeEnd && e.repeat ? Math.max(value, top - keyStep) : top;
+    const next = Math.max(0, Math.min(limit, value + move));
+    // At the end already: a second seek there would end the song, and pay an auto boost, once more
+    if (next !== value) onChange(next);
+  };
+
+  // Some phones send no change event for a drag. The input rounds to its step: half a step is no move.
+  const onTouchEnd = (e: React.TouchEvent<HTMLInputElement>) => {
+    const next = parseFloat(e.currentTarget.value);
+    if (Math.abs(next - value) > (step ?? 1) / 2) onChange(next);
   };
 
   return (
@@ -72,7 +88,7 @@ export default function RangeSlider({
         step={step}
         value={value}
         onChange={(e) => onChange(parseFloat(e.target.value))}
-        onTouchEnd={(e) => onChange(parseFloat(e.currentTarget.value))}
+        onTouchEnd={onTouchEnd}
         onKeyDown={onKeyDown}
         aria-label={label}
         aria-valuetext={valueText}
