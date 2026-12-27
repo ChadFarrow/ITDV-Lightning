@@ -8,6 +8,7 @@
 // names and roles come from Chrome's accessibility tree, contrast from the pixels of a screenshot.
 // Lines with "as before" were true before 2026-12-26 too; every other one failed then.
 //   album  choose a song, seek, volume, full player, boost window, a payment that runs, the live region
+//   mouse  a click on a row, a drag of the seek knob by touch, the video tab
 //   home   filters, menu, boost window, video list
 //   page   zoom, field size, contrast, reduced motion, landmarks and headings
 // Chrome runs muted on a throwaway profile, which it deletes.
@@ -132,6 +133,7 @@ async function openTab(screen) {
   await cdp('Page.enable');
   await cdp('Accessibility.enable');
   await cdp('Emulation.setDeviceMetricsOverride', screen);
+  if (screen.mobile) await cdp('Emulation.setTouchEmulationEnabled', { enabled: true });
   await cdp('Emulation.setFocusEmulationEnabled', { enabled: true });
   await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `(${inPage})(${JSON.stringify(ALBUMS)})` });
   onEvent.set(sessionId, ({ method, params }) => {
@@ -376,7 +378,7 @@ async function albumLane(lane, tab, screen) {
   check(lane, closed && before !== afterEscape && afterEscape === afterButton && asked === 1, `Escape while a payment runs does what the close button does: "${before}", then "${afterEscape}" and "${afterButton}", ${asked} payment asked`);
 }
 
-async function mouseLane(lane, tab) {
+async function mouseLane(lane, tab, screen) {
   await tab.go('/album/e2e-keys', () => /Second Song/.test(document.body.innerText));
   const click = (selector, text) => tab.run(async (s, t) => {
     const e = [...document.querySelectorAll(s)].find((x) => x.textContent.trim() === t);
@@ -391,6 +393,23 @@ async function mouseLane(lane, tab) {
   await tab.until(() => window.__media?.currentTime > 0.2);
   let { starts } = await tab.media();
   check(lane, starts.join() === 'AUDIO e2e-1', `as before: a click on the row starts the song once (${starts.join(', ')})`);
+  if (screen.mobile) {
+    // A tap on the bar, then a drag of the knob from the start to the middle
+    const [x, y, width, tapX, tapY] = await tab.run(() => {
+      const r = [...document.querySelectorAll('.fixed.bottom-0 input[type=range]')].find((e) => e.getClientRects().length).getBoundingClientRect();
+      const t = [...document.querySelectorAll('.fixed.bottom-0 span')].find((e) => /^\d:\d\d$/.test(e.textContent)).getBoundingClientRect();
+      return [r.x, r.y + r.height / 2, r.width, t.x + t.width / 2, t.y + t.height / 2];
+    });
+    const touch = (type, px, py) => tab.cdp('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: px, y: py }] });
+    await touch('touchStart', tapX, tapY);
+    await touch('touchEnd');
+    await touch('touchStart', x + 6, y);
+    for (let i = 1; i <= 10; i++) { await touch('touchMove', x + 6 + (width / 2 - 6) * (i / 10), y); await sleep(20); }
+    await touch('touchEnd');
+    await sleep(700);
+    const m = await tab.media();
+    check(lane, m.starts.join() === 'AUDIO e2e-1' && m.time > 110 && m.time < 135, `a drag of the seek knob to the middle goes there, and is no swipe to another song (${Math.round(m.time)} s, ${m.starts.join(', ')})`);
+  }
   await click('button', 'Video');
   const film = await tab.tabTo(/^button Play video Filmed Song$/, 80);
   check(lane, !!film, 'video tab: Tab reaches a button "Play video Filmed Song"');

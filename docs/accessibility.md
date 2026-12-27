@@ -14,7 +14,7 @@ Until 2026-12-26 a person who uses only a keyboard or a screen reader could not 
 
 ### Sliders: `components/RangeSlider.tsx`
 - Seek and volume in the bar, the full player and the video player. It gives the name, the spoken value ("1:20 of 4:05") and an input of 24 px or more over a thin bar. An arrow key moves 5 seconds, or 5 % of the volume.
-- It stops `touchstart`, or a drag of the knob is also a swipe to the next song (`hooks/useSwipeGestures.ts`).
+- It stops `touchstart` and `touchmove`, or a drag of the knob is also a swipe to the next song (`hooks/useSwipeGestures.ts`).
 
 ### Live region: `components/Announcer.tsx`
 - One region for the player, always on the page. It says a new song or video once, and a song that cannot play. Say something else with `announce()`. Never say the time there.

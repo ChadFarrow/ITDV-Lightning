@@ -46,8 +46,9 @@ export default function RangeSlider({
   useEffect(() => {
     const input = ref.current;
     const stop = (e: Event) => e.stopPropagation();
-    input?.addEventListener('touchstart', stop, { passive: true });
-    return () => input?.removeEventListener('touchstart', stop);
+    const types = ['touchstart', 'touchmove']; // not touchend: React hears it from the page
+    types.forEach((type) => input?.addEventListener(type, stop, { passive: true }));
+    return () => types.forEach((type) => input?.removeEventListener(type, stop));
   }, []);
 
   const onKeyDown = (e: React.KeyboardEvent) => {
