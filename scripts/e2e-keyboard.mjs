@@ -408,7 +408,7 @@ async function mouseLane(lane, tab, screen) {
     await touch('touchEnd');
     await sleep(700);
     const m = await tab.media();
-    check(lane, m.starts.join() === 'AUDIO e2e-1' && m.time > 110 && m.time < 135, `a drag of the seek knob to the middle goes there, and is no swipe to another song (${Math.round(m.time)} s, ${m.starts.join(', ')})`);
+    check(lane, m.starts.join() === 'AUDIO e2e-1' && m.time > 110 && m.time < 135, `as before: a drag of the seek knob to the middle goes there, and is no swipe to another song (${Math.round(m.time)} s, ${m.starts.join(', ')})`);
   }
   await click('button', 'Video');
   const film = await tab.tabTo(/^button Play video Filmed Song$/, 80);
