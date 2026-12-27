@@ -95,7 +95,7 @@ export default function PWAInstallPrompt() {
   // Show iOS-specific install instructions
   if (isIOS && showInstallPrompt) {
     return (
-      <div className="fixed bottom-4 left-4 right-4 z-50 max-w-sm mx-auto bg-blue-600 text-white rounded-lg shadow-lg p-4">
+      <div role="region" aria-label="Install DoerfelVerse" className="fixed bottom-4 left-4 right-4 z-50 max-w-sm mx-auto bg-blue-600 text-white rounded-lg shadow-lg p-4">
         <div className="flex items-start">
           <div className="flex-shrink-0">
             <svg className="w-6 h-6 text-blue-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -120,6 +120,7 @@ export default function PWAInstallPrompt() {
           </div>
           <button
             onClick={handleDismiss}
+            aria-label="Close"
             className="flex-shrink-0 ml-2 text-blue-200 hover:text-white"
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -134,7 +135,7 @@ export default function PWAInstallPrompt() {
   // Show Android/desktop install prompt
   if (deferredPrompt && showInstallPrompt) {
     return (
-      <div className="fixed bottom-4 left-4 right-4 z-50 max-w-sm mx-auto bg-blue-600 text-white rounded-lg shadow-lg p-4">
+      <div role="region" aria-label="Install DoerfelVerse" className="fixed bottom-4 left-4 right-4 z-50 max-w-sm mx-auto bg-blue-600 text-white rounded-lg shadow-lg p-4">
         <div className="flex items-start">
           <div className="flex-shrink-0">
             <svg className="w-6 h-6 text-blue-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -163,6 +164,7 @@ export default function PWAInstallPrompt() {
           </div>
           <button
             onClick={handleDismiss}
+            aria-label="Close"
             className="flex-shrink-0 ml-2 text-blue-200 hover:text-white"
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">

@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useState, useRef, useEffect, useCallback } from 'react';
 import { toast } from '@/components/Toast';
+import { announce } from '@/lib/announce';
 import { makeAutoBoostPayment } from '@/utils/payment-utils';
 import { postToBoostBox } from '@/lib/boostbox-service';
 import { recipientsFor, type PaymentRecipient } from '@/lib/payment-recipients';
@@ -131,6 +132,19 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       audio.removeEventListener('loadstart', handleLoadStart);
     };
   }, []);
+
+  // A song that cannot load or decode was silent for everybody but the console. The player bar still shows
+  // it as the current song, so a screen reader hears it once here.
+  const currentTitle = currentTrack?.title;
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio || !currentTitle) return;
+    const handleError = () => {
+      if (audio.error?.code !== MediaError.MEDIA_ERR_ABORTED) announce(`${currentTitle} cannot play`);
+    };
+    audio.addEventListener('error', handleError);
+    return () => audio.removeEventListener('error', handleError);
+  }, [currentTitle]);
 
   // Helper function to get proxied URL for audio files that need CORS
   const getProxiedAudioUrl = useCallback((url: string): string => {
@@ -324,6 +338,8 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           setIsPlaying(false);
         } else {
           console.warn('Audio playback error:', error);
+          // Play on a song that did not load: there is no second `error` event
+          announce('This track cannot play');
           setIsPlaying(false);
         }
       });

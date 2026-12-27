@@ -801,7 +801,7 @@ lanes.autoBoost = async (lane, context) => {
   equalPays(lane, await tab.paid(lane, 3), PAYS.new(22, 2), 'new Wavlake feed, played from the artist page');
 
   await tab.go('/', () => document.querySelectorAll('button[aria-label^="Boost "]').length > 3);
-  await tab.run(() => document.querySelector('[aria-label^="View album details for E2E New"] button[aria-label="Play"]').click());
+  await tab.run(() => document.querySelector('[aria-label^="View album details for E2E New"] button[aria-label^="Play "]').click());
   await openNowPlaying(tab);
   await turnOn();
   await sleep(300);

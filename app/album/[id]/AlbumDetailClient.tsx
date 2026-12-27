@@ -15,6 +15,7 @@ import { createSlug } from '@/lib/album-index';
 import { getDisplayYear, type AlbumDateInfo } from '@/lib/album-date';
 import dynamic from 'next/dynamic';
 import confetti from 'canvas-confetti';
+import Dialog from '@/components/Dialog';
 import PerformanceMonitor from '@/components/PerformanceMonitor';
 import { safeLocalStorage } from '@/lib/safe-storage';
 import { httpUrlOrUndefined } from '@/lib/http-url';
@@ -199,6 +200,13 @@ export default function AlbumDetailClient({ albumTitle, initialAlbum }: AlbumDet
     } catch (e) {
       // Canvas-based confetti may be blocked by privacy browsers
     }
+  };
+
+  // The close button and Escape. A payment that runs goes on (lib/boost-runs.ts)
+  const closeAlbumBoost = () => setShowAlbumBoostModal(false);
+  const closeTrackBoost = () => {
+    setShowTrackBoostModal(false);
+    setSelectedTrack(null);
   };
 
   const handleBoostError = (error: string) => {
@@ -819,6 +827,7 @@ export default function AlbumDetailClient({ albumTitle, initialAlbum }: AlbumDet
           </div>
         </header>
 
+        <main>
         {/* Album Hero Section */}
         <div className="container mx-auto px-4 py-8">
           <div className="max-w-4xl mx-auto">
@@ -841,7 +850,7 @@ export default function AlbumDetailClient({ albumTitle, initialAlbum }: AlbumDet
                   />
                   
                   {/* Play Button Overlay */}
-                  <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                  <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 has-[:focus-visible]:opacity-100 transition-opacity flex items-center justify-center">
                     <button
                       onClick={handlePlayAlbum}
                       className="p-4 lg:p-6 bg-white/20 backdrop-blur-sm border border-white/40 text-white rounded-full hover:scale-110 hover:bg-white/30 transition-all shadow-2xl"
@@ -938,7 +947,7 @@ export default function AlbumDetailClient({ albumTitle, initialAlbum }: AlbumDet
                   });
                   return fundingLinks.length > 0 && (
                   <div className="mb-8">
-                    <h3 className="text-lg font-semibold mb-3 text-white text-center lg:text-left">Support This Artist</h3>
+                    <h2 className="text-lg font-semibold mb-3 text-white text-center lg:text-left">Support This Artist</h2>
                     <div className="flex flex-wrap justify-center lg:justify-start gap-3">
                       {fundingLinks.map((funding, index) => (
                         <a
@@ -977,6 +986,7 @@ export default function AlbumDetailClient({ albumTitle, initialAlbum }: AlbumDet
                         setPlayingVideoTrack(null);
                       }
                     }}
+                    aria-pressed={trackView === 'audio'}
                     className={`px-4 py-2 rounded-lg text-lg font-bold transition-all ${
                       trackView === 'audio'
                         ? 'bg-white/20 text-white shadow-sm'
@@ -988,6 +998,7 @@ export default function AlbumDetailClient({ albumTitle, initialAlbum }: AlbumDet
                   {hasVideoTracks && (
                     <button
                       onClick={() => setTrackView('video')}
+                      aria-pressed={trackView === 'video'}
                       className={`px-4 py-2 rounded-lg text-lg font-bold transition-all ${
                         trackView === 'video'
                           ? 'bg-white/20 text-white shadow-sm'
@@ -1008,6 +1019,14 @@ export default function AlbumDetailClient({ albumTitle, initialAlbum }: AlbumDet
                   const tracksToSearch = album?.tracks || initialAlbum?.tracks || [];
                   const originalIndex = tracksToSearch.findIndex(t => t.trackNumber === track.trackNumber);
                   const finalIndex = originalIndex !== -1 ? originalIndex : index;
+                  // Respect current tab: video tab plays video, tracks tab plays audio
+                  const play = () => {
+                    if (trackView === 'video' && isVideoTrack(track)) {
+                      handlePlayVideo(track);
+                    } else {
+                      handlePlayTrack(track, finalIndex);
+                    }
+                  };
 
                   return (
                     <div
@@ -1015,14 +1034,7 @@ export default function AlbumDetailClient({ albumTitle, initialAlbum }: AlbumDet
                       className={`flex items-center gap-4 p-4 hover:bg-white/5 transition-colors cursor-pointer group ${
                         isCurrentTrack ? 'bg-white/10' : ''
                       }`}
-                      onClick={() => {
-                        // Respect current tab: video tab plays video, tracks tab plays audio
-                        if (trackView === 'video' && isVideoTrack(track)) {
-                          handlePlayVideo(track);
-                        } else {
-                          handlePlayTrack(track, finalIndex);
-                        }
-                      }}
+                      onClick={play}
                     >
                       {/* Track Number / Play Icon */}
                       <div className="w-8 flex items-center justify-center">
@@ -1039,22 +1051,20 @@ export default function AlbumDetailClient({ albumTitle, initialAlbum }: AlbumDet
                         )}
                       </div>
 
-                      {/* Track Artwork */}
-                      <div
+                      {/* Track Artwork: the button of the track. The row does the same for a mouse. */}
+                      <button
+                        type="button"
                         className="w-12 h-12 relative flex-shrink-0 rounded overflow-hidden cursor-pointer"
+                        aria-label={`${trackView === 'video' ? 'Play video' : 'Play'} ${track.title}`}
+                        aria-current={currentTrack && isCurrentTrack ? 'true' : undefined}
                         onClick={(e) => {
-                          e.stopPropagation(); // Prevent track row click
-                          // Respect current tab: video tab plays video, tracks tab plays audio
-                          if (trackView === 'video' && isVideoTrack(track)) {
-                            handlePlayVideo(track);
-                          } else {
-                            handlePlayTrack(track, finalIndex);
-                          }
+                          e.stopPropagation(); // One press starts the track once: the row has a click handler too
+                          play();
                         }}
                       >
                         <Image
                           src={track.image || album.coverArt}
-                          alt={track.title}
+                          alt=""
                           fill
                           className="object-cover"
                           sizes="48px"
@@ -1064,10 +1074,10 @@ export default function AlbumDetailClient({ albumTitle, initialAlbum }: AlbumDet
                             ((track.image || album.coverArt).includes('doerfelverse.com') && (track.image || album.coverArt).toLowerCase().includes('.png'))
                           }
                         />
-                        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                        <span className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 [:focus-visible>&]:opacity-100 transition-opacity flex items-center justify-center">
                           <Play className="w-4 h-4 text-white" />
-                        </div>
-                      </div>
+                        </span>
+                      </button>
 
                       {/* Track Info */}
                       <div className="flex-1 min-w-0">
@@ -1099,6 +1109,7 @@ export default function AlbumDetailClient({ albumTitle, initialAlbum }: AlbumDet
                             }}
                             className="inline-flex items-center gap-2 bg-gradient-to-r from-purple-500 to-pink-600 text-white px-3 py-1.5 rounded-lg text-sm font-medium transition-all duration-200 hover:from-purple-400 hover:to-pink-500 hover:shadow-lg transform hover:scale-105 active:scale-95"
                             title="Play video"
+                            aria-label={`Video: ${track.title}`}
                           >
                             <Video className="w-4 h-4" />
                             <span className="hidden sm:inline">Video</span>
@@ -1120,6 +1131,7 @@ export default function AlbumDetailClient({ albumTitle, initialAlbum }: AlbumDet
                               setSelectedTrack(track);
                               setShowTrackBoostModal(true);
                             }}
+                            aria-label={`Boost ${track.title}`}
                             className="inline-flex items-center gap-2 bg-gradient-to-r from-yellow-500 to-orange-600 text-white px-3 py-1.5 rounded-lg text-sm font-medium transition-all duration-200 hover:from-yellow-400 hover:to-orange-500 hover:shadow-lg transform hover:scale-105 active:scale-95 touch-manipulation min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0"
                           >
                             <Zap className="w-4 h-4" />
@@ -1237,9 +1249,15 @@ export default function AlbumDetailClient({ albumTitle, initialAlbum }: AlbumDet
           </div>
         )}
 
+        </main>
+
         {/* Album Boost Modal */}
         {isLightningEnabled && showAlbumBoostModal && album && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
+          <Dialog
+            label={`Boost ${album.title}`}
+            onClose={closeAlbumBoost}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm animate-in fade-in duration-200"
+          >
             <div className="relative bg-gradient-to-b from-gray-900 to-black rounded-2xl shadow-2xl w-full sm:max-w-md max-h-[85vh] sm:max-h-[90vh] overflow-hidden animate-in zoom-in-95 duration-300">
               {/* Header with Album Art */}
               <div className="relative">
@@ -1253,8 +1271,9 @@ export default function AlbumDetailClient({ albumTitle, initialAlbum }: AlbumDet
                   unoptimized={album.coverArt.includes('doerfelverse.com') && album.coverArt.toLowerCase().includes('.png')}
                 />
                 <button
-                  onClick={() => setShowAlbumBoostModal(false)}
+                  onClick={closeAlbumBoost}
                   className="absolute top-4 right-4 z-20 p-2 bg-black/50 hover:bg-black/70 rounded-full transition-colors backdrop-blur-sm touch-manipulation min-w-[44px] min-h-[44px] flex items-center justify-center"
+                  aria-label="Close"
                 >
                   <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -1269,9 +1288,10 @@ export default function AlbumDetailClient({ albumTitle, initialAlbum }: AlbumDet
               <div className="p-6 space-y-4 overflow-y-auto max-h-[calc(85vh-8rem)] sm:max-h-[calc(90vh-10rem)]">
                 {/* Amount Input */}
                 <div>
-                  <label className="text-gray-400 text-sm font-medium">Amount</label>
+                  <label htmlFor="album-boost-amount" className="text-gray-400 text-sm font-medium">Amount</label>
                   <div className="flex items-center gap-3 mt-2">
                     <input
+                      id="album-boost-amount"
                       type="number"
                       value={boostAmount}
                       onChange={(e) => setBoostAmount(Math.max(1, parseInt(e.target.value) || 1))}
@@ -1285,8 +1305,9 @@ export default function AlbumDetailClient({ albumTitle, initialAlbum }: AlbumDet
                 
                 {/* Sender Name */}
                 <div>
-                  <label className="text-gray-400 text-sm font-medium">Your Name (Optional)</label>
+                  <label htmlFor="album-boost-name" className="text-gray-400 text-sm font-medium">Your Name (Optional)</label>
                   <input
+                    id="album-boost-name"
                     type="text"
                     value={senderName}
                     onChange={(e) => {
@@ -1304,10 +1325,11 @@ export default function AlbumDetailClient({ albumTitle, initialAlbum }: AlbumDet
                 {/* Boostagram Message */}
                 <div>
                   <div className="flex justify-between items-center mb-2">
-                    <label className="text-gray-400 text-sm font-medium">Message (Optional)</label>
+                    <label htmlFor="album-boost-message" className="text-gray-400 text-sm font-medium">Message (Optional)</label>
                     <span className="text-gray-500 text-xs">{boostMessage.length}/250</span>
                   </div>
                   <textarea
+                    id="album-boost-message"
                     value={boostMessage}
                     onChange={(e) => setBoostMessage(e.target.value)}
                     className="w-full px-4 py-3 bg-gray-800/50 border border-gray-700 text-white rounded-xl text-base resize-none focus:outline-none focus:ring-2 focus:ring-yellow-500 focus:border-transparent"
@@ -1321,6 +1343,7 @@ export default function AlbumDetailClient({ albumTitle, initialAlbum }: AlbumDet
                 <div className="mt-4">
                   <button
                     onClick={() => setShowAlbumSplits(!showAlbumSplits)}
+                    aria-expanded={showAlbumSplits}
                     className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-gray-800/50 hover:bg-gray-700/50 border border-gray-700 text-gray-300 rounded-xl text-sm font-medium transition-colors"
                   >
                     <Info className="w-4 h-4" />
@@ -1413,12 +1436,16 @@ export default function AlbumDetailClient({ albumTitle, initialAlbum }: AlbumDet
                 />
               </div>
             </div>
-          </div>
+          </Dialog>
         )}
 
         {/* Track Boost Modal */}
         {isLightningEnabled && showTrackBoostModal && selectedTrack && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
+          <Dialog
+            label={`Boost ${selectedTrack.title}`}
+            onClose={closeTrackBoost}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm animate-in fade-in duration-200"
+          >
             <div className="relative bg-gradient-to-b from-gray-900 to-black rounded-2xl shadow-2xl w-full sm:max-w-md max-h-[85vh] sm:max-h-[90vh] overflow-hidden animate-in zoom-in-95 duration-300">
               {/* Header with Track Art */}
               <div className="relative">
@@ -1431,11 +1458,9 @@ export default function AlbumDetailClient({ albumTitle, initialAlbum }: AlbumDet
                   className="w-full h-32 sm:h-40 object-cover"
                 />
                 <button
-                  onClick={() => {
-                    setShowTrackBoostModal(false);
-                    setSelectedTrack(null);
-                  }}
+                  onClick={closeTrackBoost}
                   className="absolute top-4 right-4 z-20 p-2 bg-black/50 hover:bg-black/70 rounded-full transition-colors backdrop-blur-sm touch-manipulation min-w-[44px] min-h-[44px] flex items-center justify-center"
+                  aria-label="Close"
                 >
                   <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -1450,9 +1475,10 @@ export default function AlbumDetailClient({ albumTitle, initialAlbum }: AlbumDet
               <div className="p-6 space-y-4 overflow-y-auto max-h-[calc(85vh-8rem)] sm:max-h-[calc(90vh-10rem)]">
                 {/* Amount Input */}
                 <div>
-                  <label className="text-gray-400 text-sm font-medium">Amount</label>
+                  <label htmlFor="track-boost-amount" className="text-gray-400 text-sm font-medium">Amount</label>
                   <div className="flex items-center gap-3 mt-2">
                     <input
+                      id="track-boost-amount"
                       type="number"
                       value={trackBoostAmount}
                       onChange={(e) => setTrackBoostAmount(Math.max(1, parseInt(e.target.value) || 1))}
@@ -1466,8 +1492,9 @@ export default function AlbumDetailClient({ albumTitle, initialAlbum }: AlbumDet
                 
                 {/* Sender Name */}
                 <div>
-                  <label className="text-gray-400 text-sm font-medium">Your Name (Optional)</label>
+                  <label htmlFor="track-boost-name" className="text-gray-400 text-sm font-medium">Your Name (Optional)</label>
                   <input
+                    id="track-boost-name"
                     type="text"
                     value={senderName}
                     onChange={(e) => {
@@ -1485,10 +1512,11 @@ export default function AlbumDetailClient({ albumTitle, initialAlbum }: AlbumDet
                 {/* Boostagram Message */}
                 <div>
                   <div className="flex justify-between items-center mb-2">
-                    <label className="text-gray-400 text-sm font-medium">Message (Optional)</label>
+                    <label htmlFor="track-boost-message" className="text-gray-400 text-sm font-medium">Message (Optional)</label>
                     <span className="text-gray-500 text-xs">{trackBoostMessage.length}/250</span>
                   </div>
                   <textarea
+                    id="track-boost-message"
                     value={trackBoostMessage}
                     onChange={(e) => setTrackBoostMessage(e.target.value)}
                     className="w-full px-4 py-3 bg-gray-800/50 border border-gray-700 text-white rounded-xl text-base resize-none focus:outline-none focus:ring-2 focus:ring-yellow-500 focus:border-transparent"
@@ -1502,6 +1530,7 @@ export default function AlbumDetailClient({ albumTitle, initialAlbum }: AlbumDet
                 <div className="mt-4">
                   <button
                     onClick={() => setShowTrackSplits(!showTrackSplits)}
+                    aria-expanded={showTrackSplits}
                     className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-gray-800/50 hover:bg-gray-700/50 border border-gray-700 text-gray-300 rounded-xl text-sm font-medium transition-colors"
                   >
                     <Info className="w-4 h-4" />
@@ -1600,7 +1629,7 @@ export default function AlbumDetailClient({ albumTitle, initialAlbum }: AlbumDet
                 />
               </div>
             </div>
-          </div>
+          </Dialog>
         )}
 
         {/* Bottom spacing for audio player */}

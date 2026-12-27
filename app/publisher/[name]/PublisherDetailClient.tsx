@@ -326,7 +326,7 @@ export default function PublisherDetailClient({ publisherName, initialPublisher 
                         />
                         
                         {/* Play Button Overlay */}
-                        <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                        <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 has-[:focus-visible]:opacity-100 transition-opacity flex items-center justify-center">
                           <button
                             onClick={(e) => handlePlayAlbum(album, e)}
                             className="p-3 bg-white text-black rounded-full hover:scale-110 transition-transform shadow-lg"

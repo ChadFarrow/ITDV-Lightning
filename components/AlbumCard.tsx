@@ -215,7 +215,7 @@ function AlbumCard({ album, isPlaying = false, onPlay, onBoostClick, className =
         )}
 
         {/* Play/Pause Overlay - Always visible on mobile, hover-based on desktop */}
-        <div className="absolute inset-0 bg-black/20 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity duration-200 flex items-center justify-center pointer-events-none">
+        <div className="absolute inset-0 bg-black/20 opacity-100 md:opacity-0 md:group-hover:opacity-100 md:has-[:focus-visible]:opacity-100 transition-opacity duration-200 flex items-center justify-center pointer-events-none">
           <button
             onClick={(e) => {
               e.preventDefault();
@@ -249,7 +249,7 @@ function AlbumCard({ album, isPlaying = false, onPlay, onBoostClick, className =
               }
             }}
             className="w-16 h-16 md:w-12 md:h-12 bg-white/20 backdrop-blur-sm rounded-full flex items-center justify-center hover:bg-white/30 active:bg-white/40 transition-colors duration-200 touch-manipulation pointer-events-auto"
-            aria-label={isPlaying ? 'Pause' : 'Play'}
+            aria-label={`${isPlaying ? 'Pause' : 'Play'} ${album.title}`}
           >
             {isPlaying ? (
               <Pause className="w-6 h-6 text-white" />
@@ -271,7 +271,7 @@ function AlbumCard({ album, isPlaying = false, onPlay, onBoostClick, className =
                 }
               }}
               className="w-6 h-6 sm:w-7 sm:h-7 bg-yellow-500/90 hover:bg-yellow-600/90 backdrop-blur-sm rounded-full flex items-center justify-center transition-colors z-10"
-              aria-label={`Boost ${album.artist}`}
+              aria-label={`Boost ${album.title}`}
             >
               <Zap className="w-3 h-3 sm:w-4 sm:h-4 text-black" />
             </button>

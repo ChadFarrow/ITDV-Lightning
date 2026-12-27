@@ -2,6 +2,8 @@
 
 import React, { useRef, useEffect, useState, memo } from 'react';
 import Hls from 'hls.js';
+import RangeSlider, { formatTime } from '@/components/RangeSlider';
+import { announce } from '@/lib/announce';
 import { useDeviceDetection } from '@/lib/hooks/useDeviceDetection';
 import { getOptimalHLSConfig, getVideoOptimizationConfig, createConnectionChangeListener, type ConnectionQuality } from '@/lib/video-utils';
 
@@ -567,6 +569,8 @@ const VideoPlayer = memo(function VideoPlayer({
     };
   }, []);
 
+  useEffect(() => { if (error) announce(error); }, [error]);
+
   // Calculate duration and current time
   // For chapter playback, use chapter duration/time; otherwise use full video duration/time
   const displayDuration = startTime !== undefined && endTime !== undefined 
@@ -576,19 +580,11 @@ const VideoPlayer = memo(function VideoPlayer({
     ? Math.max(0, currentTime - startTime) 
     : currentTime;
   
-  // Format time helper
-  const formatTime = (seconds: number): string => {
-    const mins = Math.floor(seconds / 60);
-    const secs = Math.floor(seconds % 60);
-    return `${mins}:${secs.toString().padStart(2, '0')}`;
-  };
-  
   // Handle seeking
-  const handleSeek = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleSeek = (seekPercent: number) => {
     const video = videoRef.current;
     if (!video) return;
     
-    const seekPercent = parseFloat(e.target.value);
     if (startTime !== undefined && endTime !== undefined) {
       // Chapter playback: seek within chapter bounds
       const seekTime = startTime + (seekPercent / 100) * (endTime - startTime);
@@ -796,7 +792,7 @@ const VideoPlayer = memo(function VideoPlayer({
       
       {/* Custom controls overlaid on video */}
       <div 
-        className={`absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/90 via-black/70 to-transparent p-4 rounded-b-lg transition-opacity duration-300 ${
+        className={`absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/90 via-black/70 to-transparent p-4 rounded-b-lg transition-opacity duration-300 has-[:focus-visible]:opacity-100 ${
           showControls ? 'opacity-100' : 'opacity-0 pointer-events-none'
         }`}
         onMouseEnter={handleMouseEnter}
@@ -805,16 +801,17 @@ const VideoPlayer = memo(function VideoPlayer({
       >
         {/* Custom progress bar */}
         <div className="mb-3">
-          <input
-            type="range"
-            min="0"
-            max="100"
+          <RangeSlider
+            label="Seek in the video"
             value={displayDuration > 0 ? (displayCurrentTime / displayDuration) * 100 : 0}
+            max={100}
+            keyStep={displayDuration > 0 ? 500 / displayDuration : 0}
+            valueText={`${formatTime(displayCurrentTime)} of ${formatTime(displayDuration)}`}
             onChange={handleSeek}
-            className={`w-full ${isMobile ? 'h-3' : 'h-2'} bg-white/20 rounded-lg appearance-none cursor-pointer touch-manipulation`}
-            style={{
-              background: `linear-gradient(to right, #3b82f6 0%, #3b82f6 ${(displayDuration > 0 ? (displayCurrentTime / displayDuration) * 100 : 0)}%, rgba(255,255,255,0.2) ${(displayDuration > 0 ? (displayCurrentTime / displayDuration) * 100 : 0)}%, rgba(255,255,255,0.2) 100%)`
-            }}
+            className={`w-full mb-1.5 ${isMobile ? 'h-3 mt-1.5' : 'h-2 mt-2.5'}`}
+            colors={['#3b82f6', 'rgba(255,255,255,0.2)']}
+            hitClassName={isMobile ? 'h-11' : 'h-6'}
+            thumbClassName=""
           />
         </div>
           

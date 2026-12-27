@@ -198,4 +198,13 @@ bc-button .sat {
   .pt-ios {
     padding-top: calc(0.625rem + env(safe-area-inset-top));
   }
-} 
+}
+
+/* "Reduce motion" is on: nothing pulses, spins or bounces without end */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation: none !important;
+  }
+}

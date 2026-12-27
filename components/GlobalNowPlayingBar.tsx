@@ -6,6 +6,7 @@ import { useAudio } from '@/contexts/AudioContext';
 import { useVideo } from '@/contexts/VideoContext';
 import { useSwipeGestures } from '@/hooks/useSwipeGestures';
 import NowPlayingScreen from './NowPlayingScreen';
+import RangeSlider, { formatTime } from './RangeSlider';
 
 const GlobalNowPlayingBar: React.FC = React.memo(function GlobalNowPlayingBar() {
   const audioContext = useAudio();
@@ -105,24 +106,6 @@ const GlobalNowPlayingBar: React.FC = React.memo(function GlobalNowPlayingBar() 
     return null;
   }
 
-  const formatTime = (seconds: number) => {
-    if (isNaN(seconds)) return '0:00';
-    const mins = Math.floor(seconds / 60);
-    const secs = Math.floor(seconds % 60);
-    return `${mins}:${secs.toString().padStart(2, '0')}`;
-  };
-
-  const handleSeek = (e: React.ChangeEvent<HTMLInputElement> | React.TouchEvent<HTMLInputElement>) => {
-    const target = e.target as HTMLInputElement;
-    const newTime = parseFloat(target.value);
-    seekTo(newTime);
-  };
-
-  const handleVolumeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const newVolume = parseFloat(e.target.value);
-    setVolume(newVolume);
-  };
-
   // Video skip functions
   const skipVideoForward = () => {
     if (hasVideo && seekTo) {
@@ -138,6 +121,33 @@ const GlobalNowPlayingBar: React.FC = React.memo(function GlobalNowPlayingBar() 
     }
   };
 
+  // The song, and the button that opens the full-screen player. That player shows the song of the audio
+  // player only, so beside a video with no song there is nothing to open.
+  const song = audioContext.currentTrack;
+  const trackInfo = (gap: string, artSize: string, sizes: string, line: string) => {
+    const className = `flex items-center ${gap} min-w-0 flex-1 text-left`;
+    const content = (
+      <>
+        {currentTrack?.image && (
+          <span className={`block ${artSize} relative overflow-hidden rounded border border-white/20`}>
+            <Image src={currentTrack.image} alt="" fill className="object-cover" sizes={sizes} />
+          </span>
+        )}
+        <span className="block min-w-0 flex-1">
+          <span className="block text-sm font-semibold text-white truncate">{currentTrack?.title || ''}</span>
+          <span className="block text-xs text-gray-400 truncate">{line}</span>
+        </span>
+      </>
+    );
+    if (!song) return <div className={className}>{content}</div>;
+    return (
+      <button type="button" className={`${className} cursor-pointer`} onClick={openNowPlaying}>
+        <span className="sr-only">{hasVideo ? `Open full player for ${song.title}. Video: ` : 'Open full player: '}</span>
+        {content}
+      </button>
+    );
+  };
+
   return (
     <>
       <NowPlayingScreen 
@@ -147,6 +157,9 @@ const GlobalNowPlayingBar: React.FC = React.memo(function GlobalNowPlayingBar() 
       
       <div 
         ref={swipeRef}
+        role="region"
+        aria-label="Player"
+        data-behind-dialog="pointer"
         className="fixed bottom-0 left-0 right-0 bg-black/90 backdrop-blur-sm border-t border-white/10 p-4 z-50 touch-pan-y"
       >
       <div className="max-w-7xl mx-auto">
@@ -154,31 +167,8 @@ const GlobalNowPlayingBar: React.FC = React.memo(function GlobalNowPlayingBar() 
         <div className="block sm:hidden">
           {/* Main controls row */}
           <div className="flex items-center gap-3 mb-3">
-            {/* Track Info - Clickable to open full screen */}
-            <div 
-              className="flex items-center gap-2 min-w-0 flex-1 cursor-pointer"
-              onClick={openNowPlaying}
-            >
-              {currentTrack?.image && (
-                <div className="w-10 h-10 relative overflow-hidden rounded border border-white/20">
-                  <Image
-                    src={currentTrack.image}
-                    alt={currentTrack.title || ''}
-                    fill
-                    className="object-cover"
-                    sizes="40px"
-                  />
-                </div>
-              )}
-              <div className="min-w-0 flex-1">
-                <h4 className="text-sm font-semibold text-white truncate">
-                  {currentTrack?.title || ''}
-                </h4>
-                <p className="text-xs text-gray-400 truncate">
-                  {currentTrack?.artist || 'Unknown Artist'}
-                </p>
-              </div>
-            </div>
+            {/* Track Info - opens the full screen */}
+            {trackInfo('gap-2', 'w-10 h-10', '40px', currentTrack?.artist || 'Unknown Artist')}
 
             {/* Main controls */}
             <div className="flex items-center gap-1">
@@ -270,19 +260,14 @@ const GlobalNowPlayingBar: React.FC = React.memo(function GlobalNowPlayingBar() 
               {formatTime(currentTime)}
             </span>
             <div className="flex-1">
-              <input
-                type="range"
-                min="0"
-                max={duration || 0}
+              <RangeSlider
+                label="Seek"
                 value={currentTime}
-                onChange={handleSeek}
-                onInput={handleSeek}
-                onTouchEnd={handleSeek}
-                className="w-full h-2 sm:h-1 bg-gray-600 rounded-lg appearance-none cursor-pointer slider touch-manipulation"
-                style={{
-                  background: `linear-gradient(to right, #3b82f6 0%, #3b82f6 ${(currentTime / (duration || 1)) * 100}%, #374151 ${(currentTime / (duration || 1)) * 100}%, #374151 100%)`,
-                  WebkitTapHighlightColor: 'transparent'
-                }}
+                max={duration}
+                keyStep={5}
+                valueText={`${formatTime(currentTime)} of ${formatTime(duration)}`}
+                onChange={seekTo}
+                className="w-full h-2 mt-2.5 mb-1.5 sm:h-1 sm:mt-3.5"
               />
             </div>
             <span className="text-xs text-gray-400 w-8">
@@ -295,6 +280,7 @@ const GlobalNowPlayingBar: React.FC = React.memo(function GlobalNowPlayingBar() 
             <div className="flex items-center gap-2">
               <button
                 onClick={toggleShuffle}
+                aria-pressed={isShuffling}
                 className={`p-1 transition-colors ${
                   isShuffling ? 'text-blue-400' : 'text-gray-400'
                 }`}
@@ -307,6 +293,7 @@ const GlobalNowPlayingBar: React.FC = React.memo(function GlobalNowPlayingBar() 
 
               <button
                 onClick={toggleRepeat}
+                aria-pressed={isRepeating}
                 className={`p-1 transition-colors ${
                   isRepeating ? 'text-blue-400' : 'text-gray-400'
                 }`}
@@ -324,17 +311,15 @@ const GlobalNowPlayingBar: React.FC = React.memo(function GlobalNowPlayingBar() 
                 <svg className="w-4 h-4 text-gray-400" fill="currentColor" viewBox="0 0 24 24">
                   <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z"/>
                 </svg>
-                <input
-                  type="range"
-                  min="0"
-                  max="1"
-                  step="0.01"
+                <RangeSlider
+                  label="Volume"
                   value={volume}
-                  onChange={handleVolumeChange}
-                  className="w-16 h-1 bg-gray-600 rounded-lg appearance-none cursor-pointer slider"
-                  style={{
-                    background: `linear-gradient(to right, #3b82f6 0%, #3b82f6 ${volume * 100}%, #374151 ${volume * 100}%, #374151 100%)`
-                  }}
+                  max={1}
+                  step={0.01}
+                  keyStep={0.05}
+                  valueText={`${Math.round(volume * 100)}%`}
+                  onChange={setVolume}
+                  className="w-16 h-1"
                 />
               </div>
             )}
@@ -343,37 +328,14 @@ const GlobalNowPlayingBar: React.FC = React.memo(function GlobalNowPlayingBar() 
 
         {/* Desktop Layout */}
         <div className="hidden sm:flex items-center gap-4">
-          {/* Track Info - Clickable to open full screen */}
-          <div 
-            className="flex items-center gap-3 min-w-0 flex-1 cursor-pointer"
-            onClick={openNowPlaying}
-          >
-            {currentTrack?.image && (
-              <div className="w-12 h-12 relative overflow-hidden rounded border border-white/20">
-                <Image
-                  src={currentTrack.image}
-                  alt={currentTrack.title || ''}
-                  fill
-                  className="object-cover"
-                  sizes="48px"
-                />
-              </div>
-            )}
-            <div className="min-w-0 flex-1">
-              <h4 className="text-sm font-semibold text-white truncate">
-                {currentTrack?.title || ''}
-              </h4>
-              <p className="text-xs text-gray-400 truncate">
-                {currentTrack?.artist || 'Unknown Artist'}
-                {currentAlbum && ` • ${currentAlbum}`}
-              </p>
-            </div>
-          </div>
+          {/* Track Info - opens the full screen */}
+          {trackInfo('gap-3', 'w-12 h-12', '48px', `${currentTrack?.artist || 'Unknown Artist'}${currentAlbum ? ` • ${currentAlbum}` : ''}`)}
 
           {/* Controls */}
           <div className="flex items-center gap-2">
             <button
               onClick={toggleShuffle}
+              aria-pressed={isShuffling}
               className={`p-2 transition-colors ${
                 isShuffling ? 'text-blue-400' : 'text-gray-400 hover:text-white'
               }`}
@@ -466,6 +428,7 @@ const GlobalNowPlayingBar: React.FC = React.memo(function GlobalNowPlayingBar() 
 
             <button
               onClick={toggleRepeat}
+              aria-pressed={isRepeating}
               className={`p-2 transition-colors ${
                 isRepeating ? 'text-blue-400' : 'text-gray-400 hover:text-white'
               }`}
@@ -483,19 +446,14 @@ const GlobalNowPlayingBar: React.FC = React.memo(function GlobalNowPlayingBar() 
               {formatTime(currentTime)}
             </span>
             <div className="flex-1 min-w-0">
-              <input
-                type="range"
-                min="0"
-                max={duration || 0}
+              <RangeSlider
+                label="Seek"
                 value={currentTime}
-                onChange={handleSeek}
-                onInput={handleSeek}
-                onTouchEnd={handleSeek}
-                className="w-full h-1 bg-gray-600 rounded-lg appearance-none cursor-pointer slider touch-manipulation"
-                style={{
-                  background: `linear-gradient(to right, #3b82f6 0%, #3b82f6 ${(currentTime / (duration || 1)) * 100}%, #374151 ${(currentTime / (duration || 1)) * 100}%, #374151 100%)`,
-                  WebkitTapHighlightColor: 'transparent'
-                }}
+                max={duration}
+                keyStep={5}
+                valueText={`${formatTime(currentTime)} of ${formatTime(duration)}`}
+                onChange={seekTo}
+                className="w-full h-1 mt-3.5 mb-1.5"
               />
             </div>
             <span className="text-xs text-gray-400 w-10">
@@ -509,44 +467,20 @@ const GlobalNowPlayingBar: React.FC = React.memo(function GlobalNowPlayingBar() 
               <svg className="w-4 h-4 text-gray-400" fill="currentColor" viewBox="0 0 24 24">
                 <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/>
               </svg>
-              <input
-                type="range"
-                min="0"
-                max="1"
-                step="0.01"
+              <RangeSlider
+                label="Volume"
                 value={volume}
-                onChange={handleVolumeChange}
-                className="w-20 h-1 bg-gray-600 rounded-lg appearance-none cursor-pointer slider"
-                style={{
-                  background: `linear-gradient(to right, #3b82f6 0%, #3b82f6 ${volume * 100}%, #374151 ${volume * 100}%, #374151 100%)`
-                }}
+                max={1}
+                step={0.01}
+                keyStep={0.05}
+                valueText={`${Math.round(volume * 100)}%`}
+                onChange={setVolume}
+                className="w-20 h-1"
               />
             </div>
           )}
         </div>
       </div>
-
-      <style jsx>{`
-        .slider::-webkit-slider-thumb {
-          appearance: none;
-          height: 12px;
-          width: 12px;
-          border-radius: 50%;
-          background: #3b82f6;
-          cursor: pointer;
-          border: 2px solid #ffffff;
-          box-shadow: 0 0 0 1px rgba(0,0,0,0.1);
-        }
-        .slider::-moz-range-thumb {
-          height: 12px;
-          width: 12px;
-          border-radius: 50%;
-          background: #3b82f6;
-          cursor: pointer;
-          border: 2px solid #ffffff;
-          box-shadow: 0 0 0 1px rgba(0,0,0,0.1);
-        }
-      `}</style>
       </div>
     </>
   );
