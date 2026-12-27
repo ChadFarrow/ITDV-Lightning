@@ -10,7 +10,7 @@ Until 2026-12-26 a person who uses only a keyboard or a screen reader could not 
 - Every dialog also has a close button inside: a phone has no Escape key, and the button that opened it is out of reach.
 - Only the dialog on top takes Escape: with a boost window open in the full player, the player stays.
 - **Not `<dialog showModal()>`, and no `aria-modal`.** The browser's top layer would cover the toasts, and a toast is where a boost says that it may be paid. `aria-modal` hides the live regions from VoiceOver in Chrome. The rest of the page gets `inert` instead.
-- An element with `data-behind-dialog="keep"` (toasts, live region) stays reachable. One with `data-behind-dialog="pointer"` (the player bar) still works with the mouse. A new element beside the page content that must work over a dialog needs one of the two.
+- An element with `data-behind-dialog="keep"` (toasts, live region) stays reachable. One with `data-behind-dialog="pointer"` (the player bar) still works with the mouse beside the menu; a boost window lies above it. A new element beside the page content that must work over a dialog needs one of the two.
 - The wallet window (`bc-modal`) belongs to Bitcoin Connect. While it is open, our dialogs leave the keys alone.
 
 ### Boost windows: `components/BoostWindow.tsx`

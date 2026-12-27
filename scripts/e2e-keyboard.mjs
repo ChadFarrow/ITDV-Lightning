@@ -338,10 +338,8 @@ async function albumLane(lane, tab, screen) {
     await tab.key('Enter');
     await sleep(300);
     await checkDialog(lane, tab, 'Boost Second Song', 'boost window of the player');
-    if (screen.mobile) {
-      const sizes = await tab.run(() => [...(document.activeElement.closest('[role=dialog]')?.querySelectorAll('input,textarea') ?? [])].map((e) => getComputedStyle(e).fontSize));
-      check(lane, sizes.length === 3 && sizes.every((px) => parseFloat(px) >= 16), `boost window of the player: the text of each field is 16 px or more (${sizes.join(', ') || 'no fields'})`);
-    }
+    const sizes = await tab.run(() => [...(document.activeElement.closest('[role=dialog]')?.querySelectorAll('input,textarea') ?? [])].map((e) => getComputedStyle(e).fontSize));
+    check(lane, sizes.length === 3 && sizes.every((px) => parseFloat(px) >= 16), `boost window of the player: the text of each field is 16 px or more (${sizes.join(', ') || 'no fields'})`);
     await tab.key('Escape');
     await sleep(200);
     const left = (await tab.tree()).filter((n) => n.role === 'dialog').map((n) => n.name).join();

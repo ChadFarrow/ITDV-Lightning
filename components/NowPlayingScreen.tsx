@@ -744,7 +744,7 @@ const NowPlayingScreen: React.FC<NowPlayingScreenProps> = ({ isOpen, onClose }) 
                 value={senderName}
                 onChange={(e) => setSenderName(e.target.value)}
                 className="w-full px-3 py-2 bg-gray-700 text-white rounded-lg text-base"
-                placeholder="Enter your name to be credited in the boost"
+                placeholder="Your name"
                 maxLength={50}
               />
               <p className="text-gray-500 text-xs mt-1">This will be included with your boost payment</p>
