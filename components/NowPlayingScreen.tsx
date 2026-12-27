@@ -10,7 +10,7 @@ import { extractColorsFromImage, createAlbumBackground, createTextOverlay, creat
 import { performanceMonitor, getMobileOptimizations, getCachedColors, debounce } from '@/lib/performance-utils';
 import { BitcoinConnectPayment } from '@/components/BitcoinConnect';
 import { useBitcoinConnect } from '@/contexts/BitcoinConnectContext';
-import { recipientsFor } from '@/lib/payment-recipients';
+import { recipientsFor, type PaymentRecipient } from '@/lib/payment-recipients';
 import { siteFeeNote } from '@/lib/site-fee';
 import confetti from 'canvas-confetti';
 import Dialog from '@/components/Dialog';
@@ -38,16 +38,29 @@ function setColorCache(key: string, value: ExtractedColors) {
   globalColorCache.set(key, value);
 }
 
+/**
+ * What the open boost window is for. It is set when the window opens, and the window reads nothing else: the
+ * song that plays can change behind it, by its end, the lock screen or a media key (docs/boost-payments.md).
+ */
+interface SongBoost {
+  track: NonNullable<ReturnType<typeof useAudio>['currentTrack']>;
+  /** The album or playlist that plays. */
+  album: string | null;
+  recipients?: PaymentRecipient[];
+  /** The place in the song, in seconds. */
+  position: number;
+  borderColor?: string;
+}
+
 const NowPlayingScreen: React.FC<NowPlayingScreenProps> = ({ isOpen, onClose }) => {
   const router = useRouter();
   const { isLightningEnabled } = useLightning();
   const [extractedColors, setExtractedColors] = useState<ExtractedColors | null>(null);
   const [isLoadingColors, setIsLoadingColors] = useState(false);
-  const [showBoostModal, setShowBoostModal] = useState(false);
+  const [boost, setBoost] = useState<SongBoost | null>(null);
   const [boostAmount, setBoostAmount] = useState(50);
   const [senderName, setSenderName] = useState('');
   const [boostMessage, setBoostMessage] = useState('');
-  const [albumData, setAlbumData] = useState<any>(null);
   const colorCache = useRef<Map<string, ExtractedColors>>(globalColorCache);
   
   // Use BitcoinConnect hook - it's safe to call even when lightning is disabled
@@ -221,17 +234,8 @@ const NowPlayingScreen: React.FC<NowPlayingScreenProps> = ({ isOpen, onClose }) 
 
   // The player opens again without its boost window
   useEffect(() => {
-    if (!isOpen) setShowBoostModal(false);
+    if (!isOpen) setBoost(null);
   }, [isOpen]);
-
-  // Load album data when album changes
-  useEffect(() => {
-    if (currentAlbum && isOpen) {
-      fetchAlbumData(currentAlbum);
-    } else {
-      setAlbumData(null);
-    }
-  }, [currentAlbum, isOpen]);
 
   // Load saved sender name on component mount
   useEffect(() => {
@@ -325,7 +329,7 @@ const NowPlayingScreen: React.FC<NowPlayingScreenProps> = ({ isOpen, onClose }) 
   };
 
   const handleBoostSuccess = (response: any) => {
-    setShowBoostModal(false);
+    setBoost(null);
     setBoostMessage(''); // Clear the message input after successful boost
     
     // Trigger multiple confetti bursts for dramatic effect
@@ -374,37 +378,6 @@ const NowPlayingScreen: React.FC<NowPlayingScreenProps> = ({ isOpen, onClose }) 
 
   const handleBoostError = (error: string) => {
     console.error('Boost failed:', error);
-  };
-
-  // Fetch album data to get podcast:value splits (fallback only)
-  const fetchAlbumData = async (albumTitle: string) => {
-    try {
-      console.log('🔍 Fetching album data for fallback value data:', albumTitle);
-      
-      // Convert album title to URL-friendly format (same as album page)
-      const albumId = albumTitle.toLowerCase()
-        .replace(/[^\w\s-]/g, '')       // Remove punctuation except spaces and hyphens
-        .replace(/\s+/g, '-')           // Replace spaces with dashes
-        .replace(/-+/g, '-')            // Replace multiple consecutive dashes with single dash
-        .replace(/^-+|-+$/g, '');       // Remove leading/trailing dashes
-      
-      const response = await fetch(`/api/album/${encodeURIComponent(albumId)}`);
-      const data = await response.json();
-      
-      if (data.success && data.album) {
-        console.log('✅ Found fallback album data:', data.album.title, {
-          hasValue: !!data.album.value,
-          recipients: data.album.value?.recipients?.length || 0
-        });
-        setAlbumData(data.album);
-      } else {
-        console.log('❌ No fallback album found for:', albumTitle);
-        setAlbumData(null);
-      }
-    } catch (error) {
-      console.error('Failed to fetch fallback album data:', error);
-      setAlbumData(null);
-    }
   };
 
   // Generate mobile-optimized background styles
@@ -636,7 +609,13 @@ const NowPlayingScreen: React.FC<NowPlayingScreenProps> = ({ isOpen, onClose }) 
                 data-boost-button
                 onClick={() => {
                   checkConnection();
-                  setShowBoostModal(true);
+                  setBoost({
+                    track: currentTrack,
+                    album: currentAlbum,
+                    recipients: currentTrack.recipients || recipientsFor(currentTrack),
+                    position: Math.floor(currentTime),
+                    borderColor: extractedColors?.dominant,
+                  });
                 }}
                 className="flex items-center gap-2 px-4 py-2 backdrop-blur-sm rounded-full text-white hover:text-yellow-300 transform hover:scale-105 text-sm"
                 style={{
@@ -688,16 +667,16 @@ const NowPlayingScreen: React.FC<NowPlayingScreenProps> = ({ isOpen, onClose }) 
       </div>
 
       {/* Boost Modal - only show when Lightning is enabled */}
-      {isLightningEnabled && showBoostModal && (
+      {isLightningEnabled && boost && (
         <BoostWindow
-          label={`Boost ${currentTrack.title}`}
-          onClose={() => setShowBoostModal(false)}
+          label={`Boost ${boost.track.title}`}
+          onClose={() => setBoost(null)}
           className="mx-4 max-w-sm"
           style={{
             background: 'rgba(17, 24, 39, 0.98)',
             backdropFilter: 'blur(20px)',
-            border: extractedColors
-              ? `1px solid ${extractedColors.dominant}40`
+            border: boost.borderColor
+              ? `1px solid ${boost.borderColor}40`
               : '1px solid rgba(255, 255, 255, 0.1)'
           }}
         >
@@ -713,8 +692,8 @@ const NowPlayingScreen: React.FC<NowPlayingScreenProps> = ({ isOpen, onClose }) 
             
             <div className="mb-4">
               <p className="text-gray-300 text-sm mb-2">
-                Send sats to support <strong>{currentTrack?.title || 'this song'}</strong> 
-                {currentTrack?.artist && ` by ${currentTrack.artist}`}
+                Send sats to support <strong>{boost.track.title || 'this song'}</strong> 
+                {boost.track.artist && ` by ${boost.track.artist}`}
               </p>
             </div>
             
@@ -772,30 +751,30 @@ const NowPlayingScreen: React.FC<NowPlayingScreenProps> = ({ isOpen, onClose }) 
             
             <BitcoinConnectPayment
               amount={boostAmount}
-              description={`Boost for ${currentTrack?.title || 'Unknown Song'} by ${currentTrack?.artist || currentAlbum || 'Unknown Artist'}`}
+              description={`Boost for ${boost.track.title || 'Unknown Song'} by ${boost.track.artist || boost.album || 'Unknown Artist'}`}
               onSuccess={handleBoostSuccess}
               onError={handleBoostError}
               className="w-full"
-              recipients={currentTrack?.recipients || recipientsFor(currentTrack, albumData)}
+              recipients={boost.recipients}
               enableBoosts={true}
               boostMetadata={{
-                title: currentTrack?.title || 'Unknown Song',
-                artist: currentTrack?.artist || currentAlbum || 'Unknown Artist',
-                // In shuffle, currentAlbum is the playlist name; the feed is the track's own album.
-                album: (currentAlbum === 'Shuffle All' ? currentTrack?.album : currentAlbum) || 'Unknown Album',
-                episode: currentTrack?.title,
-                url: currentAlbum ? `https://itdv.podtards.com/album/${encodeURIComponent(currentAlbum)}#${encodeURIComponent(currentTrack?.title || '')}` : 'https://itdv.podtards.com',
+                title: boost.track.title || 'Unknown Song',
+                artist: boost.track.artist || boost.album || 'Unknown Artist',
+                // In shuffle, boost.album is the playlist name; the feed is the track's own album.
+                album: (boost.album === 'Shuffle All' ? boost.track.album : boost.album) || 'Unknown Album',
+                episode: boost.track.title,
+                url: boost.album ? `https://itdv.podtards.com/album/${encodeURIComponent(boost.album)}#${encodeURIComponent(boost.track.title || '')}` : 'https://itdv.podtards.com',
                 appName: 'ITDV App',
-                timestamp: Math.floor(currentTime),
+                timestamp: boost.position,
                 senderName: senderName?.trim() || undefined,
                 message: boostMessage?.trim() || undefined,
-                itemGuid: currentTrack?.guid,
-                podcastGuid: currentTrack?.podcastGuid,
-                podcastFeedGuid: currentTrack?.feedGuid || albumData?.feedGuid,
-                feedUrl: currentTrack?.feedUrl || albumData?.feedUrl,
-                publisherGuid: currentTrack?.publisherGuid || albumData?.publisherGuid,
-                publisherUrl: currentTrack?.publisherUrl || albumData?.publisherUrl,
-                imageUrl: currentTrack?.imageUrl || albumData?.imageUrl
+                itemGuid: boost.track.guid,
+                podcastGuid: boost.track.podcastGuid,
+                podcastFeedGuid: boost.track.feedGuid,
+                feedUrl: boost.track.feedUrl,
+                publisherGuid: boost.track.publisherGuid,
+                publisherUrl: boost.track.publisherUrl,
+                imageUrl: boost.track.imageUrl
               }}
             />
           </div>

@@ -102,7 +102,7 @@ node scripts/e2e-media-proxy.mjs <base-url>   # browser: proxied art, the big GI
 node scripts/e2e-csp.mjs <base-url>           # browser: CSP header, a blocked control, every page, the wallet dialog, a fake NWC boost over wss: (docs/csp.md)
 node scripts/e2e-video-back.mjs <base-url>    # browser: the ways out of a page with an open video (link, browser Back, close), and what the listener hears (docs/player.md; needs internet)
 node scripts/e2e-keyboard.mjs <base-url>      # browser: a visit with keys only, names and roles, contrast, zoom, the live regions, boost windows on low screens and with a keyboard open; no internet, no real wallet (docs/accessibility.md)
-node scripts/e2e-boost-runs.mjs <base-url>    # browser: a boost window closed, reloaded or left while a fake wallet pays; payee, sats and records of each payment (docs/boost-payments.md)
+node scripts/e2e-boost-runs.mjs <base-url>    # browser: a boost window closed, reloaded or left while a fake wallet pays, or open while the song changes; payee, sats and records of each payment (docs/boost-payments.md)
 STREAMS_TEST_DB=1 npx tsx scripts/check-streams-store.ts   # Helipad store, on a LOCAL database
 STREAMS_TEST_DB=1 npx tsx scripts/check-webhook.ts         # webhook tokens, filter, 503s, log lines (local DB)
 node scripts/e2e-boosts-streams.mjs <base-url> # browser test of both tabs (local DB + dev; see its header)
@@ -231,6 +231,9 @@ pair is in git history only (vibe-kit `global.md`).
 - A boost that pays the wrong list: eight copies of the recipient code, so the auto boost paid addresses by
   keysend or only the site fee, and no keysend had the payee's `customKey` (2026-12-19). Pins:
   `check-boost-messages.ts`, `check-feed-fetch.ts`.
+- A boost that pays the next song: the boost window of the full player read the song that plays, so it went on with the
+  player while the listener typed (until 2026-12-26). Pin: the lanes `songChange`, `otherWindows` and `playing` of
+  `e2e-boost-runs.mjs`.
 - An auto boost for a song that nobody heard: each `ended` event paid, so a seek to the end with Repeat on asked for
   40 payments in a second (2026-12-26). Pins: `check-boost-messages.ts`, the lane `held` of `e2e-keyboard.mjs` (rule 10).
 - Payees a year out of date: the site read a feed again only by hand (2026-12-19). The nightly job does it now; a bad

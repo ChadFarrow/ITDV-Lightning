@@ -24,7 +24,15 @@ Lightning addresses, Now Playing left those out, and a feed with the block on it
   A video that plays carries it as well (`VideoTrack`).
 - **A boost window names and pays one thing.** The video window of the home page took its title and records from
   the video that plays, and its payees from the last card that was tapped, so a boost of B could pay A's artists.
-  Now one state (`boostVideo`) holds the video, and the window reads nothing else.
+  Now one state (`boostVideo`) holds the video, and the window reads nothing else. The window of the full player
+  followed the song that plays until 2026-12-26: when the song ended while a listener typed, Send paid the artist of
+  the next song. Now `SongBoost` holds the song, its payees, its album and the place in it from the tap on "Boost
+  Song", and "I looked in my wallet" stays with that song too. Never read `currentTrack`, `currentAlbum` or
+  `currentTime` in a boost window. The next window is for the song that plays then.
+- **No second source of payees in the full player.** It loaded the album as a fallback for payees and feed GUIDs until
+  2026-12-26, but it read a `success` field that no answer of `/api/album/[id]` has, so it never worked. It is gone:
+  the window takes `track.recipients`, else `recipientsFor(track)`, as the auto boost does. A test's album had that field,
+  and with it the player paid the artist of the album before. **A fixture has the shape of the real answer.**
 - **The payees of a block are its direct children** (`recipientElementsOf` in `lib/rss-parser.ts`). The block of a
   show can hold `<podcast:valueTimeSplit>` elements with the payees of each song in it. `getElementsByTagName` took
   those too: 317 rows for a show with 21 payees. No boost paid them, because that feed is one of the two in
