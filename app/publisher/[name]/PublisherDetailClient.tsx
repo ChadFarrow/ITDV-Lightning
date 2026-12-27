@@ -210,7 +210,7 @@ export default function PublisherDetailClient({ publisherName, initialPublisher 
         {(publisherArtwork || publisher.albums[0]?.coverArt) && (
           <Image
             src={publisherArtwork || publisher.albums[0].coverArt}
-            alt={`${publisher.name} background`}
+            alt=""
             fill
             className="object-cover w-full h-full"
             priority
@@ -253,6 +253,7 @@ export default function PublisherDetailClient({ publisherName, initialPublisher 
           </div>
         </header>
 
+        <main>
         {/* Artist Hero Section */}
         <div className="container mx-auto px-4 py-8">
           <div className="max-w-4xl mx-auto">
@@ -352,6 +353,7 @@ export default function PublisherDetailClient({ publisherName, initialPublisher 
             </div>
           </div>
         </div>
+        </main>
 
         {/* Bottom spacing for audio player */}
         <div className="h-24" />

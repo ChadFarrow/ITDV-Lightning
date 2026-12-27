@@ -470,7 +470,7 @@ async function pageLane(lane, tab, screen) {
     endless: document.getAnimations().filter((a) => a.effect?.getTiming().iterations === Infinity).length,
     zoom: !/maximum-scale|user-scalable/.test(document.querySelector('meta[name=viewport]').content),
   }));
-  for (const [path, ready] of [['/', () => !!document.querySelector('a[href^="/album/e2e-"]')], ['/album/e2e-keys', () => /Second Song/.test(document.body.innerText)], ['/about', () => !!document.querySelector('h1')], ['/boosts', () => !!document.querySelector('h1')]]) {
+  for (const [path, ready] of [['/', () => !!document.querySelector('a[href^="/album/e2e-"]')], ['/album/e2e-keys', () => /Second Song/.test(document.body.innerText)], ['/publisher/e2e-doerfel', () => /E2E Keys/.test(document.body.innerText)], ['/about', () => !!document.querySelector('h1')], ['/boosts', () => !!document.querySelector('h1')]]) {
     await tab.go(path, ready);
     const s = await shape();
     check(lane, s.zoom, `${path}: the page lets people zoom`);

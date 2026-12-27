@@ -956,7 +956,7 @@ export default function HomePage() {
       <div className="fixed inset-0 z-0">
         <Image
           src="/bloodshot-lies-big.png"
-          alt="Bloodshot Lies Album Art"
+          alt=""
           fill
           className="object-cover w-full h-full"
           loading="eager"
