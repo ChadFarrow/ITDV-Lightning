@@ -896,7 +896,7 @@ export function BitcoinConnectPayment({
       <button
         key={`boost-button-${renderKey}-${isConnected}`}
         // A held Enter clicks again and again. It must not go on from "I looked in my wallet" to Send
-        onKeyDown={(e) => { if (e.repeat) e.preventDefault(); }}
+        onKeyDown={(e) => { if (e.repeat && e.key === 'Enter') e.preventDefault(); }}
         onClick={run ? putAway : handlePayment}
         disabled={run ? !run.unanswered : !isConnected || !!nobody}
         aria-describedby={run ? undefined : sendNoteId}

@@ -16,7 +16,8 @@ Lightning addresses, Now Playing left those out, and a feed with the block on it
   album's rows: on a Wavlake feed only their `customValue` says "this album" and not "song 1".
 - **An auto boost is for a song that was heard to its end** (`isSeekToEnd` in `utils/payment-utils.ts`). When the
   last seek went into the last 10 seconds, that end pays nothing, and a toast says so once. `contexts/AudioContext.tsx`
-  hears the `seeking` event of the `<audio>`, so it covers the slider, the keys and the lock screen alike. Until
+  hears the `seeking` event of the `<audio>`, so it covers the slider, the keys and the lock screen alike. Only the
+  last seek counts, not the seconds that were heard: a seek to 11 seconds before the end still pays. Until
   2026-12-26 each `ended` event paid: with Repeat on, the knob moved about at the end asked for 40 payments in a second.
 - **A queue carries the list.** A player track has no album, so each place that starts a queue sets
   `recipients: recipientsFor(track, album)`. A new place must do it too, or its auto boosts lose the album's block.
@@ -103,7 +104,7 @@ and the reason; read it before you add, rename or drop a field. In short:
   - Such a boost offers no Send, only "I looked in my wallet". Send comes back after that, and not within 1 s:
     it is in the same place, so a double tap would pay. The same 1 s holds for each change of that button, also
     one by a late result or by another tab (`justSwapped`). A held Enter clicks for longer than that, so the button
-    ignores a repeated key. The record goes away by itself after 24 hours.
+    ignores a repeated Enter (not Tab: that would hold the focus there). The record goes away by itself after 24 hours.
   - **A boost that was put away hands no more rows to the wallet** (`maySend`). The NWC fallback route pays row
     after row, and a Lightning address can wait 30 s for its invoice, so rows can still be due when the box shows
     at 60 s. The listener cannot see those in the wallet, and the new boost pays them again. So each route asks

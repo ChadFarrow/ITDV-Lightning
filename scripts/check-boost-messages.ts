@@ -682,7 +682,7 @@ async function checkAutoBoost() {
   // The two places that no unit test can reach; scripts/e2e-keyboard.mjs (lane held) and e2e-boost-runs.mjs (lane late) drive them
   const read = (path: string) => readFileSync(path, 'utf8');
   check(/addEventListener\('seeking', handleSeeking\)/.test(read('contexts/AudioContext.tsx')) && /if \(!skippedToEndRef\.current\) \{\s+toldSkipRef\.current = null;\s+triggerAutoBoost\(/.test(read('contexts/AudioContext.tsx')), 'the end of a song asks for the skip before it pays');
-  check(/onKeyDown=\{\(e\) => \{ if \(e\.repeat\) e\.preventDefault\(\); \}\}\s+onClick=\{run \? putAway : handlePayment\}/.test(read('components/BitcoinConnect.tsx')), 'a held Enter does not press Send');
+  check(/onKeyDown=\{\(e\) => \{ if \(e\.repeat && e\.key === 'Enter'\) e\.preventDefault\(\); \}\}\s+onClick=\{run \? putAway : handlePayment\}/.test(read('components/BitcoinConnect.tsx')), 'a held Enter does not press Send');
   const { LNURLService } = await import('../lib/lnurl-service');
   type Keysend = { destination: string; amount: number; customRecords: Record<string, string> };
   let sent: Keysend[] = [];

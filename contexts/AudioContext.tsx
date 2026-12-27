@@ -126,6 +126,7 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const handleLoadStart = () => {
       setCurrentTime(0);
       skippedToEndRef.current = false;
+      toldSkipRef.current = null; // Repeat does not load again
     };
     // Every seek comes by here: the slider, the keys, the lock screen, and the jump to 0 of Repeat
     const handleSeeking = () => { skippedToEndRef.current = isSeekToEnd(audio.currentTime, audio.duration); };

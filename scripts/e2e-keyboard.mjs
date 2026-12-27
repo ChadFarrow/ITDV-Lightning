@@ -489,8 +489,25 @@ async function heldKeyLane(lane, tab) {
   check(lane, heard.ends === 1 && heard.paid === 1, `a song heard to its end pays one auto boost, also after a seek to 15 seconds before it ${say(heard)}`);
   const skipped = await listen(238);
   check(lane, skipped.ends === 1 && skipped.paid === 0, `a seek into the last 10 seconds pays nothing ${say(skipped)}`);
+  check(lane, (await toasts()).length === 1, 'and a toast says so again');
   const again = await listen(200);
   check(lane, again.ends === 1 && again.paid === 1, `the next time that it is heard pays again ${say(again)}`);
+  // No Repeat: skip, back to the same song, skip it again
+  await sleep(5000); // the toasts go away
+  await tab.run(() => document.querySelector('button[title="Toggle repeat"]').click());
+  const skip = async () => {
+    const starts = (await tab.media()).starts.length;
+    await tab.run(() => { window.__media.currentTime = window.__media.duration - 0.1; });
+    await tab.until((n) => window.__starts.length > n, [starts]);
+    await sleep(500);
+  };
+  await skip();
+  await tab.run(() => document.querySelector('button[title="Previous track"]').click());
+  await tab.until(() => window.__media.currentTime > 0.1 && /e2e-1/.test(window.__media.src));
+  await skip();
+  const twice = await news();
+  const said = (await toasts()).filter((x) => x.includes('"First Song"'));
+  check(lane, twice.ends === 2 && twice.paid === 0 && said.length === 2, `a song that is played and skipped again tells it again ${say(twice)}, ${said.length} toasts`);
 }
 
 async function homeLane(lane, tab, screen) {
