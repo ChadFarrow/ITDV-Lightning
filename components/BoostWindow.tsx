@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import Dialog from './Dialog';
@@ -17,7 +17,8 @@ interface BoostWindowProps {
 
 // The frame of every boost window: the dark cover, the place on the screen and the close button. It lies above
 // the player bar, and it fits into the part of the screen that the keyboard of a phone leaves free. The window
-// scrolls as a whole, and the close button stays in view.
+// scrolls as a whole. Its close button stays in view, on a solid row with the name once the window is scrolled, so
+// that no field goes under the button.
 // It is a child of <body>: the page lies in a layer of its own below the bar (`z-10` in app/layout.tsx), and no
 // z-index inside it goes over the bar.
 export default function BoostWindow({
@@ -28,6 +29,7 @@ export default function BoostWindow({
   children,
 }: BoostWindowProps) {
   const ref = useRef<HTMLDivElement>(null);
+  const [scrolled, setScrolled] = useState(false);
 
   // The keyboard makes only the visual viewport smaller: what is fixed to the page keeps its size, and the
   // lower part lies behind the keys.
@@ -66,10 +68,16 @@ export default function BoostWindow({
       className="boost-cover fixed inset-0 z-[110] flex items-center justify-center bg-black/80 backdrop-blur-sm"
     >
       <div
-        className={`relative w-full max-h-full overflow-y-auto overscroll-contain scroll-pt-14 rounded-2xl shadow-2xl ${className}`}
+        className={`relative w-full max-h-full overflow-y-auto overscroll-contain scroll-pt-[3.75rem] rounded-2xl shadow-2xl text-white ${className}`}
         style={style}
+        onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 64)}
       >
         <div className="sticky top-0 z-30 h-0">
+          {scrolled && (
+            <div aria-hidden="true" className="h-[3.75rem] flex items-center pl-6 pr-16 bg-gray-900 border-b border-white/10">
+              <span className="font-semibold truncate">{label}</span>
+            </div>
+          )}
           <button
             onClick={onClose}
             className="absolute top-2 right-3 w-11 h-11 flex items-center justify-center bg-black/50 hover:bg-black/70 text-white rounded-full transition-colors backdrop-blur-sm touch-manipulation"

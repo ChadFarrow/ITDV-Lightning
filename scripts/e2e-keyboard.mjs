@@ -653,6 +653,14 @@ async function windowLane(lane, tab, screen) {
       const at = `${what} at ${s[0]} x ${s[1]}`;
       const covered = await tab.run(outOfReach);
       check(lane, covered.length === 0, `${at}: each control can be reached (${covered.join(', ') || 'all'})`);
+      // The last control is in view now
+      await sleep(100);
+      const row = await tab.run(() => {
+        const panel = [...document.querySelectorAll('[role=dialog]')].pop().querySelector('div');
+        const { left, top } = panel.getBoundingClientRect();
+        return { scrolled: panel.scrollTop, solid: panel.firstElementChild.contains(document.elementFromPoint(left + 40, top + 30)) };
+      });
+      if (row.scrolled > 64) check(lane, row.solid, `${at}, scrolled ${Math.round(row.scrolled)} px: a solid row holds the close button, and no field goes under it`);
       const wide = await tab.run(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       check(lane, wide <= 0, `${at}: nothing is wider than the screen (${wide})`);
       if (s[2]) {
@@ -699,7 +707,7 @@ async function windowLane(lane, tab, screen) {
   await look('window of a song with its payees'); await shut();
   await click(() => [...document.querySelectorAll('button')].find((b) => /^Open full player/.test(b.textContent) && b.getClientRects().length).click());
   await sleep(300);
-  for (const s of sizes.filter(([, height]) => height > 600)) { await size(s); await toastAt(`the full player at ${s[0]} x ${s[1]}`); }
+  for (const s of sizes) { await size(s); await toastAt(`the full player at ${s[0]} x ${s[1]}`); }
   await size(sizes[0]);
   await click(() => document.querySelector('[data-boost-button]').click()); await sleep(300);
   await look('window of the full player');

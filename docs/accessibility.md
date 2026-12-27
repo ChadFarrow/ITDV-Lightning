@@ -17,12 +17,12 @@ Until 2026-12-26 a person who uses only a keyboard or a screen reader could not 
 - All five boost windows use this frame (album, song, full player, home page, video). It has the dark cover, the place on the screen and the close button. Until 2026-12-26 the player bar covered Send, and the window of the full player did not scroll on a low screen.
 - **It is a child of `<body>` (a portal).** The page lies in a layer below the player bar (`z-10` in `app/layout.tsx`), so no `z-index` in the page goes over the bar.
 - **The keyboard of a phone makes only the visual viewport smaller.** The frame measures it, and the window ends above the keys. A page that is zoomed by hand is left alone.
-- The window scrolls as a whole, and the close button stays in view. Put no second scroll area or `max-h` around the form.
+- The window scrolls as a whole. The close button stays in view, on a solid row with the name once it is scrolled, so no field goes under it. A field has 16 px text at every width: iOS zooms into a smaller one, also in landscape, and a zoomed page is left alone. Put no second scroll area or `max-h` around the form.
 - Put no `duration-*` on the cover or the window: Tailwind then moves the place too, and the field in focus is measured on the way.
 
 ### Toasts: `components/Toast.tsx`
 - **Two live regions, always on the page**, one for warnings and errors (`assertive`) and one for the rest. A screen reader does not read a region that comes together with its first text. A toast has no `role` of its own, or it is said twice.
-- **A toast covers no control that stays in place** (`.toasts` in `app/globals.css`): on a page it lies above the player bar, which tells its height (`--player-bar`). With the full player or a boost window open on a screen below 1280 px, it lies at the top left, on the picture.
+- **A toast covers no control that stays in place** (`.toasts` in `app/globals.css`): on a page it lies above the player bar, which tells its height (`--player-bar`). With the full player or a boost window open on a screen below 1280 px, it lies at the top left, on the picture. Content that scrolls can still go under a toast.
 - The lane `window` of `e2e-keyboard.mjs` checks all of this, at five sizes.
 
 ### Sliders: `components/RangeSlider.tsx`

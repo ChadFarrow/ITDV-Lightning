@@ -219,7 +219,7 @@ const NowPlayingScreen: React.FC<NowPlayingScreenProps> = ({ isOpen, onClose }) 
     loadColors(albumTitle, currentTrack);
   }, [isOpen, currentAlbum, currentTrack, loadColors]);
 
-  // The player can close below its boost window (a swipe down). It opens again without that window
+  // The player opens again without its boost window
   useEffect(() => {
     if (!isOpen) setShowBoostModal(false);
   }, [isOpen]);
@@ -727,7 +727,7 @@ const NowPlayingScreen: React.FC<NowPlayingScreenProps> = ({ isOpen, onClose }) 
                   type="number"
                   value={boostAmount}
                   onChange={(e) => setBoostAmount(Math.max(1, parseInt(e.target.value) || 1))}
-                  className="flex-1 px-3 py-2 bg-gray-700 text-white rounded-lg text-base sm:text-sm"
+                  className="flex-1 px-3 py-2 bg-gray-700 text-white rounded-lg text-base"
                   placeholder="Enter amount in sats"
                   min="1"
                 />
@@ -743,7 +743,7 @@ const NowPlayingScreen: React.FC<NowPlayingScreenProps> = ({ isOpen, onClose }) 
                 type="text"
                 value={senderName}
                 onChange={(e) => setSenderName(e.target.value)}
-                className="w-full px-3 py-2 bg-gray-700 text-white rounded-lg text-base sm:text-sm"
+                className="w-full px-3 py-2 bg-gray-700 text-white rounded-lg text-base"
                 placeholder="Enter your name to be credited in the boost"
                 maxLength={50}
               />
@@ -759,7 +759,7 @@ const NowPlayingScreen: React.FC<NowPlayingScreenProps> = ({ isOpen, onClose }) 
                 id="player-boost-message"
                 value={boostMessage}
                 onChange={(e) => setBoostMessage(e.target.value)}
-                className="w-full px-3 py-2 bg-gray-700 text-white rounded-lg text-base sm:text-sm resize-none"
+                className="w-full px-3 py-2 bg-gray-700 text-white rounded-lg text-base resize-none"
                 placeholder="Enter your boostagram message (up to 250 characters)"
                 maxLength={250}
                 rows={3}
