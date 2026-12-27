@@ -218,6 +218,11 @@ const NowPlayingScreen: React.FC<NowPlayingScreenProps> = ({ isOpen, onClose }) 
     loadColors(albumTitle, currentTrack);
   }, [isOpen, currentAlbum, currentTrack, loadColors]);
 
+  // The player can close below its boost window (a swipe down). It opens again without that window
+  useEffect(() => {
+    if (!isOpen) setShowBoostModal(false);
+  }, [isOpen]);
+
   // Load album data when album changes
   useEffect(() => {
     if (currentAlbum && isOpen) {
@@ -661,6 +666,7 @@ const NowPlayingScreen: React.FC<NowPlayingScreenProps> = ({ isOpen, onClose }) 
               <button
                 onClick={toggleAutoBoost}
                 aria-pressed={isAutoBoostEnabled}
+                aria-label="Auto boost"
                 className={`absolute right-0 flex items-center gap-1 px-3 py-1 rounded-full text-xs transition-colors ${
                   isAutoBoostEnabled 
                     ? 'bg-yellow-400/20 text-yellow-400 border border-yellow-400/30' 

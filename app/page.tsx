@@ -14,7 +14,7 @@ import { useLightning } from '@/contexts/LightningContext';
 import { toast } from '@/components/Toast';
 import { preloadCriticalColors } from '@/lib/performance-utils';
 import dynamic from 'next/dynamic';
-import { Zap, Video, Play, Info } from 'lucide-react';
+import { Zap, Video, Play, Info, X } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { isLightningEnabled } from '@/lib/feature-flags';
 import { safeLocalStorage } from '@/lib/safe-storage';
@@ -1095,6 +1095,15 @@ export default function HomePage() {
           className={`fixed top-0 left-0 h-full w-80 bg-gray-900/95 backdrop-blur-sm transform transition-transform duration-300 z-50 border-r border-gray-700 pointer-events-auto ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}
         >
           <div className="p-4 pt-16 flex flex-col h-full">
+            {/* The menu button of the header is out of reach now, and a phone has no Escape key */}
+            <button
+              type="button"
+              aria-label="Close menu"
+              onClick={() => setIsSidebarOpen(false)}
+              className="absolute top-3 right-3 w-11 h-11 flex items-center justify-center rounded-lg text-gray-300 hover:text-white hover:bg-gray-800/50 transition-colors"
+            >
+              <X className="w-5 h-5" />
+            </button>
             <h2 className="text-lg font-bold mb-4">Menu</h2>
             
             <div className="mb-4 space-y-1">

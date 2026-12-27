@@ -805,6 +805,7 @@ const VideoPlayer = memo(function VideoPlayer({
             label="Seek in the video"
             value={displayDuration > 0 ? (displayCurrentTime / displayDuration) * 100 : 0}
             max={100}
+            step={0.1}
             keyStep={displayDuration > 0 ? 500 / displayDuration : 0}
             valueText={`${formatTime(displayCurrentTime)} of ${formatTime(displayDuration)}`}
             onChange={handleSeek}

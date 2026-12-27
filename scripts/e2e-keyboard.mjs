@@ -87,7 +87,7 @@ function inPage(albums) {
   window.__said = [];
   document.addEventListener('DOMContentLoaded', () => new MutationObserver((changes) => {
     const regions = new Set(changes.map((c) => (c.target.nodeType === 1 ? c.target : c.target.parentElement)?.closest('[aria-live],[role=status],[role=alert]')).filter(Boolean));
-    regions.forEach((r) => { const text = r.textContent.trim(); if (/Song/.test(text)) window.__said.push(text); });
+    regions.forEach((r) => { const text = r.textContent.trim(); if (/Song|Video error/.test(text)) window.__said.push(text); });
   }).observe(document.documentElement, { subtree: true, childList: true, characterData: true }));
 }
 
@@ -415,6 +415,9 @@ async function mouseLane(lane, tab, screen) {
   check(lane, !!film, 'video tab: Tab reaches a button "Play video Filmed Song"');
   if (film) await tab.key('Enter');
   check(lane, !!film && await tab.until(() => document.querySelectorAll('video').length === 1, [], 4000), 'video tab: Enter opens the video');
+  check(lane, !!film && !!await tab.tabTo(/^slider Seek in the video$/, 80), 'the video player has a slider "Seek in the video"');
+  const errors = (await tab.said()).filter((s) => s.startsWith('Video error'));
+  check(lane, errors.length === 1, `a live region says once that the video cannot play (${errors.join(' | ') || 'nothing'})`);
   await tab.go('/album/e2e-keys', () => /Second Song/.test(document.body.innerText));
   await click('button', 'Video');
   await click('h3', 'Filmed Song');
@@ -436,6 +439,12 @@ async function homeLane(lane, tab, screen) {
   await sleep(400);
   await checkDialog(lane, tab, 'Menu', 'menu');
   await checkEscape(lane, tab, 'Menu', /^button .*menu/i, 'menu');
+  await tab.key('Enter');
+  await sleep(400);
+  const close = await tab.tabTo(/^button Close menu$/, 10);
+  if (close) await tab.key('Enter');
+  await sleep(200);
+  check(lane, !!close && !await tab.dialog() && /menu/i.test((await tab.focus()).name), 'menu: a close button inside does the same, for a phone with no Escape key');
 
   // Filters and view
   const pressed = (n) => n?.pressed === 'true' || n?.pressed === true;
