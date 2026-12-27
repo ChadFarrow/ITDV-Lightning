@@ -197,7 +197,7 @@ type PaymentSuccess = (response: any, problem?: string) => void;
 
 // The boost windows on the page, each with what it shows now. A result goes to the windows of its
 // own boost: the page's onSuccess closes whatever window is open, so the window that started the
-// payment must not get it when it is closed, or when it shows the next song (Now Playing).
+// payment must not get it when it is closed and another one is open.
 const openWindows: Array<{ current: { target: BoostTarget; onSuccess?: PaymentSuccess } }> = [];
 
 export function BitcoinConnectPayment({ 

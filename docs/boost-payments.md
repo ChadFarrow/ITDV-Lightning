@@ -29,10 +29,10 @@ Lightning addresses, Now Playing left those out, and a feed with the block on it
   the next song. Now `SongBoost` holds the song, its payees, its album and the place in it from the tap on "Boost
   Song", and "I looked in my wallet" stays with that song too. Never read `currentTrack`, `currentAlbum` or
   `currentTime` in a boost window. The next window is for the song that plays then.
-- **An answer for one album is never used for the next.** The full player loads the album as a fallback, for a song
-  that names nobody and for feed GUIDs that a song does not have. An answer that came after the listener went on to
-  another album stayed: a song that names nobody then paid the artist of the album before. When the answer comes
-  after the window opened, the window gets what is missing, and keeps the payees that it has.
+- **No second source of payees in the full player.** It loaded the album as a fallback for payees and feed GUIDs until
+  2026-12-26, but it read a `success` field that no answer of `/api/album/[id]` has, so it never worked. It is gone:
+  the window takes `track.recipients`, else `recipientsFor(track)`, as the auto boost does. A test's album had that field,
+  and with it the player paid the artist of the album before. **A fixture has the shape of the real answer.**
 - **The payees of a block are its direct children** (`recipientElementsOf` in `lib/rss-parser.ts`). The block of a
   show can hold `<podcast:valueTimeSplit>` elements with the payees of each song in it. `getElementsByTagName` took
   those too: 317 rows for a show with 21 payees. No boost paid them, because that feed is one of the two in

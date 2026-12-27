@@ -38,36 +38,6 @@ function setColorCache(key: string, value: ExtractedColors) {
   globalColorCache.set(key, value);
 }
 
-// Fetch album data to get podcast:value splits (fallback only)
-async function fetchAlbumData(albumTitle: string): Promise<any> {
-  try {
-    console.log('🔍 Fetching album data for fallback value data:', albumTitle);
-    
-    // Convert album title to URL-friendly format (same as album page)
-    const albumId = albumTitle.toLowerCase()
-      .replace(/[^\w\s-]/g, '')       // Remove punctuation except spaces and hyphens
-      .replace(/\s+/g, '-')           // Replace spaces with dashes
-      .replace(/-+/g, '-')            // Replace multiple consecutive dashes with single dash
-      .replace(/^-+|-+$/g, '');       // Remove leading/trailing dashes
-    
-    const response = await fetch(`/api/album/${encodeURIComponent(albumId)}`);
-    const data = await response.json();
-    
-    if (data.success && data.album) {
-      console.log('✅ Found fallback album data:', data.album.title, {
-        hasValue: !!data.album.value,
-        recipients: data.album.value?.recipients?.length || 0
-      });
-      return data.album;
-    } else {
-      console.log('❌ No fallback album found for:', albumTitle);
-    }
-  } catch (error) {
-    console.error('Failed to fetch fallback album data:', error);
-  }
-  return null;
-}
-
 /**
  * What the open boost window is for. It is set when the window opens, and the window reads nothing else: the
  * song that plays can change behind it, by its end, the lock screen or a media key (docs/boost-payments.md).
@@ -76,7 +46,6 @@ interface SongBoost {
   track: NonNullable<ReturnType<typeof useAudio>['currentTrack']>;
   /** The album or playlist that plays. */
   album: string | null;
-  albumData: any;
   recipients?: PaymentRecipient[];
   /** The place in the song, in seconds. */
   position: number;
@@ -92,7 +61,6 @@ const NowPlayingScreen: React.FC<NowPlayingScreenProps> = ({ isOpen, onClose }) 
   const [boostAmount, setBoostAmount] = useState(50);
   const [senderName, setSenderName] = useState('');
   const [boostMessage, setBoostMessage] = useState('');
-  const [albumData, setAlbumData] = useState<any>(null);
   const colorCache = useRef<Map<string, ExtractedColors>>(globalColorCache);
   
   // Use BitcoinConnect hook - it's safe to call even when lightning is disabled
@@ -268,23 +236,6 @@ const NowPlayingScreen: React.FC<NowPlayingScreenProps> = ({ isOpen, onClose }) 
   useEffect(() => {
     if (!isOpen) setBoost(null);
   }, [isOpen]);
-
-  // Load album data when album changes. An answer that comes after the next album started is not for that one:
-  // a song that names nobody would pay the artist of the album before.
-  useEffect(() => {
-    setAlbumData(null);
-    if (!currentAlbum || !isOpen) return;
-    let disposed = false;
-    fetchAlbumData(currentAlbum).then((data) => {
-      if (disposed || !data) return;
-      setAlbumData(data);
-      // The window was open first: it gets what is missing, and keeps the payees that it has
-      setBoost((b) => b && b.album === currentAlbum && !b.albumData
-        ? { ...b, albumData: data, recipients: b.recipients || recipientsFor(b.track, data) }
-        : b);
-    });
-    return () => { disposed = true; };
-  }, [currentAlbum, isOpen]);
 
   // Load saved sender name on component mount
   useEffect(() => {
@@ -661,8 +612,7 @@ const NowPlayingScreen: React.FC<NowPlayingScreenProps> = ({ isOpen, onClose }) 
                   setBoost({
                     track: currentTrack,
                     album: currentAlbum,
-                    albumData,
-                    recipients: currentTrack.recipients || recipientsFor(currentTrack, albumData),
+                    recipients: currentTrack.recipients || recipientsFor(currentTrack),
                     position: Math.floor(currentTime),
                     borderColor: extractedColors?.dominant,
                   });
@@ -820,11 +770,11 @@ const NowPlayingScreen: React.FC<NowPlayingScreenProps> = ({ isOpen, onClose }) 
                 message: boostMessage?.trim() || undefined,
                 itemGuid: boost.track.guid,
                 podcastGuid: boost.track.podcastGuid,
-                podcastFeedGuid: boost.track.feedGuid || boost.albumData?.feedGuid,
-                feedUrl: boost.track.feedUrl || boost.albumData?.feedUrl,
-                publisherGuid: boost.track.publisherGuid || boost.albumData?.publisherGuid,
-                publisherUrl: boost.track.publisherUrl || boost.albumData?.publisherUrl,
-                imageUrl: boost.track.imageUrl || boost.albumData?.imageUrl
+                podcastFeedGuid: boost.track.feedGuid,
+                feedUrl: boost.track.feedUrl,
+                publisherGuid: boost.track.publisherGuid,
+                publisherUrl: boost.track.publisherUrl,
+                imageUrl: boost.track.imageUrl
               }}
             />
           </div>

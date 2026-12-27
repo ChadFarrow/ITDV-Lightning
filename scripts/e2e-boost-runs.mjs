@@ -26,8 +26,8 @@
 //   autoBoost (album, shuffle and artist page), nwcRecords, offline (a payee with no route: the others are paid),
 //   nobody (a song that names nobody, or too few sats: a line and no Send)
 //   songChange (Now Playing: the song changes while its window is open, by its end, the lock screen, Shuffle and
-//   Repeat, and while a payment runs), lateAlbum (the album data comes late), otherWindows (the song changes while
-//   one of the other four windows is open): the window names and pays the song that it was opened for
+//   Repeat, and while a payment runs), otherWindows (the song changes while one of the other four windows is open):
+//   the window names and pays the song that it was opened for
 // In the lanes above them the server of the site fee never answers with an invoice: the boosts must not notice.
 // The page's timers of 60 s and 20 s and 8 s run faster (TIMERS). Requests for notes, BoostBox and LNURL
 // end in the page, and it opens no socket but to localhost. E2E_SHOT_DIR=<folder> saves screenshots.
@@ -68,7 +68,7 @@ const FIXTURES = (() => {
   const pair = (customKey, customValue) => ({ customKey, customValue });
   const album = (title, block, ...tracks) => ({
     title, artist: 'E2E Doerfel', description: '', coverArt: '/placeholder-episode.jpg', releaseDate: '2026-01-01', feedGuid: `feed ${title}`, feedUrl: 'https://feeds.example/x.xml', ...block,
-    tracks: tracks.map((track, i) => ({ title: `${title} ${i + 1}`, duration: '3:00', trackNumber: i + 1, url: '/e2e-silence.mp3', guid: `${title} ${i + 1}`, ...track })),
+    tracks: tracks.map((track, i) => ({ title: `${title} ${i + 1}`, duration: '3:00', trackNumber: i + 1, url: '/e2e-silence.mp3', guid: `${title} ${i + 1}`, feedGuid: `feed ${title}`, ...track })),
   });
   const wavlake = (id) => value('keysend', row('node', 'Wavlake', NODE.shared, 100, pair('16180339', id)));
   return [
@@ -168,7 +168,7 @@ function inPage(webln, timers, fixtures, invoices) {
   const realFetch = window.fetch.bind(window);
   window.__notes = [];
   window.__boxes = []; // what BoostBox gets
-  window.__gates = {}; // an answer that waits: the slug of an album, or 'invoice', and a promise
+  window.__invoiceGate = undefined; // a promise that each invoice waits for
   window.__lnurls = []; // the address servers that the app asked: for a keysend album, only the one of the site fee
   window.fetch = (input, init) => {
     const url = String(input?.url || input);
@@ -181,7 +181,7 @@ function inPage(webln, timers, fixtures, invoices) {
     if (fixtures) {
       const slug = (title) => title.toLowerCase().replace(/ /g, '-');
       const album = /\/api\/album\/(e2e-[^?]*)/.exec(url);
-      if (album) return Promise.resolve(window.__gates[album[1]]).then(() => json({ success: true, album: fixtures.find((a) => slug(a.title) === album[1]) }));
+      if (album) return json({ album: fixtures.find((a) => slug(a.title) === album[1]) });
       if (url.includes('/api/albums-static-cached')) return json({ albums: fixtures.filter((a) => a.title !== 'E2E Offline') });
       const { hostname, pathname, searchParams } = new URL(url, location.href);
       const payees = hostname === 'wavlake.example' || hostname === 'getalby.com';
@@ -191,7 +191,7 @@ function inPage(webln, timers, fixtures, invoices) {
       if (payees) {
         const msats = searchParams.get('amount');
         window.__invoices.push({ line: `${pathname.split('/').pop()}@${hostname} ${msats / 1000}`, invoice: invoices[msats], comment: searchParams.get('comment') });
-        return Promise.resolve(window.__gates.invoice).then(() => json({ pr: invoices[msats] }));
+        return Promise.resolve(window.__invoiceGate).then(() => json({ pr: invoices[msats] }));
       }
     }
     if (url.includes('/lnurlp/')) return Promise.reject(new Error('e2e: no LNURL host'));
@@ -204,7 +204,6 @@ function inPage(webln, timers, fixtures, invoices) {
     window.Audio = function (...args) { return (window.__audio = new RealAudio(...args)); };
     HTMLMediaElement.prototype.play = () => Promise.resolve();
   }
-  window.__fixtures = fixtures;
   // The lock screen and the media keys
   window.__media = {};
   const setHandler = navigator.mediaSession.setActionHandler.bind(navigator.mediaSession);
@@ -826,8 +825,6 @@ const playAt = (tab, seconds) => tab.run((at) => {
 }, seconds);
 const endSong = (tab) => tab.run(() => { window.__audio.dispatchEvent(new Event('ended')); });
 const media = (tab, action) => tab.run((a) => window.__media[a](), action);
-const hold = (tab, what) => tab.run((w) => { window.__gates[w] = new Promise((open) => { (window.__open ||= {})[w] = open; }); }, what);
-const release = async (tab, what) => { await tab.run((w) => window.__open[w](), what); await sleep(500); };
 const nowPlays = (tab) => tab.run(() => navigator.mediaSession.metadata?.title);
 
 /** Send in the open window, and compare: the payments, and the song that the records, the note and BoostBox name. */
@@ -882,7 +879,7 @@ lanes.songChange = async (lane, context) => {
   await openNowPlaying(tab);
   await songBoost(tab);
   await tab.waitWin('^Send 50 sats');
-  await hold(tab, 'invoice');
+  await tab.run(() => { window.__invoiceGate = new Promise((open) => { window.__openGate = open; }); });
   await tab.type(MESSAGE);
   await tab.press('^Send');
   await sleep(500);
@@ -890,57 +887,10 @@ lanes.songChange = async (lane, context) => {
   await sleep(500);
   const running = await tab.win();
   check(lane, await nowPlays(tab) === 'E2E Both 2' && /^Processing/.test(running?.button) && await windowNames(tab) === 'E2E Both 1', `a payment runs and the song changes: the window stays on it (${running?.button}, ${await windowNames(tab)})`);
-  await release(tab, 'invoice');
+  await tab.run(() => window.__openGate());
+  await sleep(500);
   equalPays(lane, await tab.paid(lane, 5), PAYS.both(25, 15, 5, 5), 'a payment runs and the song changes');
   check(lane, await tab.win() === null && (await tab.toasts()).length === 0, `paid: the window closes, with no toast (${await tab.toasts()})`);
-};
-
-lanes.lateAlbum = async (lane, context) => {
-  const tab = await openTab(context, { webln: true, screen: PHONE, fixtures: true });
-  const home = () => tab.go('/', () => document.querySelectorAll('button[aria-label^="Boost "]').length > 3);
-  const play = async (album) => {
-    await tab.run((a) => document.querySelector(`[aria-label^="View album details for ${a}"] button[aria-label^="Play "]`).click(), album);
-    await openNowPlaying(tab);
-    await sleep(300);
-  };
-  // The data of the first album comes when the second one plays already
-  await home();
-  await hold(tab, 'e2e-old');
-  await play('E2E Old');
-  await tab.run(() => document.querySelector('button[title=Close]').click());
-  await sleep(500);
-  await play('E2E Nobody');
-  await release(tab, 'e2e-old');
-  await songBoost(tab);
-  const box = await tab.waitWin('^(Send|Connect)');
-  check(lane, await windowNames(tab) === 'E2E Nobody 1' && box.disabled && /names nobody to pay/.test(box.status), `the data of another album comes late: its artist is not paid for this song (${box.button}, "${box.status}")`);
-  await tab.press('^Send');
-  equalPays(lane, await tab.paid(lane, 0), [], 'and the wallet gets nothing');
-
-  // The data of the own album comes when the window is open already, and after it the next song starts
-  await home();
-  await hold(tab, 'e2e-both');
-  await play('E2E Both');
-  await playAt(tab, 42);
-  await songBoost(tab);
-  await tab.waitWin('^Send 50 sats');
-  await release(tab, 'e2e-both');
-  await media(tab, 'nexttrack');
-  await sleep(300);
-  await sendNow(lane, tab, PAYS.both(25, 15, 5, 5), 'E2E Both 1', 'the data of the album comes late');
-  check(lane, tab.named === 'E2E Both 1 / E2E Both 1' && tab.places === 'feed E2E Both at 42', `the records name the song and its feed (${tab.named}, ${tab.places})`);
-
-  // A song that names nobody, and the album data brings a payee: as before, the window then offers Send
-  await home();
-  await hold(tab, 'e2e-nobody');
-  await play('E2E Nobody');
-  await songBoost(tab);
-  const early = await tab.waitWin('^(Send|Connect)');
-  await media(tab, 'nexttrack');
-  await tab.run(() => { window.__fixtures.find((a) => a.title === 'E2E Nobody').value = window.__fixtures.find((a) => a.title === 'E2E Old').value; });
-  await release(tab, 'e2e-nobody');
-  check(lane, early.disabled && !(await tab.win()).disabled, `nobody to pay, until the data of its album names somebody (${early.status})`);
-  await sendNow(lane, tab, PAYS.old(50, 'album-id'), 'E2E Nobody 1', 'the payees come with the album data');
 };
 
 lanes.otherWindows = async (lane, context) => {

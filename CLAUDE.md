@@ -232,8 +232,8 @@ pair is in git history only (vibe-kit `global.md`).
   keysend or only the site fee, and no keysend had the payee's `customKey` (2026-12-19). Pins:
   `check-boost-messages.ts`, `check-feed-fetch.ts`.
 - A boost that pays the next song: the boost window of the full player read the song that plays, so it went on with the
-  player while the listener typed (until 2026-12-26). Pin: the lanes `songChange`, `lateAlbum`, `otherWindows` and
-  `playing` of `e2e-boost-runs.mjs`.
+  player while the listener typed (until 2026-12-26). Pin: the lanes `songChange`, `otherWindows` and `playing` of
+  `e2e-boost-runs.mjs`.
 - An auto boost for a song that nobody heard: each `ended` event paid, so a seek to the end with Repeat on asked for
   40 payments in a second (2026-12-26). Pins: `check-boost-messages.ts`, the lane `held` of `e2e-keyboard.mjs` (rule 10).
 - Payees a year out of date: the site read a feed again only by hand (2026-12-19). The nightly job does it now; a bad
