@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, Suspense, lazy, useCallback, useMemo } fro
 import Image from 'next/image';
 import Link from 'next/link';
 import Dialog from '@/components/Dialog';
+import BoostWindow from '@/components/BoostWindow';
 import { useRouter } from 'next/navigation';
 import LoadingSpinner from '@/components/LoadingSpinner';
 import { getVersionString } from '@/lib/version';
@@ -1635,378 +1636,354 @@ export default function HomePage() {
       
       {/* Boost Modal - Rendered outside of album cards - only show when Lightning is enabled */}
       {isLightningEnabled && showBoostModal && selectedAlbum && (
-        <Dialog
+        <BoostWindow
           label={`Boost ${selectedAlbum.title}`}
           onClose={closeBoost}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm animate-in fade-in duration-200"
         >
-          <div className="relative bg-gradient-to-b from-gray-900 to-black rounded-2xl shadow-2xl w-full sm:max-w-md max-h-[85vh] sm:max-h-[90vh] overflow-hidden animate-in zoom-in-95 duration-300">
-            {/* Header with Album Art */}
-            <div className="relative">
-              <div className="absolute inset-0 bg-gradient-to-b from-transparent to-black/80 z-10" />
-              <Image
-                src={selectedAlbum.coverArt}
-                alt={selectedAlbum.title}
-                width={400}
-                height={200}
-                className="w-full h-32 sm:h-40 object-cover"
-              />
-              <button
-                onClick={closeBoost}
-                className="absolute top-4 right-4 z-20 p-2 bg-black/50 hover:bg-black/70 rounded-full transition-colors backdrop-blur-sm"
-                aria-label="Close"
-              >
-                <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
-              <div className="absolute bottom-4 left-6 right-6 z-20">
-                <h3 className="text-xl sm:text-2xl font-bold text-white mb-1">{selectedAlbum.title}</h3>
-                <p className="text-sm sm:text-base text-gray-200">{selectedAlbum.artist}</p>
+          {/* Header with Album Art */}
+          <div className="relative">
+            <div className="absolute inset-0 bg-gradient-to-b from-transparent to-black/80 z-10" />
+            <Image
+              src={selectedAlbum.coverArt}
+              alt={selectedAlbum.title}
+              width={400}
+              height={200}
+              className="w-full h-32 sm:h-40 object-cover"
+            />
+            <div className="absolute bottom-4 left-6 right-6 z-20">
+              <h3 className="text-xl sm:text-2xl font-bold text-white mb-1">{selectedAlbum.title}</h3>
+              <p className="text-sm sm:text-base text-gray-200">{selectedAlbum.artist}</p>
+            </div>
+          </div>
+          
+          <div className="p-6 space-y-4">
+            {/* Amount Input */}
+            <div>
+              <label htmlFor="home-boost-amount" className="text-gray-400 text-sm font-medium">Amount</label>
+              <div className="flex items-center gap-3 mt-2">
+                <input
+                  id="home-boost-amount"
+                  type="number"
+                  value={boostAmount}
+                  onChange={(e) => setBoostAmount(Math.max(1, parseInt(e.target.value) || 1))}
+                  className="flex-1 px-4 py-3 bg-gray-800/50 border border-gray-700 text-white rounded-xl text-base focus:outline-none focus:ring-2 focus:ring-yellow-500 focus:border-transparent"
+                  placeholder="Enter amount"
+                  min="1"
+                />
+                <span className="text-gray-400 font-medium">sats</span>
               </div>
             </div>
             
-            <div className="p-6 space-y-4 overflow-y-auto max-h-[calc(85vh-8rem)] sm:max-h-[calc(90vh-10rem)]">
-              {/* Amount Input */}
-              <div>
-                <label htmlFor="home-boost-amount" className="text-gray-400 text-sm font-medium">Amount</label>
-                <div className="flex items-center gap-3 mt-2">
-                  <input
-                    id="home-boost-amount"
-                    type="number"
-                    value={boostAmount}
-                    onChange={(e) => setBoostAmount(Math.max(1, parseInt(e.target.value) || 1))}
-                    className="flex-1 px-4 py-3 bg-gray-800/50 border border-gray-700 text-white rounded-xl text-base focus:outline-none focus:ring-2 focus:ring-yellow-500 focus:border-transparent"
-                    placeholder="Enter amount"
-                    min="1"
-                  />
-                  <span className="text-gray-400 font-medium">sats</span>
-                </div>
-              </div>
-              
-              {/* Sender Name */}
-              <div>
-                <label htmlFor="home-boost-name" className="text-gray-400 text-sm font-medium">Your Name (Optional)</label>
-                <input
-                  id="home-boost-name"
-                  type="text"
-                  value={senderName}
-                  onChange={(e) => {
-                    setSenderName(e.target.value);
-                    if (e.target.value.trim()) {
-                      safeLocalStorage.setItem('boost-sender-name', e.target.value.trim());
-                    }
-                  }}
-                  className="w-full mt-2 px-4 py-3 bg-gray-800/50 border border-gray-700 text-white rounded-xl text-base focus:outline-none focus:ring-2 focus:ring-yellow-500 focus:border-transparent"
-                  placeholder="Anonymous"
-                  maxLength={50}
-                />
-              </div>
-
-              {/* Boostagram Message */}
-              <div>
-                <div className="flex justify-between items-center mb-2">
-                  <label htmlFor="home-boost-message" className="text-gray-400 text-sm font-medium">Message (Optional)</label>
-                  <span className="text-gray-500 text-xs">{boostMessage.length}/250</span>
-                </div>
-                <textarea
-                  id="home-boost-message"
-                  value={boostMessage}
-                  onChange={(e) => setBoostMessage(e.target.value)}
-                  className="w-full px-4 py-3 bg-gray-800/50 border border-gray-700 text-white rounded-xl text-base resize-none focus:outline-none focus:ring-2 focus:ring-yellow-500 focus:border-transparent"
-                  placeholder="Share your thoughts..."
-                  maxLength={250}
-                  rows={3}
-                />
-              </div>
-
-              {/* Show Splits Button */}
-              <div className="mt-4">
-                <button
-                  onClick={() => setShowSplits(!showSplits)}
-                  aria-expanded={showSplits}
-                  className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-gray-800/50 hover:bg-gray-700/50 border border-gray-700 text-gray-300 rounded-xl text-sm font-medium transition-colors"
-                >
-                  <Info className="w-4 h-4" />
-                  <span>{showSplits ? 'Hide' : 'Show'} Payment Splits</span>
-                </button>
-                
-                {showSplits && (() => {
-                  const recipients = albumRecipientsFor(selectedAlbum) || [];
-                  
-                  if (recipients.length === 0) {
-                    return (
-                      <div className="mt-3 p-3 bg-gray-800/30 rounded-lg text-sm text-gray-400">
-                        No payment splits configured
-                      </div>
-                    );
+            {/* Sender Name */}
+            <div>
+              <label htmlFor="home-boost-name" className="text-gray-400 text-sm font-medium">Your Name (Optional)</label>
+              <input
+                id="home-boost-name"
+                type="text"
+                value={senderName}
+                onChange={(e) => {
+                  setSenderName(e.target.value);
+                  if (e.target.value.trim()) {
+                    safeLocalStorage.setItem('boost-sender-name', e.target.value.trim());
                   }
-                  
-                  const totalSplit = recipients.reduce((sum: number, r: any) => sum + (r.split || 0), 0);
-                  
-                  // Sort recipients by split (largest to smallest)
-                  const sortedRecipients = [...recipients].sort((a: any, b: any) => (b.split || 0) - (a.split || 0));
-                  
-                  return (
-                    <div className="mt-3 p-4 bg-gray-800/30 rounded-lg border border-gray-700">
-                      <div className="text-sm font-medium text-gray-300 mb-3">
-                        Payment will be split among {recipients.length} recipient{recipients.length !== 1 ? 's' : ''}:
-                      </div>
-                      <div className="space-y-2 max-h-48 overflow-y-auto">
-                        {sortedRecipients.map((recipient: any, index: number) => {
-                          const percentage = totalSplit > 0 ? ((recipient.split / totalSplit) * 100).toFixed(1) : '0';
-                          const amount = Math.floor((boostAmount * recipient.split) / totalSplit);
-                          return (
-                            <div key={index} className="flex items-center justify-between p-2 bg-gray-900/50 rounded">
-                              <div className="flex-1 min-w-0">
-                                <div className="text-sm text-white font-medium truncate">
-                                  {recipient.name || `Recipient ${index + 1}`}
-                                </div>
-                                <div className="text-xs text-gray-400 truncate font-mono">
-                                  {recipient.address.substring(0, 20)}...
-                                </div>
-                              </div>
-                              <div className="text-right ml-4">
-                                <div className="text-sm text-white font-medium">
-                                  {percentage}%
-                                </div>
-                                <div className="text-xs text-gray-400">
-                                  {amount} sats
-                                </div>
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                      {totalSplit !== 100 && totalSplit > 0 && (
-                        <div className="mt-2 text-xs text-yellow-400">
-                          Note: Total split is {totalSplit}% (not 100%)
-                        </div>
-                      )}
-                    </div>
-                  );
-                })()}
-              </div>
-              
-              {/* Boost Button */}
-              <BitcoinConnectPayment
-                amount={boostAmount}
-                description={`Boost for ${selectedAlbum.title} by ${selectedAlbum.artist}`}
-                onSuccess={handleBoostSuccess}
-                className="w-full !mt-6"
-                recipients={albumRecipientsFor(selectedAlbum)}
-                enableBoosts={true}
-                boostMetadata={{
-                  title: selectedAlbum.title,
-                  artist: selectedAlbum.artist,
-                  album: selectedAlbum.title,
-                  url: `https://itdv.podtards.com/album/${encodeURIComponent(selectedAlbum.feedId || selectedAlbum.title)}`,
-                  appName: 'ITDV App',
-                  senderName: senderName?.trim() || 'Super Fan',
-                  message: boostMessage?.trim() || undefined,
-                  itemGuid: selectedAlbum.tracks?.[0]?.guid,
-                  boostsAlbum: true,
-                  podcastGuid: selectedAlbum.tracks?.[0]?.podcastGuid,
-                  podcastFeedGuid: selectedAlbum.feedGuid,
-                  feedUrl: selectedAlbum.feedUrl,
-                  publisherGuid: selectedAlbum.publisherGuid,
-                  publisherUrl: selectedAlbum.publisherUrl,
-                  imageUrl: selectedAlbum.imageUrl
                 }}
+                className="w-full mt-2 px-4 py-3 bg-gray-800/50 border border-gray-700 text-white rounded-xl text-base focus:outline-none focus:ring-2 focus:ring-yellow-500 focus:border-transparent"
+                placeholder="Anonymous"
+                maxLength={50}
               />
             </div>
+
+            {/* Boostagram Message */}
+            <div>
+              <div className="flex justify-between items-center mb-2">
+                <label htmlFor="home-boost-message" className="text-gray-400 text-sm font-medium">Message (Optional)</label>
+                <span className="text-gray-500 text-xs">{boostMessage.length}/250</span>
+              </div>
+              <textarea
+                id="home-boost-message"
+                value={boostMessage}
+                onChange={(e) => setBoostMessage(e.target.value)}
+                className="w-full px-4 py-3 bg-gray-800/50 border border-gray-700 text-white rounded-xl text-base resize-none focus:outline-none focus:ring-2 focus:ring-yellow-500 focus:border-transparent"
+                placeholder="Share your thoughts..."
+                maxLength={250}
+                rows={3}
+              />
+            </div>
+
+            {/* Show Splits Button */}
+            <div className="mt-4">
+              <button
+                onClick={() => setShowSplits(!showSplits)}
+                aria-expanded={showSplits}
+                className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-gray-800/50 hover:bg-gray-700/50 border border-gray-700 text-gray-300 rounded-xl text-sm font-medium transition-colors"
+              >
+                <Info className="w-4 h-4" />
+                <span>{showSplits ? 'Hide' : 'Show'} Payment Splits</span>
+              </button>
+              
+              {showSplits && (() => {
+                const recipients = albumRecipientsFor(selectedAlbum) || [];
+                
+                if (recipients.length === 0) {
+                  return (
+                    <div className="mt-3 p-3 bg-gray-800/30 rounded-lg text-sm text-gray-400">
+                      No payment splits configured
+                    </div>
+                  );
+                }
+                
+                const totalSplit = recipients.reduce((sum: number, r: any) => sum + (r.split || 0), 0);
+                
+                // Sort recipients by split (largest to smallest)
+                const sortedRecipients = [...recipients].sort((a: any, b: any) => (b.split || 0) - (a.split || 0));
+                
+                return (
+                  <div className="mt-3 p-4 bg-gray-800/30 rounded-lg border border-gray-700">
+                    <div className="text-sm font-medium text-gray-300 mb-3">
+                      Payment will be split among {recipients.length} recipient{recipients.length !== 1 ? 's' : ''}:
+                    </div>
+                    <div className="space-y-2 max-h-48 overflow-y-auto">
+                      {sortedRecipients.map((recipient: any, index: number) => {
+                        const percentage = totalSplit > 0 ? ((recipient.split / totalSplit) * 100).toFixed(1) : '0';
+                        const amount = Math.floor((boostAmount * recipient.split) / totalSplit);
+                        return (
+                          <div key={index} className="flex items-center justify-between p-2 bg-gray-900/50 rounded">
+                            <div className="flex-1 min-w-0">
+                              <div className="text-sm text-white font-medium truncate">
+                                {recipient.name || `Recipient ${index + 1}`}
+                              </div>
+                              <div className="text-xs text-gray-400 truncate font-mono">
+                                {recipient.address.substring(0, 20)}...
+                              </div>
+                            </div>
+                            <div className="text-right ml-4">
+                              <div className="text-sm text-white font-medium">
+                                {percentage}%
+                              </div>
+                              <div className="text-xs text-gray-400">
+                                {amount} sats
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                    {totalSplit !== 100 && totalSplit > 0 && (
+                      <div className="mt-2 text-xs text-yellow-400">
+                        Note: Total split is {totalSplit}% (not 100%)
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
+            </div>
+            
+            {/* Boost Button */}
+            <BitcoinConnectPayment
+              amount={boostAmount}
+              description={`Boost for ${selectedAlbum.title} by ${selectedAlbum.artist}`}
+              onSuccess={handleBoostSuccess}
+              className="w-full !mt-6"
+              recipients={albumRecipientsFor(selectedAlbum)}
+              enableBoosts={true}
+              boostMetadata={{
+                title: selectedAlbum.title,
+                artist: selectedAlbum.artist,
+                album: selectedAlbum.title,
+                url: `https://itdv.podtards.com/album/${encodeURIComponent(selectedAlbum.feedId || selectedAlbum.title)}`,
+                appName: 'ITDV App',
+                senderName: senderName?.trim() || 'Super Fan',
+                message: boostMessage?.trim() || undefined,
+                itemGuid: selectedAlbum.tracks?.[0]?.guid,
+                boostsAlbum: true,
+                podcastGuid: selectedAlbum.tracks?.[0]?.podcastGuid,
+                podcastFeedGuid: selectedAlbum.feedGuid,
+                feedUrl: selectedAlbum.feedUrl,
+                publisherGuid: selectedAlbum.publisherGuid,
+                publisherUrl: selectedAlbum.publisherUrl,
+                imageUrl: selectedAlbum.imageUrl
+              }}
+            />
           </div>
-        </Dialog>
+        </BoostWindow>
       )}
 
       {/* Video Boost Modal */}
       {isLightningEnabled && boostVideo && (
-        <Dialog
+        <BoostWindow
           label={`Boost ${boostVideo.title}`}
           onClose={closeVideoBoost}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm animate-in fade-in duration-200"
         >
-          <div className="relative bg-gradient-to-b from-gray-900 to-black rounded-2xl shadow-2xl w-full sm:max-w-md max-h-[85vh] sm:max-h-[90vh] overflow-hidden animate-in zoom-in-95 duration-300">
-            {/* Header with Video Art */}
-            <div className="relative h-48 sm:h-64 bg-gradient-to-b from-gray-800 to-black">
-              {boostVideo.image && (
-                <Image
-                  src={boostVideo.image}
-                  alt={boostVideo.title}
-                  fill
-                  className="object-cover opacity-50"
-                  sizes="(max-width: 640px) 100vw, 400px"
-                />
-              )}
-              <div className="absolute inset-0 bg-gradient-to-t from-black via-black/50 to-transparent" />
-              <button
-                onClick={closeVideoBoost}
-                className="absolute top-4 right-4 z-20 p-2 bg-black/50 hover:bg-black/70 rounded-full transition-colors backdrop-blur-sm"
-                aria-label="Close"
-              >
-                <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
-              <div className="absolute bottom-4 left-4 right-4 z-10">
-                <h2 className="text-xl sm:text-2xl font-bold text-white mb-1">{boostVideo.title}</h2>
-                <p className="text-gray-300 text-sm">{boostVideo.artist || boostVideo.album}</p>
-              </div>
-            </div>
-
-            {/* Boost Form */}
-            <div className="p-6 overflow-y-auto max-h-[calc(85vh-16rem)] sm:max-h-[calc(90vh-16rem)]">
-              {/* Boost Amount */}
-              <div className="mb-4">
-                <label htmlFor="home-video-boost-amount" className="block text-gray-400 text-sm font-medium mb-2">Amount (sats)</label>
-                <div className="flex items-center gap-2">
-                  <input
-                    id="home-video-boost-amount"
-                    type="number"
-                    value={videoBoostAmount}
-                    onChange={(e) => setVideoBoostAmount(Math.max(1, parseInt(e.target.value) || 1))}
-                    className="flex-1 px-4 py-3 bg-gray-800/50 border border-gray-700 text-white rounded-xl text-base focus:outline-none focus:ring-2 focus:ring-yellow-500 focus:border-transparent"
-                    placeholder="Enter amount"
-                    min="1"
-                  />
-                  <span className="text-gray-400 font-medium">sats</span>
-                </div>
-              </div>
-
-              {/* Sender Name */}
-              <div className="mb-4">
-                <label htmlFor="home-video-boost-name" className="block text-gray-400 text-sm font-medium mb-2">Your Name (Optional)</label>
-                <input
-                  id="home-video-boost-name"
-                  type="text"
-                  value={senderName}
-                  onChange={(e) => {
-                    setSenderName(e.target.value);
-                    if (e.target.value.trim()) {
-                      safeLocalStorage.setItem('boost-sender-name', e.target.value.trim());
-                    }
-                  }}
-                  className="w-full mt-2 px-4 py-3 bg-gray-800/50 border border-gray-700 text-white rounded-xl text-base focus:outline-none focus:ring-2 focus:ring-yellow-500 focus:border-transparent"
-                  placeholder="Anonymous"
-                  maxLength={50}
-                />
-              </div>
-
-              {/* Boostagram Message */}
-              <div>
-                <div className="flex justify-between items-center mb-2">
-                  <label htmlFor="home-video-boost-message" className="text-gray-400 text-sm font-medium">Message (Optional)</label>
-                  <span className="text-gray-500 text-xs">{videoBoostMessage.length}/250</span>
-                </div>
-                <textarea
-                  id="home-video-boost-message"
-                  value={videoBoostMessage}
-                  onChange={(e) => setVideoBoostMessage(e.target.value)}
-                  className="w-full px-4 py-3 bg-gray-800/50 border border-gray-700 text-white rounded-xl text-base resize-none focus:outline-none focus:ring-2 focus:ring-yellow-500 focus:border-transparent"
-                  placeholder="Share your thoughts..."
-                  maxLength={250}
-                  rows={3}
-                />
-              </div>
-
-              {/* Show Splits Button */}
-              <div className="mt-4">
-                <button
-                  onClick={() => setShowVideoSplits(!showVideoSplits)}
-                  aria-expanded={showVideoSplits}
-                  className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-gray-800/50 hover:bg-gray-700/50 border border-gray-700 text-gray-300 rounded-xl text-sm font-medium transition-colors"
-                >
-                  <Info className="w-4 h-4" />
-                  <span>{showVideoSplits ? 'Hide' : 'Show'} Payment Splits</span>
-                </button>
-                
-                {showVideoSplits && (() => {
-                  const recipients = boostVideo.recipients || [];
-                  
-                  if (recipients.length === 0) {
-                    return (
-                      <div className="mt-3 p-3 bg-gray-800/30 rounded-lg text-sm text-gray-400">
-                        No payment splits configured
-                      </div>
-                    );
-                  }
-                  
-                  const totalSplit = recipients.reduce((sum: number, r: any) => sum + (r.split || 0), 0);
-                  
-                  // Sort recipients by split (largest to smallest)
-                  const sortedRecipients = [...recipients].sort((a: any, b: any) => (b.split || 0) - (a.split || 0));
-                  
-                  return (
-                    <div className="mt-3 p-4 bg-gray-800/30 rounded-lg border border-gray-700">
-                      <div className="text-sm font-medium text-gray-300 mb-3">
-                        Payment will be split among {recipients.length} recipient{recipients.length !== 1 ? 's' : ''}:
-                      </div>
-                      <div className="space-y-2 max-h-48 overflow-y-auto">
-                        {sortedRecipients.map((recipient: any, index: number) => {
-                          const percentage = totalSplit > 0 ? ((recipient.split / totalSplit) * 100).toFixed(1) : '0';
-                          const amount = Math.floor((videoBoostAmount * recipient.split) / totalSplit);
-                          return (
-                            <div key={index} className="flex items-center justify-between p-2 bg-gray-900/50 rounded">
-                              <div className="flex-1 min-w-0">
-                                <div className="text-sm text-white font-medium truncate">
-                                  {recipient.name || `Recipient ${index + 1}`}
-                                </div>
-                                <div className="text-xs text-gray-400 truncate font-mono">
-                                  {recipient.address.substring(0, 20)}...
-                                </div>
-                              </div>
-                              <div className="text-right ml-4">
-                                <div className="text-sm text-white font-medium">
-                                  {percentage}%
-                                </div>
-                                <div className="text-xs text-gray-400">
-                                  {amount} sats
-                                </div>
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                      {totalSplit !== 100 && totalSplit > 0 && (
-                        <div className="mt-2 text-xs text-yellow-400">
-                          Note: Total split is {totalSplit}% (not 100%)
-                        </div>
-                      )}
-                    </div>
-                  );
-                })()}
-              </div>
-
-              {/* Boost Button */}
-              <BitcoinConnectPayment
-                amount={videoBoostAmount}
-                description={`Boost for ${boostVideo.title}${boostVideo.artist ? ` by ${boostVideo.artist}` : ''}`}
-                onSuccess={handleVideoBoostSuccess}
-                className="w-full !mt-6"
-                recipients={boostVideo.recipients}
-                enableBoosts={true}
-                boostMetadata={{
-                  title: boostVideo.title,
-                  artist: boostVideo.artist || '',
-                  album: boostVideo.album || '',
-                  episode: boostVideo.title,
-                  url: boostVideo.album ? `https://itdv.podtards.com/album/${encodeURIComponent(boostVideo.album)}#${encodeURIComponent(boostVideo.title)}` : 'https://itdv.podtards.com',
-                  appName: 'ITDV App',
-                  timestamp: Math.floor(Date.now() / 1000),
-                  senderName: senderName?.trim() || undefined,
-                  message: videoBoostMessage?.trim() || undefined,
-                  itemGuid: boostVideo.guid,
-                  podcastGuid: boostVideo.podcastGuid,
-                  podcastFeedGuid: boostVideo.feedGuid,
-                  feedUrl: boostVideo.feedUrl,
-                  publisherGuid: boostVideo.publisherGuid,
-                  publisherUrl: boostVideo.publisherUrl,
-                  imageUrl: boostVideo.imageUrl
-                }}
+          {/* Header with Video Art */}
+          <div className="relative h-48 sm:h-64 bg-gradient-to-b from-gray-800 to-black">
+            {boostVideo.image && (
+              <Image
+                src={boostVideo.image}
+                alt={boostVideo.title}
+                fill
+                className="object-cover opacity-50"
+                sizes="(max-width: 640px) 100vw, 400px"
               />
+            )}
+            <div className="absolute inset-0 bg-gradient-to-t from-black via-black/50 to-transparent" />
+            <div className="absolute bottom-4 left-4 right-4 z-10">
+              <h2 className="text-xl sm:text-2xl font-bold text-white mb-1">{boostVideo.title}</h2>
+              <p className="text-gray-300 text-sm">{boostVideo.artist || boostVideo.album}</p>
             </div>
           </div>
-        </Dialog>
+
+          {/* Boost Form */}
+          <div className="p-6">
+            {/* Boost Amount */}
+            <div className="mb-4">
+              <label htmlFor="home-video-boost-amount" className="block text-gray-400 text-sm font-medium mb-2">Amount (sats)</label>
+              <div className="flex items-center gap-2">
+                <input
+                  id="home-video-boost-amount"
+                  type="number"
+                  value={videoBoostAmount}
+                  onChange={(e) => setVideoBoostAmount(Math.max(1, parseInt(e.target.value) || 1))}
+                  className="flex-1 px-4 py-3 bg-gray-800/50 border border-gray-700 text-white rounded-xl text-base focus:outline-none focus:ring-2 focus:ring-yellow-500 focus:border-transparent"
+                  placeholder="Enter amount"
+                  min="1"
+                />
+                <span className="text-gray-400 font-medium">sats</span>
+              </div>
+            </div>
+
+            {/* Sender Name */}
+            <div className="mb-4">
+              <label htmlFor="home-video-boost-name" className="block text-gray-400 text-sm font-medium mb-2">Your Name (Optional)</label>
+              <input
+                id="home-video-boost-name"
+                type="text"
+                value={senderName}
+                onChange={(e) => {
+                  setSenderName(e.target.value);
+                  if (e.target.value.trim()) {
+                    safeLocalStorage.setItem('boost-sender-name', e.target.value.trim());
+                  }
+                }}
+                className="w-full mt-2 px-4 py-3 bg-gray-800/50 border border-gray-700 text-white rounded-xl text-base focus:outline-none focus:ring-2 focus:ring-yellow-500 focus:border-transparent"
+                placeholder="Anonymous"
+                maxLength={50}
+              />
+            </div>
+
+            {/* Boostagram Message */}
+            <div>
+              <div className="flex justify-between items-center mb-2">
+                <label htmlFor="home-video-boost-message" className="text-gray-400 text-sm font-medium">Message (Optional)</label>
+                <span className="text-gray-500 text-xs">{videoBoostMessage.length}/250</span>
+              </div>
+              <textarea
+                id="home-video-boost-message"
+                value={videoBoostMessage}
+                onChange={(e) => setVideoBoostMessage(e.target.value)}
+                className="w-full px-4 py-3 bg-gray-800/50 border border-gray-700 text-white rounded-xl text-base resize-none focus:outline-none focus:ring-2 focus:ring-yellow-500 focus:border-transparent"
+                placeholder="Share your thoughts..."
+                maxLength={250}
+                rows={3}
+              />
+            </div>
+
+            {/* Show Splits Button */}
+            <div className="mt-4">
+              <button
+                onClick={() => setShowVideoSplits(!showVideoSplits)}
+                aria-expanded={showVideoSplits}
+                className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-gray-800/50 hover:bg-gray-700/50 border border-gray-700 text-gray-300 rounded-xl text-sm font-medium transition-colors"
+              >
+                <Info className="w-4 h-4" />
+                <span>{showVideoSplits ? 'Hide' : 'Show'} Payment Splits</span>
+              </button>
+              
+              {showVideoSplits && (() => {
+                const recipients = boostVideo.recipients || [];
+                
+                if (recipients.length === 0) {
+                  return (
+                    <div className="mt-3 p-3 bg-gray-800/30 rounded-lg text-sm text-gray-400">
+                      No payment splits configured
+                    </div>
+                  );
+                }
+                
+                const totalSplit = recipients.reduce((sum: number, r: any) => sum + (r.split || 0), 0);
+                
+                // Sort recipients by split (largest to smallest)
+                const sortedRecipients = [...recipients].sort((a: any, b: any) => (b.split || 0) - (a.split || 0));
+                
+                return (
+                  <div className="mt-3 p-4 bg-gray-800/30 rounded-lg border border-gray-700">
+                    <div className="text-sm font-medium text-gray-300 mb-3">
+                      Payment will be split among {recipients.length} recipient{recipients.length !== 1 ? 's' : ''}:
+                    </div>
+                    <div className="space-y-2 max-h-48 overflow-y-auto">
+                      {sortedRecipients.map((recipient: any, index: number) => {
+                        const percentage = totalSplit > 0 ? ((recipient.split / totalSplit) * 100).toFixed(1) : '0';
+                        const amount = Math.floor((videoBoostAmount * recipient.split) / totalSplit);
+                        return (
+                          <div key={index} className="flex items-center justify-between p-2 bg-gray-900/50 rounded">
+                            <div className="flex-1 min-w-0">
+                              <div className="text-sm text-white font-medium truncate">
+                                {recipient.name || `Recipient ${index + 1}`}
+                              </div>
+                              <div className="text-xs text-gray-400 truncate font-mono">
+                                {recipient.address.substring(0, 20)}...
+                              </div>
+                            </div>
+                            <div className="text-right ml-4">
+                              <div className="text-sm text-white font-medium">
+                                {percentage}%
+                              </div>
+                              <div className="text-xs text-gray-400">
+                                {amount} sats
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                    {totalSplit !== 100 && totalSplit > 0 && (
+                      <div className="mt-2 text-xs text-yellow-400">
+                        Note: Total split is {totalSplit}% (not 100%)
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
+            </div>
+
+            {/* Boost Button */}
+            <BitcoinConnectPayment
+              amount={videoBoostAmount}
+              description={`Boost for ${boostVideo.title}${boostVideo.artist ? ` by ${boostVideo.artist}` : ''}`}
+              onSuccess={handleVideoBoostSuccess}
+              className="w-full !mt-6"
+              recipients={boostVideo.recipients}
+              enableBoosts={true}
+              boostMetadata={{
+                title: boostVideo.title,
+                artist: boostVideo.artist || '',
+                album: boostVideo.album || '',
+                episode: boostVideo.title,
+                url: boostVideo.album ? `https://itdv.podtards.com/album/${encodeURIComponent(boostVideo.album)}#${encodeURIComponent(boostVideo.title)}` : 'https://itdv.podtards.com',
+                appName: 'ITDV App',
+                timestamp: Math.floor(Date.now() / 1000),
+                senderName: senderName?.trim() || undefined,
+                message: videoBoostMessage?.trim() || undefined,
+                itemGuid: boostVideo.guid,
+                podcastGuid: boostVideo.podcastGuid,
+                podcastFeedGuid: boostVideo.feedGuid,
+                feedUrl: boostVideo.feedUrl,
+                publisherGuid: boostVideo.publisherGuid,
+                publisherUrl: boostVideo.publisherUrl,
+                imageUrl: boostVideo.imageUrl
+              }}
+            />
+          </div>
+        </BoostWindow>
       )}
     </div>
   );
