@@ -8,7 +8,7 @@
 // names and roles come from Chrome's accessibility tree, contrast from the pixels of a screenshot.
 // Lines with "as before" were true before 2026-12-26 too; every other one failed then.
 //   album  choose a song, seek, volume, full player, boost window, a payment that runs, the live region
-//   held   an arrow key held down at the end of a song, with Auto boost and Repeat on
+//   held   Auto boost and Repeat on: a seek to the end by key or mouse pays nothing, a song that was heard pays once
 //   mouse  a click on a row, a drag of the seek knob by touch, the video tab
 //   home   filters, menu, boost window, video list
 //   page   zoom, field size, contrast, reduced motion, landmarks and headings
@@ -425,33 +425,72 @@ async function mouseLane(lane, tab, screen) {
   check(lane, await tab.until(() => document.querySelectorAll('video').length === 1, [], 4000), 'as before: a click on the row opens the video');
 }
 
-/** Auto boost pays at each end of a song. A held arrow key must not make more ends than the listener heard. */
+/** Auto boost pays for a song that was heard to its end, and not when a seek went there (utils/payment-utils.ts). */
 async function heldKeyLane(lane, tab) {
   await tab.go('/album/e2e-keys', () => /Second Song/.test(document.body.innerText));
   await tab.run(() => [...document.querySelectorAll('h3')].find((x) => x.textContent === 'First Song').click());
   await tab.until(() => window.__media?.currentTime > 0.2);
   await tab.run(() => [...document.querySelectorAll('.fixed.bottom-0 .cursor-pointer')].find((x) => x.getClientRects().length && x.tagName !== 'INPUT').click());
   await tab.until(() => !!document.querySelector('button[title^="Auto boost disabled"]'));
-  await tab.run(() => {
+  const knob = await tab.run(() => {
+    window.__ends = 0;
+    window.__media.addEventListener('ended', () => { window.__ends++; });
     const auto = document.querySelector('button[title^="Auto boost disabled"]');
     auto.click();
     auto.closest('.fixed').querySelector('button[title="Toggle repeat"]').click();
-    auto.closest('.fixed').querySelector('input[type=range]').focus();
+    const slider = auto.closest('.fixed').querySelector('input[type=range]');
+    slider.focus();
+    const r = slider.getBoundingClientRect();
+    return { right: r.right, y: r.top + r.height / 2 };
   });
+  /** What happened since the last call: ends of the song, payments, the place in the song. */
+  let last = { ends: 0, paid: 0 };
+  const news = async () => {
+    const now = await tab.run(() => ({ ends: window.__ends, paid: window.__asked, time: Math.round(window.__media.currentTime) }));
+    const since = { ends: now.ends - last.ends, paid: now.paid - last.paid, time: now.time };
+    last = now;
+    return since;
+  };
+  const say = (n) => `(${n.ends} ends, ${n.paid} payments, at ${n.time} s)`;
   const hold = async (key, code, times) => {
     for (let i = 0; i < times; i++) { await tab.cdp('Input.dispatchKeyEvent', { type: 'rawKeyDown', key, code: key, windowsVirtualKeyCode: code, autoRepeat: i > 0 }); await sleep(15); }
     await tab.cdp('Input.dispatchKeyEvent', { type: 'keyUp', key, code: key, windowsVirtualKeyCode: code });
     await sleep(800);
-    return { paid: await tab.run(() => window.__asked), time: Math.round((await tab.media()).time) };
+    return news();
   };
   const held = await hold('ArrowRight', 39, 100);
-  check(lane, held.paid === 0 && held.time > 235 && held.time < 245, `the right arrow held down stops before the end, and no auto boost goes out (${held.time} s, ${held.paid} payments)`);
+  check(lane, held.ends === 0 && held.paid === 0 && held.time > 235, `the right arrow held down stops before the end ${say(held)}`);
   await tab.key('ArrowRight');
   await sleep(1000);
-  const end = { paid: await tab.run(() => window.__asked), time: (await tab.media()).time };
-  check(lane, end.paid === 1 && end.time < 5, `one more press ends the song: it starts again, and one auto boost goes out (${Math.round(end.time)} s, ${end.paid} payments)`);
-  const last = await hold('End', 35, 40);
-  check(lane, last.paid === 2, `the End key held down ends it once more, not more often (${last.paid - end.paid} payments)`);
+  const end = await news();
+  check(lane, end.ends === 1 && end.paid === 0 && end.time < 5, `one more press ends the song: it starts again, and no auto boost goes out ${say(end)}`);
+  const toasts = () => tab.run(() => [...document.querySelectorAll('[role=alert],[role=status]')].map((x) => x.textContent).filter((x) => x.startsWith('No auto boost')));
+  const told = await toasts();
+  check(lane, told.length === 1 && told[0].includes('"First Song"'), `and a toast says so: ${JSON.stringify(told)}`);
+  const key = await hold('End', 35, 40);
+  check(lane, key.ends === 1 && key.paid === 0, `the End key held down ends it once more, and pays nothing ${say(key)}`);
+  const mouse = (type, x) => tab.cdp('Input.dispatchMouseEvent', { type, x, y: knob.y, button: 'left', buttons: 1, clickCount: type === 'mouseMoved' ? 0 : 1 });
+  await mouse('mousePressed', knob.right - 60);
+  for (let i = 0; i < 40; i++) { await mouse('mouseMoved', knob.right - (i % 2)); await sleep(20); }
+  await mouse('mouseReleased', knob.right);
+  await sleep(500);
+  const drag = await news();
+  check(lane, drag.ends > 0 && drag.paid === 0, `the knob moved about at the end pays nothing ${say(drag)}`);
+  check(lane, (await toasts()).length <= 1, 'and the toast does not come again for each end');
+  /** From this second on, listen to the end, 8 times as fast. */
+  const listen = async (from) => {
+    await tab.run((t) => { window.__media.currentTime = t; window.__media.playbackRate = 8; }, from);
+    await tab.until((n) => window.__ends > n, [last.ends]);
+    await tab.run(() => { window.__media.playbackRate = 1; });
+    await sleep(500);
+    return news();
+  };
+  const heard = await listen(230);
+  check(lane, heard.ends === 1 && heard.paid === 1, `a song heard to its end pays one auto boost, also after a seek to 15 seconds before it ${say(heard)}`);
+  const skipped = await listen(238);
+  check(lane, skipped.ends === 1 && skipped.paid === 0, `a seek into the last 10 seconds pays nothing ${say(skipped)}`);
+  const again = await listen(200);
+  check(lane, again.ends === 1 && again.paid === 1, `the next time that it is heard pays again ${say(again)}`);
 }
 
 async function homeLane(lane, tab, screen) {

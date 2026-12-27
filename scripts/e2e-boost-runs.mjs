@@ -253,7 +253,7 @@ async function openTab(browserContextId, { webln, screen, fixtures = false }) {
     return undefined;
   };
   const tab = {
-    run, until,
+    run, until, cdp,
     go: async (path, ready) => {
       await cdp('Page.navigate', { url: BASE + path });
       if (!await until(ready, [], 30000)) throw new Error(`${path} did not get ready`);
@@ -474,6 +474,21 @@ const lanes = {
     await tab.press('^Send');
     await sleep(1000);
     check(lane, await tab.asked() > rows, 'the next tap on Send boosts');
+
+    // Enter held down on "I looked in my wallet": the browser clicks again and again, and Send is in the same place
+    await tab.waitWin('^I looked', 12000);
+    await sleep(1100);
+    const sent = await tab.asked();
+    await tab.run(() => [...document.querySelectorAll('button')].filter((x) => /^I looked/.test(x.textContent.trim())).pop().focus());
+    const enter = { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 };
+    for (let i = 0; i < 60; i++) { await tab.cdp('Input.dispatchKeyEvent', { type: 'keyDown', ...enter, text: '\r', autoRepeat: i > 0 }); await sleep(30); }
+    await tab.cdp('Input.dispatchKeyEvent', { type: 'keyUp', ...enter });
+    const held = await tab.win();
+    check(lane, /^Send/.test(held.button) && await tab.asked() === sent, `Enter held down on "I looked in my wallet" for 2 seconds sends nothing (${held.button})`);
+    await tab.cdp('Input.dispatchKeyEvent', { type: 'keyDown', ...enter, text: '\r' });
+    await tab.cdp('Input.dispatchKeyEvent', { type: 'keyUp', ...enter });
+    await sleep(1000);
+    check(lane, await tab.asked() > sent, 'and a new press of Enter on Send boosts');
   },
 
   async refused(lane, context) {

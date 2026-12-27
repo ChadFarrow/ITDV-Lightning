@@ -183,7 +183,7 @@ every path with a word such as `api`, `boost`, `lightning`, `lnurl`, `nwc`, `pay
 `package.json`, `env.production`, the `.env.*` files and `.github/workflows/` — and every `.tsx`, `.css` and
 image outside `api/` and `scripts/` to ui and ux. The block adds what those words miss (found by running the
 router over `git ls-files` on 2026-11-28): the pages and components that build boosts and pay splits
-(`app/page.tsx`, `AlbumDetailClient.tsx`, `NowPlayingScreen.tsx`, `AlbumCard.tsx`, `BitcoinConnect.tsx`, and `Dialog.tsx`, the close path of every boost window),
+(`app/page.tsx`, `AlbumDetailClient.tsx`, `NowPlayingScreen.tsx`, `AlbumCard.tsx`, `BitcoinConnect.tsx`, `Dialog.tsx`, the close path of every boost window, and `RangeSlider.tsx` with `GlobalNowPlayingBar.tsx`, whose seeks can end a song that pays an auto boost),
 the providers (`AudioContext` runs the auto boost), WebLN and BoostBox, the Nostr relay publish and the
 Boostr note reader, the Helipad store and the stream payment keys, the database, the admin pages and
 components, the GitHub committer, the Podcast Index client, the rest of the fetch path (`capped-body`,
@@ -200,7 +200,7 @@ pair is in git history only (vibe-kit `global.md`).
 {
   "security": [
     "app/page.tsx", "app/album/[id]/AlbumDetailClient.tsx", "app/layout.tsx", "app/admin/**",
-    "components/{AlbumCard,BitcoinConnect,Dialog,NowPlayingScreen,AdminPanel,AddRSSFeed,ServiceWorkerRegistration}.tsx",
+    "components/{AlbumCard,BitcoinConnect,Dialog,GlobalNowPlayingBar,NowPlayingScreen,RangeSlider,AdminPanel,AddRSSFeed,ServiceWorkerRegistration}.tsx",
     "contexts/{AudioContext,BitcoinConnectContext,LightningContext}.tsx",
     "lib/webln-service.ts", "lib/boostbox-service.ts", "lib/boostbox-guard.ts", "lib/feature-flags.ts",
     "lib/outbound-guard.ts", "lib/relay-publish.ts", "lib/boostr-note.ts", "lib/csp.ts",
@@ -231,6 +231,8 @@ pair is in git history only (vibe-kit `global.md`).
 - A boost that pays the wrong list: eight copies of the recipient code, so the auto boost paid addresses by
   keysend or only the site fee, and no keysend had the payee's `customKey` (2026-12-19). Pins:
   `check-boost-messages.ts`, `check-feed-fetch.ts`.
+- An auto boost for a song that nobody heard: each `ended` event paid, so a seek to the end with Repeat on asked for
+  40 payments in a second (2026-12-26). Pins: `check-boost-messages.ts`, the lane `held` of `e2e-keyboard.mjs` (rule 10).
 - Payees a year out of date: the site read a feed again only by hand (2026-12-19). The nightly job does it now; a bad
   feed must never replace good payees. Pin: `check-payee-refresh.ts`.
 - An admin write that fails silently on Vercel: pinned albums for ~5 months (cdd1011). No automated pin: the

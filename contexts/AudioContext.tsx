@@ -3,7 +3,7 @@
 import React, { createContext, useContext, useState, useRef, useEffect, useCallback } from 'react';
 import { toast } from '@/components/Toast';
 import { announce } from '@/lib/announce';
-import { makeAutoBoostPayment } from '@/utils/payment-utils';
+import { isSeekToEnd, makeAutoBoostPayment } from '@/utils/payment-utils';
 import { postToBoostBox } from '@/lib/boostbox-service';
 import { recipientsFor, type PaymentRecipient } from '@/lib/payment-recipients';
 import { siteFeeNote } from '@/lib/site-fee';
@@ -89,6 +89,9 @@ export const useAudio = () => {
 
 export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  // Auto boost: the last seek went to the end of the song, and the song whose skip a toast has told
+  const skippedToEndRef = useRef(false);
+  const toldSkipRef = useRef<Track | null>(null);
   const [currentTrack, setCurrentTrack] = useState<Track | null>(null);
   const [currentAlbum, setCurrentAlbum] = useState<string | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -120,16 +123,23 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
     const handleTimeUpdate = () => setCurrentTime(audio.currentTime);
     const handleDurationChange = () => setDuration(audio.duration);
-    const handleLoadStart = () => setCurrentTime(0);
+    const handleLoadStart = () => {
+      setCurrentTime(0);
+      skippedToEndRef.current = false;
+    };
+    // Every seek comes by here: the slider, the keys, the lock screen, and the jump to 0 of Repeat
+    const handleSeeking = () => { skippedToEndRef.current = isSeekToEnd(audio.currentTime, audio.duration); };
 
     audio.addEventListener('timeupdate', handleTimeUpdate);
     audio.addEventListener('durationchange', handleDurationChange);
     audio.addEventListener('loadstart', handleLoadStart);
+    audio.addEventListener('seeking', handleSeeking);
 
     return () => {
       audio.removeEventListener('timeupdate', handleTimeUpdate);
       audio.removeEventListener('durationchange', handleDurationChange);
       audio.removeEventListener('loadstart', handleLoadStart);
+      audio.removeEventListener('seeking', handleSeeking);
     };
   }, []);
 
@@ -587,7 +597,14 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const handleEnded = () => {
       // Trigger auto boost if enabled and we have a current track
       if (isAutoBoostEnabled && currentTrack) {
-        triggerAutoBoost(currentTrack);
+        if (!skippedToEndRef.current) {
+          toldSkipRef.current = null;
+          triggerAutoBoost(currentTrack);
+        } else if (toldSkipRef.current !== currentTrack) {
+          // Once for a song, not for each end that a knob held there makes
+          toldSkipRef.current = currentTrack;
+          toast.info(`No auto boost for "${currentTrack.title}": it was skipped to its end`);
+        }
       }
       
       if (isRepeating) {

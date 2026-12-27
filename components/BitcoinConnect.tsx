@@ -895,6 +895,8 @@ export function BitcoinConnectPayment({
       {!run && !nobody && <p id={sendNoteId} className="mt-4 mb-2 text-sm text-gray-300">{siteFeeNote(amount)}</p>}
       <button
         key={`boost-button-${renderKey}-${isConnected}`}
+        // A held Enter clicks again and again. It must not go on from "I looked in my wallet" to Send
+        onKeyDown={(e) => { if (e.repeat) e.preventDefault(); }}
         onClick={run ? putAway : handlePayment}
         disabled={run ? !run.unanswered : !isConnected || !!nobody}
         aria-describedby={run ? undefined : sendNoteId}
